@@ -1572,3 +1572,19 @@ recommendations.
 
 Still to do: consolidate the separate capital-gains planning card with the
 calculator's special-rate treatment, and add a persistent tax-saving checklist.
+
+# 37. Indian brand icons and transaction-based tax prefill (2026-11-28)
+
+- Bundled local PNG marks for AU Small Finance Bank, Zerodha, Zerodha Coin,
+  HDFC, ICICI, Axis, SBI, Kotak, IDFC FIRST, YES, Bank of Baroda, Canara,
+  IndusInd, RBL, DBS, HSBC, Jupiter, Fi Money, Paytm, Groww and Upstox.
+  Account names/institutions resolve to these before Brandfetch or a provider
+  fallback, so the icons work without Brandfetch configured. Uploaded account
+  logos still take precedence. Kite's provider card uses the bundled Zerodha
+  mark. Production needs the normal `assets:precompile` step so Propshaft can
+  fingerprint the new files.
+- The tax calculator can now scan the financial year's accessible transactions
+  by category/tag names for 80C, 80D, NPS, home-loan interest, rent and advance
+  tax. It fills the larger of the scanned or already-declared amount and keeps a
+  last-scan summary on the profile. It is explicitly a prefill: categories and
+  tags are not proof of eligibility, and statutory caps still apply.
