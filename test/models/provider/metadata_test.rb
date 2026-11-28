@@ -33,6 +33,11 @@ class Provider::MetadataTest < ActiveSupport::TestCase
                  Provider::Metadata.logo_url(:wise)
   end
 
+  test "kite has a bundled brand asset" do
+    assert_equal "institutions/zerodha.png", Provider::Metadata.brand_asset(:kite)
+    assert_nil Provider::Metadata.brand_asset(:wise)
+  end
+
   test "logo_url is nil when Brandfetch is not configured" do
     Setting.stubs(:brand_fetch_client_id).returns(nil)
 

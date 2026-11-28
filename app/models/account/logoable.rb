@@ -7,6 +7,33 @@ module Account::Logoable
   LOGO_CONTENT_TYPES = %w[image/png image/jpeg image/gif image/webp image/vnd.microsoft.icon image/x-icon].freeze
   LOGO_MAX_SIZE = 1.megabyte
 
+  # Bundled institution icons for the Indian providers a self-hosted Sure is
+  # most likely to meet. They are local assets, so they work without Brandfetch
+  # and do not depend on a third-party image CDN at render time.
+  LOCAL_INSTITUTION_LOGOS = [
+    [ /zerodha\s*coin|coin\s*by\s*zerodha|\bcoin\b/i, "institutions/zerodha-coin.png" ],
+    [ /zerodha|\bkite\b/i, "institutions/zerodha.png" ],
+    [ /\bau\b|au\s*small\s*finance|aubank/i, "institutions/au-small-finance.png" ],
+    [ /hdfc/i, "institutions/hdfc.png" ],
+    [ /icici/i, "institutions/icici.png" ],
+    [ /axis/i, "institutions/axis.png" ],
+    [ /\bsbi\b|state\s*bank\s*of\s*india/i, "institutions/sbi.png" ],
+    [ /kotak/i, "institutions/kotak.png" ],
+    [ /idfc/i, "institutions/idfc-first.png" ],
+    [ /\byes\b|yes\s*bank/i, "institutions/yes-bank.png" ],
+    [ /bank\s*of\s*baroda|\bbob\b/i, "institutions/bank-of-baroda.png" ],
+    [ /canara/i, "institutions/canara.png" ],
+    [ /indusind/i, "institutions/indusind.png" ],
+    [ /\brbl\b/i, "institutions/rbl.png" ],
+    [ /\bdbs\b/i, "institutions/dbs.png" ],
+    [ /hsbc/i, "institutions/hsbc.png" ],
+    [ /jupiter\s*money|jupiter\.money/i, "institutions/jupiter.png" ],
+    [ /\bfi\s*money\b|fi\.money/i, "institutions/fi-money.png" ],
+    [ /paytm/i, "institutions/paytm.png" ],
+    [ /groww/i, "institutions/groww.png" ],
+    [ /upstox/i, "institutions/upstox.png" ]
+  ].freeze
+
   included do
     has_one_attached :logo, dependent: :purge_later
     # "brandfetch" shows the Brandfetch logo over a stored one, which is kept
@@ -39,7 +66,21 @@ module Account::Logoable
 
   # What shows without a stored logo, and so what removing it brings back.
   def fallback_logo_url
-    brandfetch_logo_url || provider&.logo_url.presence
+    local_institution_logo_url || brandfetch_logo_url || provider&.logo_url.presence
+  end
+
+  # A bundled brand icon when the account name or institution is a known Indian
+  # provider. The account form can still replace it with an upload.
+  def local_institution_logo_url
+    haystack = [ institution_name, name, institution_domain ].compact.join(" ")
+    asset = LOCAL_INSTITUTION_LOGOS.find { |pattern, _asset| haystack.match?(pattern) }&.last
+    return if asset.nil?
+
+    ActionController::Base.helpers.asset_path(asset)
+  rescue Propshaft::MissingAssetError
+    # Test and development may not have a precompiled manifest; the logical path
+    # still works there, and production resolves the digested asset first.
+    "/assets/#{asset}"
   end
 
   # A rejected upload re-rendered in the form is attached but unsaved and has no URL yet.

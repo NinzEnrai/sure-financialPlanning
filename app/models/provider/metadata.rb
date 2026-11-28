@@ -27,7 +27,7 @@ class Provider
       plaid:          { region: "US",      kinds: %w[Bank],            maturity: :stable, logo_text: "PL", logo_color: "#4f46e5", domain: "plaid.com", tier: "Paid" },
       plaid_eu:       { region: "EU",      kinds: %w[Bank],            maturity: :stable, logo_text: "PL", logo_color: "#4f46e5", domain: "plaid.com", tier: "Paid", name: "Plaid EU" },
       questrade:      { region: "CA",      kinds: %w[Investment],      maturity: :beta,   logo_text: "QT", logo_color: "#0d9488", domain: "questrade.com" },
-      kite:           { region: "IN",      kinds: %w[Investment],      maturity: :beta,   logo_text: "KT", logo_color: "#387ed1", domain: "zerodha.com", name: "Zerodha" },
+      kite:           { region: "IN",      kinds: %w[Investment],      maturity: :beta,   logo_text: "KT", logo_color: "#387ed1", domain: "zerodha.com", name: "Zerodha", brand_asset: "institutions/zerodha.png" },
       redbark:        { region: "AU",      kinds: %w[Bank],            maturity: :beta,   logo_text: "RB", logo_color: "#b91c1c", domain: "redbark.com" },
       onchain_wallet: { region: "Global",  kinds: %w[Crypto],          maturity: :alpha,  logo_text: "OC", logo_color: "#d97706", domain: nil, logo_icon: "wallet", name: "On-chain wallets" },
       # Property valuation (AVM) providers
@@ -43,6 +43,12 @@ class Provider
     # Brandfetch icon URL for the provider's own brand, or nil when the provider
     # has no domain or Brandfetch isn't configured. Unknown brands 404 instead of
     # returning Brandfetch's lettermark, so ProviderLogo keeps its own fallback.
+    # A bundled brand image for providers whose real logo we ship locally. This
+    # keeps the Indian logos independent of Brandfetch configuration.
+    def self.brand_asset(provider_key)
+      self.for(provider_key)[:brand_asset]
+    end
+
     def self.logo_url(provider_key)
       domain = self.for(provider_key)[:domain]
       Setting.brand_fetch_icon_url(domain, fallback: "404")

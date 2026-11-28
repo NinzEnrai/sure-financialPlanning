@@ -69,6 +69,12 @@ class ProviderLogoTest < ViewComponent::TestCase
     assert_selector "span.w-9.h-9.rounded-lg > img"
   end
 
+  test "uses the bundled Zerodha icon instead of Brandfetch" do
+    render_inline(ProviderLogo.new(provider_key: :kite))
+
+    assert_selector "img[src*='institutions/zerodha']"
+  end
+
   private
     def stub_metadata(**metadata)
       Provider::Metadata.stubs(:for).with(:example).returns(metadata)

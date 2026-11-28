@@ -18,7 +18,12 @@ class ProviderLogo < ApplicationComponent
   attr_reader :class_name
 
   def brand_url
+    asset = Provider::Metadata.brand_asset(@provider_key)
+    return helpers.asset_path(asset) if asset.present?
+
     Provider::Metadata.logo_url(@provider_key)
+  rescue Propshaft::MissingAssetError
+    "/assets/#{asset}"
   end
 
   def metadata
