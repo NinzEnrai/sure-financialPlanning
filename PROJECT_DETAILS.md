@@ -1588,3 +1588,18 @@ calculator's special-rate treatment, and add a persistent tax-saving checklist.
   tax. It fills the larger of the scanned or already-declared amount and keeps a
   last-scan summary on the profile. It is explicitly a prefill: categories and
   tags are not proof of eligibility, and statutory caps still apply.
+
+# 38. Tax calculator completion pass (2026-11-28)
+
+- Regime cards now show both effective and marginal slab rates.
+- The tax page has a persistent checklist (80C, 80D, NPS, HRA, advance tax,
+  proofs), stored per financial year in TaxProfile#calculator_inputs.
+- The capital-gains estimate card links to the calculator, and the calculator
+  can prefill STCG/LTCG from the existing FIFO estimate, so the two views use one
+  source.
+- Transaction prefill fills deductions/rent/advance tax from category/tag names.
+- Account logo upload/picker controls were removed from the account form;
+  bundled Indian icons and automatic fallbacks remain.
+- Salary-slip upload, local extraction, AI fallback, family-scoped attachment
+  authorization and suggestions are in place.
+- Full suite after these changes: 14,854 runs, 0 failures, 0 errors.
