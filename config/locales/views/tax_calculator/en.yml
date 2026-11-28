@@ -46,6 +46,12 @@ en:
       save: Update estimate
       saved: Tax estimate updated
       reset_hint: Clear the income fields to see the empty state; saved deductions stay on your profile.
+    capital_gains_prefill:
+      title: Recorded capital gains
+      button: Use recorded capital gains
+      hint: Pulls this year's taxable listed-equity gains from your recorded trades, after set-off and the ₹1.25 lakh exemption.
+      applied: Filled the recorded capital gains. Review the split before updating.
+      none: No taxable listed-equity capital gains were found for you this year.
     prefill:
       title: From your transactions
       intro: Finds this year's spending whose category or tag looks tax-relevant, then fills the matching fields. You still review every amount.

@@ -55,6 +55,10 @@
       <% end %>
     </ul>
 
+    <div>
+      <%= render DS::Link.new(variant: "outline", icon: "calculator", text: t(".open_calculator"), href: tax_calculator_path) %>
+    </div>
+
     <p class="text-xs text-subdued"><%= t(".footnote") %></p>
   <% end %>
 <% end %>

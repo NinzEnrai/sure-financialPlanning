@@ -78,6 +78,21 @@ class TaxCalculatorControllerTest < ActionDispatch::IntegrationTest
     assert profile.calculator_input("transaction_prefill").present?
   end
 
+  test "prefills listed-equity gains from recorded trades" do
+    person = Struct.new(:owner, :short_term_taxable, :long_term_taxable, :slab_taxable).new(
+      @user, 10_000.to_d, 50_000.to_d, 0.to_d
+    )
+    estimate = stub(estimates: [ person ])
+    FinancialPlanning::CapitalGainsEstimate.stubs(:new).returns(estimate)
+
+    post capital_gains_tax_calculator_url
+
+    assert_redirected_to tax_calculator_url
+    profile = TaxProfile.find_by!(user: @user)
+    assert_equal 10_000, profile.stcg_equity.to_i
+    assert_equal 50_000, profile.ltcg_equity.to_i
+  end
+
   test "redirects users without preview access" do
     @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => false))
 

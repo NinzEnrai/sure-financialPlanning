@@ -513,6 +513,7 @@ Rails.application.routes.draw do
   resource :tax_calculator, only: %i[show update], controller: "tax_calculator" do
     post :salary_slip, action: :upload_salary_slip
     post :prefill, action: :prefill_from_transactions
+    post :capital_gains, action: :prefill_capital_gains
   end
 
   resource :financial_planning, only: :show, controller: "financial_planning" do

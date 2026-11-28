@@ -414,6 +414,7 @@ en:
       unconverted:
         one: "%{count} sale could not be converted to your currency and is excluded."
         other: "%{count} sales could not be converted to your currency and are excluded."
+      open_calculator: Review the tax treatment in the calculator
       footnote: An estimate from recorded trades, fees and splits — not a tax calculation. Exemptions, set-off, surcharge and the correct asset-specific thresholds belong to the tax estimate, and rates should be re-checked each year.
     tax_harvesting:
       title: Tax harvesting

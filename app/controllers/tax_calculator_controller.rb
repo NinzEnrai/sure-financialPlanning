@@ -46,6 +46,25 @@ class TaxCalculatorController < ApplicationController
     redirect_to tax_calculator_path, notice: t("tax_calculator.prefill.applied", count: matches.size), status: :see_other
   end
 
+  def prefill_capital_gains
+    prepare_profile
+    apply_profile_defaults
+    estimate = FinancialPlanning::CapitalGainsEstimate.new(Current.family, user: Current.user)
+    person = estimate.estimates.find { |entry| entry.owner == Current.user }
+
+    if person.nil? || (person.short_term_taxable.zero? && person.long_term_taxable.zero? && person.slab_taxable.zero?)
+      return redirect_to tax_calculator_path, alert: t("tax_calculator.capital_gains_prefill.none"), status: :see_other
+    end
+
+    @profile.stcg_equity = person.short_term_taxable.to_s("F") if person.short_term_taxable.positive?
+    @profile.ltcg_equity = person.long_term_taxable.to_s("F") if person.long_term_taxable.positive?
+    @profile.save!
+
+    redirect_to tax_calculator_path,
+                notice: t("tax_calculator.capital_gains_prefill.applied"),
+                status: :see_other
+  end
+
   def upload_salary_slip
     prepare_profile
     apply_profile_defaults
