@@ -1,0 +1,5 @@
+From: VM-SCBANK-S
+To: 98XXXXXX21
+Received: 2026-11-01 11:05 IST
+
+Dear Customer, there is an NEFT credit of INR 48,796.00 in your account 123xxxx7655 on 1/11/2026.Available Balance:INR 97,885.05

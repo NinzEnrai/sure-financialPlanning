@@ -1,0 +1,5 @@
+From: VM-PAYTMB-S
+To: 98XXXXXX21
+Received: 2026-03-12 10:20 IST
+
+Rs.150.00 debited from your Paytm Payments Bank account XX1234 on 12-03-2026 to VPA merchant@paytm. Ref 123456789012. Avl Bal Rs.2,345.67

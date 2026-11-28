@@ -1,0 +1,82 @@
+# frozen_string_literal: true
+
+require "net/imap"
+require "mail"
+require "nokogiri"
+
+# Thin wrapper around Net::IMAP that returns decoded email alerts. Kept separate
+# from BankAlert::MailboxSync so the parsing/importing logic is testable without a
+# mail server.
+class BankAlert::ImapClient
+  Message = Struct.new(:message_id, :sender, :subject, :body, :received_at, keyword_init: true)
+
+  def initialize(mailbox)
+    @mailbox = mailbox
+  end
+
+  def fetch_unseen(limit: 50)
+    imap = connect
+    uids = imap.uid_search([ "UNSEEN" ]).last(limit)
+    uids.filter_map { |uid| fetch_message(imap, uid) }
+  ensure
+    disconnect(imap)
+  end
+
+  private
+    attr_reader :mailbox
+
+    def connect
+      imap = Net::IMAP.new(mailbox.imap_host, port: mailbox.imap_port.presence || 993, ssl: mailbox.use_ssl?)
+      imap.login(mailbox.imap_username, mailbox.imap_password)
+      imap.select(mailbox.imap_folder.presence || "INBOX")
+      imap
+    end
+
+    def disconnect(imap)
+      imap&.logout
+    rescue
+      nil
+    ensure
+      imap&.disconnect
+    end
+
+    def fetch_message(imap, uid)
+      fetch = imap.uid_fetch(uid, [ "BODY.PEEK[]" ])&.first
+      raw = fetch && (fetch.attr["BODY[]"] || fetch.attr["BODY.PEEK[]"])
+      return nil if raw.blank?
+
+      mail = Mail.read_from_string(raw)
+      message = Message.new(
+        message_id: mail.message_id.presence || Digest::SHA256.hexdigest(raw),
+        sender: mail.from&.first.presence || mail[:from]&.value,
+        subject: mail.subject,
+        body: extract_body(mail),
+        received_at: mail.date&.to_time || Time.current
+      )
+      imap.uid_store(uid, "+FLAGS", [ :Seen ])
+      message
+    rescue => error
+      Rails.logger.warn("Bank alert email #{uid} skipped: #{error.class}: #{error.message}")
+      nil
+    end
+
+    def extract_body(mail)
+      part = if mail.multipart?
+        mail.text_part || mail.html_part
+      else
+        mail
+      end
+      body = part&.decoded.to_s
+      body = body.dup.force_encoding(Encoding::UTF_8).scrub(" ")
+      html_to_text(body)
+    end
+
+    # Bank emails are often HTML-only. Convert tags that matter for line breaks,
+    # then take the text; the parser works on plain text regardless of layout.
+    def html_to_text(value)
+      return value unless value.match?(/<(?:html|body|div|p|br|table|td|span)\b/i)
+
+      breaked = value.gsub(/<br\s*\/?>/i, "\n").gsub(/<\/(?:p|div|tr|td)>/i, "\n")
+      Nokogiri::HTML(breaked).text
+    end
+end

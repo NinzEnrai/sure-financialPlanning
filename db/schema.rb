@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_06_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -278,6 +278,72 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_06_130000) do
     t.index ["account_id", "date", "currency"], name: "index_account_balances_on_account_id_date_currency_unique", unique: true
     t.index ["account_id", "date"], name: "index_balances_on_account_id_and_date", order: { date: :desc }
     t.index ["account_id"], name: "index_balances_on_account_id"
+  end
+
+  create_table "bank_alert_account_mappings", force: :cascade do |t|
+    t.uuid "account_id", null: false
+    t.string "account_last4", null: false
+    t.string "bank_key", default: "unknown", null: false
+    t.datetime "created_at", null: false
+    t.uuid "family_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_bank_alert_account_mappings_on_account_id"
+    t.index ["family_id", "bank_key", "account_last4"], name: "index_bank_alert_mappings_on_family_bank_last4", unique: true
+    t.index ["family_id"], name: "index_bank_alert_account_mappings_on_family_id"
+  end
+
+  create_table "bank_alert_mailboxes", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "email_address"
+    t.boolean "enabled", default: false, null: false
+    t.uuid "family_id", null: false
+    t.string "imap_folder", default: "INBOX", null: false
+    t.string "imap_host"
+    t.text "imap_password"
+    t.integer "imap_port", default: 993
+    t.string "imap_username"
+    t.string "ingest_token", null: false
+    t.datetime "last_alert_at"
+    t.datetime "last_checked_at"
+    t.text "last_error"
+    t.datetime "updated_at", null: false
+    t.boolean "use_ssl", default: true, null: false
+    t.index ["family_id"], name: "index_bank_alert_mailboxes_on_family_id", unique: true
+    t.index ["ingest_token"], name: "index_bank_alert_mailboxes_on_ingest_token", unique: true
+  end
+
+  create_table "bank_alerts", force: :cascade do |t|
+    t.uuid "account_id"
+    t.string "account_last4"
+    t.decimal "amount", precision: 19, scale: 4
+    t.decimal "balance_after", precision: 19, scale: 4
+    t.bigint "bank_alert_mailbox_id"
+    t.string "bank_key", default: "unknown", null: false
+    t.text "body", null: false
+    t.string "channel", default: "relay", null: false
+    t.datetime "created_at", null: false
+    t.string "currency", default: "INR", null: false
+    t.string "direction"
+    t.uuid "entry_id"
+    t.text "error"
+    t.string "external_id", null: false
+    t.uuid "family_id", null: false
+    t.jsonb "metadata", default: {}, null: false
+    t.date "occurred_on"
+    t.string "payee"
+    t.datetime "received_at"
+    t.string "reference"
+    t.string "sender"
+    t.string "status", default: "pending", null: false
+    t.string "subject"
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_bank_alerts_on_account_id"
+    t.index ["bank_alert_mailbox_id"], name: "index_bank_alerts_on_bank_alert_mailbox_id"
+    t.index ["entry_id"], name: "index_bank_alerts_on_entry_id"
+    t.index ["family_id", "external_id"], name: "index_bank_alerts_on_family_id_and_external_id", unique: true
+    t.index ["family_id", "received_at"], name: "index_bank_alerts_on_family_id_and_received_at"
+    t.index ["family_id", "status"], name: "index_bank_alerts_on_family_id_and_status"
+    t.index ["family_id"], name: "index_bank_alerts_on_family_id"
   end
 
   create_table "binance_accounts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -737,6 +803,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_06_130000) do
     t.index ["account_id"], name: "index_entries_on_account_id"
     t.index ["currency", "amount", "date", "account_id"], name: "index_entries_on_transfer_match_lookup", where: "(((entryable_type)::text = 'Transaction'::text) AND (excluded = false))"
     t.index ["date"], name: "index_entries_on_date"
+    t.index ["entryable_type", "entryable_id"], name: "idx_entries_on_entryable_type_and_id"
     t.index ["entryable_type", "entryable_id"], name: "index_entries_on_entryable_type_and_id"
     t.index ["entryable_type"], name: "index_entries_on_entryable_type"
     t.index ["import_id"], name: "index_entries_on_import_id"
@@ -3183,6 +3250,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_06_130000) do
   add_foreign_key "akahu_items", "families"
   add_foreign_key "api_keys", "users"
   add_foreign_key "balances", "accounts", on_delete: :cascade
+  add_foreign_key "bank_alert_account_mappings", "accounts", on_delete: :cascade
+  add_foreign_key "bank_alert_account_mappings", "families", on_delete: :cascade
+  add_foreign_key "bank_alert_mailboxes", "families", on_delete: :cascade
+  add_foreign_key "bank_alerts", "accounts", on_delete: :nullify
+  add_foreign_key "bank_alerts", "bank_alert_mailboxes", on_delete: :nullify
+  add_foreign_key "bank_alerts", "entries", on_delete: :nullify
+  add_foreign_key "bank_alerts", "families"
   add_foreign_key "binance_accounts", "binance_items"
   add_foreign_key "binance_items", "families"
   add_foreign_key "brex_accounts", "brex_items"

@@ -5,6 +5,7 @@ class DataEnrichment < ApplicationRecord
   enum :source, {
     ai: "ai",
     akahu: "akahu",
+    bank_alert: "bank_alert",
     bayes: "bayes",
     brex: "brex",
     coinstats: "coinstats",

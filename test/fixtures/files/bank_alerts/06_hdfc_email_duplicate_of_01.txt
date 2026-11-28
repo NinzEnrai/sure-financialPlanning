@@ -1,0 +1,9 @@
+From: HDFC Bank <alerts@hdfcbank.net>
+To: owner@example.com
+Subject: UPI transaction alert
+Date: Thu, 12 Nov 2026 19:42:30 +0530
+
+Dear Customer,
+Rs.1,500.00 has been debited from your HDFC Bank account ending 4321 towards VPA swiggy@ybl (SWIGGY) on 12-11-26. UPI Reference Number 615223456789.
+
+Your available balance is Rs.24,500.75.

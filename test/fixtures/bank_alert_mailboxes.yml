@@ -1,0 +1,11 @@
+demo:
+  family: dylan_family
+  email_address: alerts@example.com
+  imap_host: imap.example.com
+  imap_port: 993
+  imap_username: alerts@example.com
+  imap_password: app-password
+  imap_folder: INBOX
+  use_ssl: true
+  enabled: true
+  ingest_token: test-ingest-token-0001

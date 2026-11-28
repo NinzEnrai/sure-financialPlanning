@@ -1,0 +1,5 @@
+From: VM-UNIONB-S
+To: 98XXXXXX21
+Received: 2026-11-08 18:28 IST
+
+A/c *1234 Debited for Rs:100.00 on 08-11-2026 18:28:02 by Mob Bk ref no 123456789000 Avl Bal Rs:9,900.00

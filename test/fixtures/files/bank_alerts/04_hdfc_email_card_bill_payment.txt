@@ -1,0 +1,7 @@
+From: HDFC Bank <alerts@hdfcbank.net>
+To: owner@example.com
+Subject: NetBanking payment of Rs. 6,540.00
+Date: Tue, 10 Nov 2026 09:14:00 +0530
+
+Dear Customer,
+Thank you for using HDFC Bank NetBanking for payment of Rs. 6,540.00 from A/c ****9999 to ICICI BANK CREDIT CARD. The payment will be reflected in your account within 2 working days.

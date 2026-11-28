@@ -61,6 +61,11 @@ class Family < ApplicationRecord
   has_many :family_exports, dependent: :destroy
   has_many :account_statements, dependent: :destroy
 
+  # Indian bank alerts feed (IMAP mailbox, phone relay, mappings and raw alerts).
+  has_one :bank_alert_mailbox, dependent: :destroy
+  has_many :bank_alerts, dependent: :destroy
+  has_many :bank_alert_account_mappings, dependent: :destroy
+
   has_many :entries, through: :accounts
   has_many :transactions, through: :accounts
   has_many :rules, dependent: :destroy

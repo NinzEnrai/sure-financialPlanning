@@ -1,0 +1,115 @@
+en:
+  settings:
+    bank_alerts:
+      show:
+        title: Bank alerts
+        preview: Preview
+        intro_title: Automatic Indian bank transactions
+        intro_message: Indian banks email a transaction alert for almost every debit and credit. This page connects an email inbox (or a phone SMS forwarder) and turns those alerts into transactions automatically. No account-aggregator licence is involved.
+        mailbox_title: Email sync
+        mailbox_subtitle: The app checks this inbox every 10 minutes and imports every unseen message as a transaction.
+        mailbox_not_configured: Add the IMAP host, username and app password to start email sync.
+        mailbox_ready: Email sync is on. New alerts are checked every 10 minutes.
+        mailbox_paused: The mailbox is saved but email sync is paused. Turn it on below.
+        gmail_hint: "Gmail: turn on 2-Step Verification, create an App Password, and use imap.gmail.com with port 993 and the app password (not your Google password). Create a filter that moves bank alerts to a label and put that label name in Folder."
+        credential_hint: Credentials are encrypted at rest when the server has Active Record encryption configured.
+        email_address_label: Email address
+        email_address_placeholder: alerts@example.com
+        imap_host_label: IMAP host
+        imap_host_placeholder: imap.gmail.com
+        imap_port_label: IMAP port
+        imap_username_label: IMAP username
+        imap_username_placeholder: your-email@gmail.com
+        imap_password_label: App password
+        imap_password_placeholder: Enter the app password
+        imap_password_saved: A password is saved. Leave blank to keep it.
+        imap_folder_label: Folder or label
+        imap_folder_placeholder: INBOX
+        use_ssl_label: Use a secure connection (SSL)
+        enabled_label: Check this mailbox automatically
+        save: Save mailbox
+        check_now: Check now
+        status_title: Status
+        last_checked: Last checked
+        never_checked: Not checked yet
+        last_alert: Last alert received
+        last_error: Last error
+        relay_title: Phone or SMS forwarding
+        relay_subtitle: Forward bank SMS from your phone when email alerts are not enabled for an account.
+        relay_help: Install an SMS-to-URL app on your phone (for example SMS to URL or MacroDroid) and point it at the URL below. Send the SMS text in a "text" field. The token is the only credential; keep it private and regenerate it if a phone is lost.
+        relay_url_label: Relay URL
+        relay_curl_label: "Test with curl:"
+        relay_phone_hint: Keep the phone on the same network as this server, or use a private tunnel. The endpoint only accepts new alerts; it cannot read your data.
+        regenerate_token: Regenerate token
+        regenerate_confirm: Regenerate the relay token? Phones using the old URL will stop working until updated.
+        mappings_title: Bank accounts
+        mappings_subtitle: "Teach the importer which Sure account an alert's last four digits belong to. Alerts for a mapped account import automatically."
+        no_mappings: No mappings yet. Assign an unmatched alert below, or add one here.
+        add_mapping: Add mapping
+        bank_label: Bank
+        last4_label: Account last 4 digits
+        last4_placeholder: "1234"
+        account_label: Sure account
+        mapping_columns:
+          bank: Bank
+          last4: Last 4
+          account: Sure account
+          actions: Actions
+        remove: Remove
+        remove_confirm: Remove this mapping? New alerts for these digits will become unmatched.
+        attention_title: Needs attention
+        attention_subtitle: These alerts could not be matched or parsed. Assign an account or retry them.
+        attention_empty: Nothing needs attention.
+        assign_label: Assign to account
+        choose_account: Choose an account
+        assign: Assign
+        retry: Retry
+        ignore: Ignore
+        ignore_confirm: Ignore this alert? It will not create a transaction.
+        amount_unknown: Amount unknown
+        no_account: Not matched
+        raw_alert: Raw alert
+        alerts_title: Recent alerts
+        alerts_subtitle: The last 30 alerts received, newest first.
+        alerts_empty: No alerts yet. Once the mailbox or relay receives one it appears here.
+        alerts_table_label: Recent bank alerts
+        columns:
+          received: Received
+          bank: Bank
+          amount: Amount
+          description: Description
+          status: Status
+          account: Account
+        statuses:
+          pending: Pending
+          imported: Imported
+          unmatched: Unmatched
+          failed: Failed
+          ignored: Ignored
+      update:
+        saved: Bank alert settings saved.
+      check_now:
+        started: Checking the mailbox now. New alerts will appear shortly.
+        not_configured: Add the mailbox host, username and app password first.
+      regenerate_token:
+        regenerated: A new relay token was generated. Update any phone shortcut that uses the old URL.
+      assign_alert:
+        imported: Alert imported into the account.
+        import_failed: "The alert could not be imported: %{error}"
+        unknown_error: Unknown error
+        missing: That alert or account no longer exists.
+      retry_alert:
+        imported: Alert imported into the account.
+        still_unmatched: The alert still has no matching account. Add a mapping or assign it manually.
+        still_failed: "The alert still could not be parsed: %{error}"
+        unknown_error: Unknown error
+        missing: That alert no longer exists.
+      ignore_alert:
+        ignored: Alert ignored.
+        missing: That alert no longer exists.
+      create_mapping:
+        mapping_saved: Mapping saved. New alerts for those digits will import automatically.
+        missing_account: That account no longer exists.
+      destroy_mapping:
+        mapping_removed: Mapping removed.
+        missing: That mapping no longer exists.

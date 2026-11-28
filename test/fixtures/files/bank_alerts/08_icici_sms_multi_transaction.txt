@@ -1,0 +1,5 @@
+From: VM-ICICIB-S
+To: 98XXXXXX21
+Received: 2026-11-18 12:01 IST
+
+Acct XX1234 debited Rs 3,000.00 & Acct XX5678 credited via IMPS. RRN 987654321098

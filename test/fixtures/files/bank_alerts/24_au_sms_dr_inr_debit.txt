@@ -1,0 +1,5 @@
+From: VM-AUBANK-S
+To: 98XXXXXX21
+Received: 2026-11-11 09:40 IST
+
+Dr INR 250.00 from your AU Small Finance Bank A/c XX1234 on 11-11-2026 towards VPA merchant@okaxis. Bal INR 7,500.00

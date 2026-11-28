@@ -1,0 +1,10 @@
+From: ICICI Bank <credit_cards@icici.bank.in>
+To: owner@example.com
+Subject: Payment of INR 724 received on your ICICI Bank Credit Card
+Date: Wed, 15 Jul 2026 18:20:04 +0530
+
+Dear Customer,
+Jul 15, 2026
+Greetings from ICICI Bank!
+We have received payment of INR 724.00 on your ICICI Bank Credit Card account 4001 XXXX XXXX 6002 on 15-JUL-26 through Click to Pay.
+Thank you.

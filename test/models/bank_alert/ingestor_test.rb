@@ -1,0 +1,102 @@
+require "test_helper"
+
+class BankAlert::IngestorTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+  setup do
+    @family = families(:dylan_family)
+    @account = accounts(:depository)
+    @family.bank_alert_account_mappings.create!(account: @account, bank_key: "hdfc", account_last4: "1234")
+  end
+
+  test "imports a debit alert into the mapped account" do
+    alert = ingest(
+      "Rs. 1,250.00 has been debited from your A/c XX1234 on 28-11-26 to swiggy@ybl (UPI Ref 123456789012). Avl Bal: Rs. 2,48,750.00",
+      external_id: "email:hdfc-1"
+    )
+
+    assert_equal "imported", alert.status
+    entry = alert.entry
+    assert_equal @account, entry.account
+    assert_equal BigDecimal("-1250"), entry.amount
+    assert_equal Date.new(2026, 11, 28), entry.date
+    assert_equal "swiggy@ybl", entry.name
+    assert_equal "bank_alert", entry.source
+    assert_equal "bank_alert_email:hdfc-1", entry.external_id
+    assert_equal "hdfc", entry.transaction.extra.dig("bank_alert", "bank_key")
+    assert_equal "1234", entry.transaction.extra.dig("bank_alert", "account_last4")
+  end
+
+  test "imports a credit alert as a positive amount" do
+    alert = ingest(
+      "Your A/c XX1234 has been credited with INR 50,000.00 on 28-11-26 from ACME PAYROLL.",
+      external_id: "email:hdfc-2"
+    )
+
+    assert_equal "imported", alert.status
+    assert_equal "credit", alert.direction
+    assert_equal BigDecimal("50000"), alert.entry.amount
+    assert_equal "ACME PAYROLL", alert.payee
+  end
+
+  test "leaves an alert unmatched when no account mapping exists" do
+    alert = ingest(
+      "Rs. 99.00 debited from A/c XX9999 on 28-11-26 to chaipoint@ybl",
+      external_id: "email:unknown-last4"
+    )
+
+    assert_equal "unmatched", alert.status
+    assert_nil alert.entry
+  end
+
+  test "matches a mapping by last four digits when the bank differs" do
+    @family.bank_alert_account_mappings.create!(account: @account, bank_key: "icici", account_last4: "4321")
+
+    alert = ingest(
+      "Rs. 99.00 debited from A/c XX4321 on 28-11-26 to chaipoint@ybl",
+      external_id: "email:bank-mismatch"
+    )
+
+    assert_equal "imported", alert.status
+    assert_equal @account, alert.entry.account
+  end
+
+  test "stores an unparseable alert as failed without creating an entry" do
+    assert_no_difference -> { Entry.count } do
+      alert = ingest("Your statement is ready to view in the app.", external_id: "email:not-an-alert")
+
+      assert_equal "failed", alert.status
+      assert_match(/debit or credit/i, alert.error)
+    end
+  end
+
+  test "re-delivering the same external id does not duplicate the entry" do
+    text = "Rs. 40.00 debited from A/c XX1234 on 28-11-26 to chai@ybl"
+
+    first = ingest(text, external_id: "email:repeat")
+    assert_equal "imported", first.status
+
+    assert_no_difference -> { Entry.count } do
+      second = ingest(text, external_id: "email:repeat")
+      assert_equal first.id, second.id
+      assert_equal "imported", second.status
+    end
+  end
+
+  test "enqueues rules after a successful import" do
+    assert_enqueued_with(job: ApplyRulesJob) do
+      ingest("Rs. 20.00 debited from A/c XX1234 on 28-11-26 to chai@ybl", external_id: "email:rules")
+    end
+  end
+
+  private
+    def ingest(text, external_id:, received_at: Time.zone.parse("2026-11-28 12:00:00"))
+      BankAlert::Ingestor.new(
+        family: @family,
+        text: text,
+        external_id: external_id,
+        channel: "email",
+        sender: "alerts@hdfcbank.net",
+        received_at: received_at
+      ).call
+    end
+end

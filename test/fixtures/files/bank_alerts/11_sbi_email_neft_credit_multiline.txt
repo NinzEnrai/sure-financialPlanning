@@ -1,0 +1,12 @@
+From: SBI <onlinesbi@sbi.co.in>
+To: owner@example.com
+Subject: Credit Alert: Your A/c credited
+Date: Mon, 16 Nov 2026 11:32:00 +0530
+
+Dear Customer,
+
+Your A/c XXXXXXXX4321 is credited by Rs.2,50,000.00 on 16/11/26 (NEFT Ref No 123456789012) transfer from ACME TECHNOLOGIES PVT LTD.
+
+Avl Bal Rs.3,72,500.75 -SBI
+
+This is a system generated email. Please do not reply.

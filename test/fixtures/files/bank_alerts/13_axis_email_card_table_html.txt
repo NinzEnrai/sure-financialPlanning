@@ -1,0 +1,14 @@
+From: Axis Bank <alerts@axis.bank.in>
+To: owner@example.com
+Subject: Transaction alert on Axis Bank Credit Card no. XX4321
+Date: Fri, 29 May 2026 14:16:02 +0530
+
+<html><body>
+<table>
+<tr><td>Transaction Amount:</td><td>INR 730</td></tr>
+<tr><td>Merchant Name:</td><td>BLINKIT</td></tr>
+<tr><td>Axis Bank Credit Card No.</td><td>XX4321</td></tr>
+<tr><td>Date &amp; Time:</td><td>29-05-2026, 14:15:53 IST</td></tr>
+</table>
+<p>If this was not you, call 1800 103 5577. Never share your OTP or PIN.</p>
+</body></html>

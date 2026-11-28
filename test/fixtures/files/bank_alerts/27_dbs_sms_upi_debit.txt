@@ -1,0 +1,5 @@
+From: VM-DBSBNK-S
+To: 98XXXXXX21
+Received: 2026-11-19 18:50 IST
+
+Your DBS Bank Acct XX1234 debited with INR 1,500.00 on 19-Nov-2026. Avl Bal INR 8,500.00

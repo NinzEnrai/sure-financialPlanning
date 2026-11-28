@@ -1403,3 +1403,57 @@ drop), touch press-and-hold, and per-user persistence.
 Verified in Chromium: keyboard reordering moved the first card, persisted across
 a reload, and no page errors occurred. Controller tests cover saving/rendering a
 custom order and rejecting a non-list payload.
+
+# 31. Automatic Indian bank transactions from bank alerts (2026-11-28)
+
+Indian banks do not expose a public transaction API to individuals, and the RBI
+Account Aggregator route needs an FIU licence, so the app imports what every bank
+already sends: the transaction alert. Two channels feed one importer:
+
+- **Email (IMAP).** A family saves an IMAP mailbox (Gmail app password or any
+  provider) and the app polls unseen messages every ten minutes
+  (BankAlertMailboxSyncJob, a config/schedule.yml cron entry). Point it at a
+  Gmail label that a filter fills with bank alerts, so the inbox is not read.
+- **Phone relay.** A token URL (POST /bank_alerts/:token) accepts a forwarded
+  bank SMS from an Android SMS-to-URL app. The token only appends alerts; it is
+  not an API key and cannot read or change the ledger.
+
+Every alert is parsed (BankAlert::Parser) into bank, amount, debit/credit
+direction, date, last four digits, merchant and reference. Major Indian banks are
+recognised by sender id/domain (HDFC, ICICI, SBI, Axis, Kotak, IDFC FIRST, YES,
+Canara, PNB, Bank of Baroda, Union, IndusInd, Federal, RBL, AU, HSBC, Standard
+Chartered, DBS, Jupiter, Fi, Paytm), with a generic fallback. The parser refuses
+to guess: an alert with no amount or no debit/credit wording is stored as failed
+and shown on the page rather than creating a wrong transaction.
+
+Parsed alerts are matched to a Sure account by bank + last-four mapping
+(bank_alert_account_mappings). The last four digits from an alert are the only
+reliable link because banks do not send the full account number. New alerts
+import through Account::ProviderImportAdapter with source bank_alert, so
+duplicates and user-protected entries behave like any other provider import;
+every imported entry keeps the alert reference in extra["bank_alert"], and family
+rules run after the batch.
+
+The page at **Settings -> Bank alerts** (admin, preview-gated) has the mailbox
+form, the relay URL, mapping management, an unmatched/failed review list with
+Assign/Retry/Ignore, and the last 30 alerts. Unmatched alerts can be assigned in
+one click, which also remembers the mapping for that bank + last four.
+
+Schema: three new tables (bank_alert_mailboxes, bank_alerts,
+bank_alert_account_mappings). The mailbox password is encrypted at rest when
+Active Record encryption is configured, like provider credentials. Data
+enrichment accepts bank_alert as a source so imported names/notes are recorded
+normally.
+
+Verification: 45 new tests (parser formats, ingestor idempotency and mapping,
+mailbox sync with a fake IMAP client, the scheduled job, the settings controller
+and the relay controller) plus a real Chromium session: saved the mailbox, added
+a mapping through the account dropdown, assigned an unmatched alert, and saw the
+imported entries on the HDFC account ledger. A local fake IMAP server delivered
+three bank emails end to end: three alerts imported, correct signed amounts and
+dates, one mapping per bank.
+
+Deploy note: this one needs the migration (bin/rails db:migrate) and an app
+restart. No asset rebuild. Enable preview features in Settings -> Preferences to
+see the page. Gmail needs 2-Step Verification plus an App Password; the folder
+field takes the Gmail label name the filter moves alerts into.

@@ -1,0 +1,12 @@
+From: HDFC Bank <alerts@hdfcbank.net>
+To: owner@example.com
+Subject: Alert: Rs.2,499.00 debited from your HDFC Bank Credit Card
+Date: Wed, 11 Nov 2026 20:10:11 +0530
+
+<html><body>
+<table width="100%"><tr><td><img src="https://track.hdfcbank.com/open.gif" width="1" height="1"></td></tr></table>
+<p>Dear Customer,</p>
+<p>Greetings from HDFC Bank. Rs.2,499.00 is debited from your HDFC Bank Credit Card ending 1234 towards PYU*BIGTREE ENTERTAINMENT on 11 Nov, 2026 at 20:10:11.</p>
+<p>Your available limit is Rs.1,00,000.00.</p>
+<p>To unsubscribe, click <a href="https://track.hdfcbank.com/u/abc">here</a>.</p>
+</body></html>

@@ -1,0 +1,288 @@
+<%= content_for :page_title do %>
+  <span class="flex items-center gap-2">
+    <%= t(".title") %>
+    <%= render DS::Pill.new(label: t(".preview"), size: :md) %>
+  </span>
+<% end %>
+
+<div class="space-y-4">
+  <%= render DS::Alert.new(title: t(".intro_title"), message: t(".intro_message"), variant: :info) %>
+
+  <%= settings_section(title: t(".mailbox_title"), subtitle: t(".mailbox_subtitle")) do %>
+    <div class="space-y-4">
+      <% if !@mailbox.configured? %>
+        <%= render DS::Alert.new(message: t(".mailbox_not_configured"), variant: :warning) %>
+      <% elsif !@mailbox.enabled? %>
+        <%= render DS::Alert.new(message: t(".mailbox_paused"), variant: :info) %>
+      <% else %>
+        <%= render DS::Alert.new(message: t(".mailbox_ready"), variant: :success) %>
+      <% end %>
+
+      <dl class="grid gap-2 text-sm sm:grid-cols-3">
+        <div>
+          <dt class="text-secondary"><%= t(".last_checked") %></dt>
+          <dd class="text-primary"><%= @mailbox.last_checked_at ? time_ago_in_words(@mailbox.last_checked_at) + " ago" : t(".never_checked") %></dd>
+        </div>
+        <div>
+          <dt class="text-secondary"><%= t(".last_alert") %></dt>
+          <dd class="text-primary"><%= @mailbox.last_alert_at ? time_ago_in_words(@mailbox.last_alert_at) + " ago" : "—" %></dd>
+        </div>
+        <div>
+          <dt class="text-secondary"><%= t(".status_title") %></dt>
+          <dd class="text-primary"><%= @mailbox.enabled? ? t(".mailbox_ready") : t(".mailbox_paused") %></dd>
+        </div>
+      </dl>
+
+      <% if @mailbox.last_error.present? %>
+        <p class="text-sm text-destructive break-words"><%= t(".last_error") %>: <%= @mailbox.last_error %></p>
+      <% end %>
+
+      <p class="text-xs text-secondary"><%= t(".gmail_hint") %></p>
+      <p class="text-xs text-secondary"><%= t(".credential_hint") %></p>
+
+      <%= styled_form_with model: @mailbox, url: settings_bank_alerts_path, method: :patch, class: "space-y-4" do |form| %>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <%= form.text_field :email_address,
+                              label: t(".email_address_label"),
+                              placeholder: t(".email_address_placeholder"),
+                              autocomplete: "off",
+                              autocapitalize: "none",
+                              spellcheck: "false" %>
+          <%= form.text_field :imap_host,
+                              label: t(".imap_host_label"),
+                              placeholder: t(".imap_host_placeholder"),
+                              autocomplete: "off",
+                              autocapitalize: "none",
+                              spellcheck: "false" %>
+          <%= form.text_field :imap_username,
+                              label: t(".imap_username_label"),
+                              placeholder: t(".imap_username_placeholder"),
+                              autocomplete: "off",
+                              autocapitalize: "none",
+                              spellcheck: "false" %>
+          <%= form.password_field :imap_password,
+                                  label: t(".imap_password_label"),
+                                  placeholder: (@mailbox.imap_password.present? ? t(".imap_password_saved") : t(".imap_password_placeholder")),
+                                  autocomplete: "new-password" %>
+          <%= form.text_field :imap_folder,
+                              label: t(".imap_folder_label"),
+                              placeholder: t(".imap_folder_placeholder"),
+                              autocomplete: "off" %>
+          <%= form.text_field :imap_port,
+                              label: t(".imap_port_label"),
+                              inputmode: "numeric" %>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-6">
+          <label class="flex items-center gap-3 text-sm">
+            <%= form.toggle :use_ssl %>
+            <span class="text-primary"><%= t(".use_ssl_label") %></span>
+          </label>
+          <label class="flex items-center gap-3 text-sm">
+            <%= form.toggle :enabled %>
+            <span class="text-primary"><%= t(".enabled_label") %></span>
+          </label>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <%= render DS::Button.new(text: t(".save"), type: "submit", variant: "primary") %>
+          <% if @mailbox.persisted? && @mailbox.configured? %>
+            <%= render DS::Button.new(
+                  text: t(".check_now"),
+                  href: check_now_settings_bank_alerts_path,
+                  method: :post,
+                  variant: "outline",
+                  icon: "refresh-cw"
+                ) %>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+
+  <%= settings_section(title: t(".relay_title"), subtitle: t(".relay_subtitle")) do %>
+    <div class="space-y-3">
+      <p class="text-sm text-secondary"><%= t(".relay_help") %></p>
+
+      <div>
+        <p class="text-sm font-medium text-primary mb-1"><%= t(".relay_url_label") %></p>
+        <code class="block rounded-lg bg-container-inset p-3 text-xs text-primary break-all"><%= @relay_url %></code>
+      </div>
+
+      <div>
+        <p class="text-sm font-medium text-primary mb-1"><%= t(".relay_curl_label") %></p>
+        <pre class="rounded-lg bg-container-inset p-3 text-xs text-secondary overflow-x-auto whitespace-pre-wrap"><%= %(curl -X POST "#{@relay_url}" -H "Content-Type: text/plain" --data "Rs.500 debited from A/c XX1234 to swiggy@ybl on 28-11-26") %></pre>
+      </div>
+
+      <p class="text-xs text-secondary"><%= t(".relay_phone_hint") %></p>
+
+      <%= render DS::Button.new(
+            text: t(".regenerate_token"),
+            href: regenerate_token_settings_bank_alerts_path,
+            method: :post,
+            variant: "outline",
+            confirm: t(".regenerate_confirm")
+          ) %>
+    </div>
+  <% end %>
+
+  <%= settings_section(title: t(".mappings_title"), subtitle: t(".mappings_subtitle")) do %>
+    <div class="space-y-4">
+      <% if @mappings.any? %>
+        <%= render DS::Table.new(rows: @mappings, inset: true, label: t(".mappings_title")) do |table| %>
+          <% table.with_column(t(".mapping_columns.bank")) { |mapping| BankAlert::Parser.bank_name(mapping.bank_key) } %>
+          <% table.with_column(t(".mapping_columns.last4"), numeric: true) { |mapping| mapping.account_last4 } %>
+          <% table.with_column(t(".mapping_columns.account")) { |mapping| mapping.account.name } %>
+          <% table.with_column(t(".mapping_columns.actions"), class: "text-right") do |mapping| %>
+            <%= render DS::Button.new(
+                  text: t(".remove"),
+                  href: mapping_settings_bank_alerts_path(mapping),
+                  method: :delete,
+                  size: :sm,
+                  variant: "ghost",
+                  confirm: t(".remove_confirm")
+                ) %>
+          <% end %>
+        <% end %>
+      <% else %>
+        <p class="text-sm text-secondary"><%= t(".no_mappings") %></p>
+      <% end %>
+
+      <%= styled_form_with model: BankAlertAccountMapping.new,
+                           url: mappings_settings_bank_alerts_path,
+                           method: :post,
+                           class: "flex flex-wrap items-end gap-3" do |form| %>
+        <div class="min-w-40">
+          <%= form.select :bank_key,
+                          options_for_select(@bank_options),
+                          { label: t(".bank_label") } %>
+        </div>
+        <div class="w-36">
+          <%= form.text_field :account_last4,
+                              label: t(".last4_label"),
+                              placeholder: t(".last4_placeholder"),
+                              inputmode: "numeric",
+                              maxlength: 4,
+                              autocomplete: "off" %>
+        </div>
+        <div class="min-w-48">
+          <%= form.collection_select :account_id,
+                                     @accounts,
+                                     :id,
+                                     :name,
+                                     { label: t(".account_label"), include_blank: t(".choose_account") } %>
+        </div>
+        <%= render DS::Button.new(text: t(".add_mapping"), type: "submit", variant: "outline") %>
+      <% end %>
+    </div>
+  <% end %>
+
+  <%= settings_section(title: t(".attention_title"), subtitle: t(".attention_subtitle")) do %>
+    <div class="space-y-3">
+      <% if @unmatched_alerts.empty? && @failed_alerts.empty? %>
+        <p class="text-sm text-secondary"><%= t(".attention_empty") %></p>
+      <% end %>
+
+      <% @unmatched_alerts.each do |alert| %>
+        <div class="rounded-lg border border-primary p-4 space-y-3">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="min-w-0">
+              <p class="text-sm font-medium text-primary">
+                <%= alert.bank_name %>
+                <% if alert.amount.present? %>
+                  · <%= format_money(alert.amount_money) %> <%= alert.debit? ? "debit" : "credit" %>
+                <% else %>
+                  · <%= t(".amount_unknown") %>
+                <% end %>
+              </p>
+              <p class="text-xs text-secondary break-words"><%= truncate(alert.body, length: 240) %></p>
+            </div>
+            <%= render DS::Pill.new(label: t(".statuses.#{alert.status}"), tone: :warning, marker: false) %>
+          </div>
+
+          <div class="flex flex-wrap items-end gap-2">
+            <%= styled_form_with model: alert,
+                                 url: assign_alert_settings_bank_alerts_path(alert),
+                                 method: :patch,
+                                 class: "flex flex-wrap items-end gap-2" do |form| %>
+              <div class="min-w-52">
+                <%= form.collection_select :account_id,
+                                           @accounts,
+                                           :id,
+                                           :name,
+                                           { label: t(".assign_label"), include_blank: t(".choose_account") } %>
+              </div>
+              <%= render DS::Button.new(text: t(".assign"), type: "submit", size: :sm, variant: "primary") %>
+            <% end %>
+
+            <%= render DS::Button.new(
+                  text: t(".ignore"),
+                  href: ignore_alert_settings_bank_alerts_path(alert),
+                  method: :patch,
+                  size: :sm,
+                  variant: "ghost",
+                  confirm: t(".ignore_confirm")
+                ) %>
+          </div>
+        </div>
+      <% end %>
+
+      <% @failed_alerts.each do |alert| %>
+        <div class="rounded-lg border border-primary p-4 space-y-3">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="min-w-0">
+              <p class="text-sm font-medium text-primary"><%= alert.bank_name %> · <%= t(".amount_unknown") %></p>
+              <p class="text-xs text-secondary break-words"><%= truncate(alert.body, length: 240) %></p>
+              <% if alert.error.present? %>
+                <p class="text-xs text-destructive break-words"><%= alert.error %></p>
+              <% end %>
+            </div>
+            <%= render DS::Pill.new(label: t(".statuses.#{alert.status}"), tone: :error, marker: false) %>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <%= render DS::Button.new(
+                  text: t(".retry"),
+                  href: retry_alert_settings_bank_alerts_path(alert),
+                  method: :post,
+                  size: :sm,
+                  variant: "outline"
+                ) %>
+            <%= render DS::Button.new(
+                  text: t(".ignore"),
+                  href: ignore_alert_settings_bank_alerts_path(alert),
+                  method: :patch,
+                  size: :sm,
+                  variant: "ghost",
+                  confirm: t(".ignore_confirm")
+                ) %>
+          </div>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+
+  <%= settings_section(title: t(".alerts_title"), subtitle: t(".alerts_subtitle")) do %>
+    <% if @alerts.any? %>
+      <%= render DS::Table.new(rows: @alerts, inset: true, label: t(".alerts_table_label")) do |table| %>
+        <% table.with_column(t(".columns.received")) do |alert| %>
+          <%= alert.received_at ? l(alert.received_at.to_date, format: :short) : "—" %>
+        <% end %>
+        <% table.with_column(t(".columns.bank")) { |alert| alert.bank_name } %>
+        <% table.with_column(t(".columns.amount"), numeric: true) do |alert| %>
+          <%= alert.amount.present? ? format_money(alert.amount_money) : "—" %>
+        <% end %>
+        <% table.with_column(t(".columns.description")) { |alert| alert.payee.presence || alert.display_name } %>
+        <% table.with_column(t(".columns.status")) do |alert| %>
+          <% tone = { "imported" => :success, "unmatched" => :warning, "failed" => :error, "ignored" => :neutral }.fetch(alert.status, :neutral) %>
+          <%= render DS::Pill.new(label: t(".statuses.#{alert.status}"), tone: tone, marker: false) %>
+        <% end %>
+        <% table.with_column(t(".columns.account")) do |alert| %>
+          <%= alert.account&.name || t(".no_account") %>
+        <% end %>
+      <% end %>
+    <% else %>
+      <%= render DS::EmptyState.new(icon: "bell-ring", title: t(".alerts_empty")) %>
+    <% end %>
+  <% end %>
+</div>

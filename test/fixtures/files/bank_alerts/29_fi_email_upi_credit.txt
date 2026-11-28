@@ -1,0 +1,8 @@
+From: Fi Money <alerts@fi.money>
+To: owner@example.com
+Subject: Money received in your Fi account
+Date: Tue, 10 Mar 2026 16:45:00 +0530
+
+Dear Customer,
+Rs.1,200.00 credited to your Fi account XX1234 on 10-03-2026 from VPA rahul@okhdfcbank (RAHUL SHARMA). UPI Ref 512345678901.
+Avl Bal Rs.8,765.43

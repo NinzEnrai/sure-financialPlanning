@@ -1,0 +1,60 @@
+require "test_helper"
+
+class BankAlert::MailboxSyncTest < ActiveSupport::TestCase
+  FakeClient = Struct.new(:messages, :error) do
+    def fetch_unseen(limit: 50)
+      raise error if error
+      messages.first(limit)
+    end
+  end
+
+  setup do
+    @family = families(:dylan_family)
+    @mailbox = bank_alert_mailboxes(:demo)
+    @account = accounts(:depository)
+    @family.bank_alert_account_mappings.create!(account: @account, bank_key: "hdfc", account_last4: "1234")
+  end
+
+  test "imports every unseen message and records the check" do
+    sync = BankAlert::MailboxSync.new(@mailbox, client: FakeClient.new([ sample_message ]))
+
+    result = sync.call
+
+    assert_equal 1, result.fetched
+    assert_equal 1, result.imported
+    assert_equal "imported", @family.bank_alerts.find_by(external_id: "message-1").status
+    assert @mailbox.reload.last_checked_at.present?
+    assert_nil @mailbox.last_error
+  end
+
+  test "does not re-import a message that was already synced" do
+    sync = BankAlert::MailboxSync.new(@mailbox, client: FakeClient.new([ sample_message ]))
+    sync.call
+
+    assert_no_difference -> { Entry.count } do
+      BankAlert::MailboxSync.new(@mailbox, client: FakeClient.new([ sample_message ])).call
+    end
+  end
+
+  test "records a connection error and a debug log entry" do
+    sync = BankAlert::MailboxSync.new(@mailbox, client: FakeClient.new([], IOError.new("connection refused")))
+
+    assert_no_difference -> { Entry.count } do
+      sync.call
+    end
+
+    assert_match(/connection refused/, @mailbox.reload.last_error)
+    assert DebugLogEntry.where(family: @family, category: "bank_alerts").exists?
+  end
+
+  private
+    def sample_message
+      BankAlert::ImapClient::Message.new(
+        message_id: "message-1",
+        sender: "alerts@hdfcbank.net",
+        subject: "Transaction alert",
+        body: "Rs. 1,250.00 has been debited from your A/c XX1234 on 28-11-26 to swiggy@ybl (UPI Ref 123456789012). Avl Bal: Rs. 2,48,750.00",
+        received_at: Time.zone.parse("2026-11-28 12:00:00")
+      )
+    end
+end
