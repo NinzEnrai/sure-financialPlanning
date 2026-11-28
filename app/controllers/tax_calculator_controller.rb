@@ -20,8 +20,35 @@ class TaxCalculatorController < ApplicationController
     end
   end
 
+  def prefill_from_transactions
+    prepare_profile
+    apply_profile_defaults
+    matches = FinancialPlanning::Tax::TransactionPrefill.new(
+      family: Current.family, user: Current.user, financial_year: @profile.financial_year
+    ).scan
+
+    if matches.empty?
+      return redirect_to tax_calculator_path, alert: t("tax_calculator.prefill.none"), status: :see_other
+    end
+
+    matches.each do |field, match|
+      setter = "#{field}="
+      next unless @profile.respond_to?(setter)
+
+      current = @profile.public_send(field).to_s.to_d
+      @profile.public_send(setter, [ current, match.amount ].max)
+    end
+    @profile.update_calculator_inputs!(
+      "transaction_prefill" => matches.transform_values { |match| { "amount" => match.amount.to_s("F"), "count" => match.count } }
+    )
+    @profile.save!
+
+    redirect_to tax_calculator_path, notice: t("tax_calculator.prefill.applied", count: matches.size), status: :see_other
+  end
+
   def upload_salary_slip
     prepare_profile
+    apply_profile_defaults
     file = params.dig(:tax_profile, :salary_slip)
 
     unless file.respond_to?(:content_type) && file.content_type == "application/pdf" && file.size.to_i <= 10.megabytes
@@ -43,17 +70,21 @@ class TaxCalculatorController < ApplicationController
 
     def prepare
       prepare_profile
+      apply_profile_defaults
       @breadcrumbs = [
         [ t("breadcrumbs.home"), root_path ],
         [ t("breadcrumbs.financial_planning"), financial_planning_path ],
         [ t("breadcrumbs.tax_calculator"), nil ]
       ]
       @years = FinancialPlanning::Tax::YearConfig.available_years
+      @result = calculate_result
+      @suggestions = @result ? FinancialPlanning::Tax::Optimiser.new(profile: @profile, result: @result).suggestions : []
+    end
+
+    def apply_profile_defaults
       @profile.financial_year = "2026-27" if @profile.financial_year.blank?
       @profile.age_band = "below_60" if @profile.age_band.blank?
       @profile.resident = true if @profile.resident.nil?
-      @result = calculate_result
-      @suggestions = @result ? FinancialPlanning::Tax::Optimiser.new(profile: @profile, result: @result).suggestions : []
     end
 
     def calculate_result

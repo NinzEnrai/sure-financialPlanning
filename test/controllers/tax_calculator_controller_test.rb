@@ -59,6 +59,25 @@ class TaxCalculatorControllerTest < ActionDispatch::IntegrationTest
     assert profile.salary_slip.attached?
   end
 
+  test "prefills deductions from matching transaction categories" do
+    category = Category.create!(name: "80C ELSS", family: @user.family, color: "#123456")
+    Entry.create!(
+      account: accounts(:depository),
+      entryable: Transaction.create!(category: category),
+      date: Date.new(2026, 5, 1),
+      name: "ELSS purchase",
+      amount: 12_000,
+      currency: "USD"
+    )
+
+    post prefill_tax_calculator_url
+
+    assert_redirected_to tax_calculator_url
+    profile = TaxProfile.find_by!(user: @user)
+    assert_equal 12_000, profile.deductions_80c.to_i
+    assert profile.calculator_input("transaction_prefill").present?
+  end
+
   test "redirects users without preview access" do
     @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => false))
 

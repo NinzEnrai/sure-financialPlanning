@@ -94,6 +94,28 @@
 
       <div class="border-t border-primary pt-4 space-y-3">
         <div>
+          <h3 class="text-sm font-medium text-primary"><%= t("tax_calculator.prefill.title") %></h3>
+          <p class="text-xs text-secondary mt-1"><%= t("tax_calculator.prefill.intro") %></p>
+        </div>
+        <% prefilled = @profile.calculator_input("transaction_prefill") %>
+        <% if prefilled.present? %>
+          <ul class="text-xs text-secondary space-y-1">
+            <% prefilled.each do |field, values| %>
+              <li class="flex items-center justify-between gap-3">
+                <span><%= t("tax_calculator.form.#{field}") %></span>
+                <span class="text-primary tabular-nums"><%= tax_money(values["amount"]) %> · <%= values["count"] %></span>
+              </li>
+            <% end %>
+          </ul>
+        <% end %>
+        <%= form_with url: prefill_tax_calculator_path, method: :post, class: "flex items-center gap-2" do |prefill_form| %>
+          <%= prefill_form.submit t("tax_calculator.prefill.button") %>
+        <% end %>
+        <p class="text-xs text-subdued"><%= t("tax_calculator.prefill.note") %></p>
+      </div>
+
+      <div class="border-t border-primary pt-4 space-y-3">
+        <div>
           <h3 class="text-sm font-medium text-primary"><%= t("tax_calculator.salary_slip.title") %></h3>
           <p class="text-xs text-secondary mt-1"><%= t("tax_calculator.salary_slip.intro") %></p>
         </div>

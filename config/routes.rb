@@ -512,6 +512,7 @@ Rails.application.routes.draw do
   # 50/30/20 split, FIRE progress, wealth projection).
   resource :tax_calculator, only: %i[show update], controller: "tax_calculator" do
     post :salary_slip, action: :upload_salary_slip
+    post :prefill, action: :prefill_from_transactions
   end
 
   resource :financial_planning, only: :show, controller: "financial_planning" do

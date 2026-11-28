@@ -46,6 +46,13 @@ en:
       save: Update estimate
       saved: Tax estimate updated
       reset_hint: Clear the income fields to see the empty state; saved deductions stay on your profile.
+    prefill:
+      title: From your transactions
+      intro: Finds this year's spending whose category or tag looks tax-relevant, then fills the matching fields. You still review every amount.
+      button: Scan my transactions
+      applied: "Filled from %{count} tax-related categories or tags. Check the amounts before updating."
+      none: No tax-related spending was found in this financial year's transactions.
+      note: Categories and tags only — for example 80C, ELSS, PPF, health insurance, NPS, rent or advance tax. Deduction caps still apply.
     salary_slip:
       title: Salary slip
       intro: Upload a PDF salary slip to prefill the salary and TDS fields, then check them before saving.
