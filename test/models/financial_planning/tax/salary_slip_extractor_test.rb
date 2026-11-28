@@ -20,6 +20,13 @@ class FinancialPlanning::Tax::SalarySlipExtractorTest < ActiveSupport::TestCase
     assert_equal "1800.0", fields[:deductions_80c]
   end
 
+  test "normalises a provider amount that still contains commas" do
+    extractor = FinancialPlanning::Tax::SalarySlipExtractor.new(stub(salary_slip: nil))
+
+    assert_equal 1_50_000.to_d, extractor.send(:normalize_amount, "1,50,000")
+    assert_nil extractor.send(:normalize_amount, "not a number")
+  end
+
   test "does not invent a field that is not printed" do
     fields = FinancialPlanning::Tax::SalarySlipExtractor.parse_text("GROSS SALARY 1,00,000.00")
 

@@ -80,10 +80,18 @@ class FinancialPlanning::Tax::CalculatorTest < ActiveSupport::TestCase
     assert_operator result[:old][:total_tax], :>, 0
   end
 
-  test "44ADA does not apply the 50% rate above the 75 lakh receipts cap" do
+  test "44ADA above the 75 lakh cap uses full receipts and warns" do
     result = calculate(professional_receipts: 1_00_00_000)
 
+    assert_equal 1_00_00_000.to_d, result[:new][:business_income]
+    assert_includes result[:warnings], "presumptive_cap"
+  end
+
+  test "44ADA at the 75 lakh cap still gets the 50% deemed rate" do
+    result = calculate(professional_receipts: 75_00_000)
+
     assert_equal 37_50_000.to_d, result[:new][:business_income]
+    assert_not_includes result[:warnings], "presumptive_cap"
   end
 
   test "an unknown financial year is rejected" do

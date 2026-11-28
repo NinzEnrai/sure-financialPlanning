@@ -166,6 +166,7 @@ en:
       old_cliff: The old-regime rebate disappears completely above ₹5,00,000 total income.
       hra_needs_basic: You entered HRA but not Basic + DA, so the HRA exemption cannot be calculated yet.
       only_listed_equity: This estimate only covers listed-equity capital gains; other asset classes and losses need a CA review.
+      presumptive_cap: Professional receipts are above ₹75,00,000, so 44ADA's 50% deemed rate is not assumed. The estimate uses the full receipts; enter actual expenses or ask a CA for the correct figure.
     empty:
       title: No income entered yet
       body: Add your salary, other income or capital gains on the left, then update the estimate.

@@ -61,7 +61,8 @@ module FinancialPlanning
             next if value.blank?
             next if merged[key.to_sym].present?
 
-            merged[key.to_sym] = value
+            amount = normalize_amount(value)
+            merged[key.to_sym] = amount.to_s("F") if amount
           end
         rescue JSON::ParserError, Provider::Error => error
           Rails.logger.warn("Salary slip AI fallback skipped: #{error.class}: #{error.message}")
@@ -76,6 +77,15 @@ module FinancialPlanning
             Slip text:
             #{text[0, 20_000]}
           PROMPT
+        end
+
+        def normalize_amount(value)
+          text = value.to_s.delete("₹,").strip
+          return nil if text.blank?
+
+          BigDecimal(text)
+        rescue ArgumentError
+          nil
         end
 
         def strip_fences(raw)

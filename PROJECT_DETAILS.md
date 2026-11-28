@@ -1617,3 +1617,13 @@ calculator's special-rate treatment, and add a persistent tax-saving checklist.
   logo fallback test still covers the browser image error path.
 - Full suite: 14,856 runs, 0 failures, 0 errors. Brakeman, RuboCop and ERB lint
   clean for the touched files.
+
+# 40. Bug-fix pass (2026-11-28)
+
+- 44ADA above ₹75 lakh receipts no longer applies the 50% deemed rate to a
+  truncated base. The calculator uses full receipts and shows a warning that
+  actual expenses or a CA are needed.
+- AI salary-slip fallback amounts such as "1,50,000" are normalised instead of
+  becoming zero.
+- Account system tests after removing the logo picker: 10 runs, 0 failures.
+- Full Rails suite: 14,858 runs, 94,477 assertions, 0 failures, 0 errors.

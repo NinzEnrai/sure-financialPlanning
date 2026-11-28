@@ -130,15 +130,13 @@ module FinancialPlanning
         end
 
         def business_income
-          if input[:professional_receipts].positive?
-            # 44ADA is available up to 75 lakh of professional receipts; above
-            # that the estimate must not silently apply the presumptive rate to
-            # the whole amount.
-            presumptive = [ input[:professional_receipts], 75_00_000.to_d ].min
-            presumptive * 0.5.to_d
-          else
-            input[:business_income]
-          end
+          receipts = input[:professional_receipts]
+          return input[:business_income] unless receipts.positive?
+
+          # 44ADA is only available up to 75 lakh of receipts. Above that the
+          # 50% deemed rate cannot be assumed; without expense records the
+          # conservative estimate uses the full receipts and warns the owner.
+          receipts <= 75_00_000.to_d ? receipts * 0.5.to_d : receipts
         end
 
         def old_deductions
@@ -301,6 +299,7 @@ module FinancialPlanning
           list << "new_marginal" if input[:resident] && new_result[:total_income] > 12_00_000.to_d && new_result[:total_income] < 13_00_000.to_d
           list << "hra_needs_basic" if input[:hra_received].positive? && input[:basic_salary].zero?
           list << "only_listed_equity" if input[:stcg_equity].positive? || input[:ltcg_equity].positive?
+          list << "presumptive_cap" if input[:professional_receipts] > 75_00_000.to_d
           list
         end
 
