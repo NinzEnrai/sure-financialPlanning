@@ -147,3 +147,12 @@ before and after a change.
   formal requirements of a will, nomination or guardianship are outside the app.
 - Household members have no income/earner field yet, so per-person cover
   adequacy is not computed.
+
+## Related research
+
+- [Indian bank transaction alerts](indian-bank-alerts.md) — formats, sender ids,
+  parsing traps and how to feed them into the app.
+- [Automatic Indian stock import and monthly refresh](indian-stocks-auto-refresh.md)
+  — what already refreshes, the Zerodha login constraint, and the options.
+- [Core performance audit](../performance/core-audit.md) — measured page and job
+  timings with the ordered fix list.
