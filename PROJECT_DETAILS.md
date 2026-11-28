@@ -1506,3 +1506,21 @@ The statement importer tries a local parser before any AI call:
 The AU sample PDF received is encrypted, so its exact column names still need
 verification with the statement password before the AU format can be final.
 The parser infrastructure and its tests are in place meanwhile.
+
+# 34. AU statement verified end to end (2026-11-28)
+
+A real 9-page AU Small Finance statement was parsed offline after the owner
+supplied its password:
+
+- 137 transactions extracted from AU's "Date | Description/Narration |
+  Withdrawals | Deposits | Balance" table.
+- Parsed debit total, credit total and closing balance exactly matched the
+  statement summary.
+- No AI provider was called; the created PdfImport had 137 rows and the summary
+  "AU Small Finance Bank statement parsed offline".
+- AU masks the account number to its last three digits. The parser uses those
+  three digits only to narrow an existing last-four mapping; if several AU
+  accounts match, it leaves the account for the owner to choose once rather than
+  guessing.
+
+The password itself is never stored in the repository or in test fixtures.

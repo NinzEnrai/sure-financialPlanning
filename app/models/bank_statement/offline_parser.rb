@@ -21,6 +21,7 @@ module BankStatement
         bank_key: format.bank_key,
         format: format.key,
         account_last4: account_last4(text),
+        account_last3: account_last3(text),
         transactions: transactions.map do |transaction|
           {
             "date" => transaction.date.iso8601,
@@ -41,6 +42,14 @@ module BankStatement
     def self.account_last4(text)
       matches = text.scan(/(?:account\s*(?:number|no\.?)|a\/c\s*(?:number|no\.?))[^\n]{0,40}?(\d{4,})/i).flatten
       matches.filter_map { |number| number[-4..] }.last
+    end
+
+    # AU masks all but the last three digits in the statement body, for example
+    # "(XXXXXXXXXXXXX996)". Three digits are only used to narrow an existing
+    # last-four mapping, never to invent one.
+    def self.account_last3(text)
+      matches = text.scan(/\(X{5,}(\d{3,4})\)/i).flatten
+      matches.last
     end
   end
 end

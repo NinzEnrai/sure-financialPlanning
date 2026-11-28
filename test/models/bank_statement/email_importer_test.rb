@@ -57,6 +57,20 @@ class BankStatement::EmailImporterTest < ActiveSupport::TestCase
     assert_equal account, statement.pdf_imports.last.account
   end
 
+  test "uses a masked three-digit account suffix to narrow an existing mapping" do
+    account = @family.accounts.first
+    BankAlertAccountMapping.create!(
+      family: @family, account: account, bank_key: "au", account_last4: "8996"
+    )
+
+    BankStatement::EmailImporter.new(
+      mailbox: @mailbox,
+      message: message_with_attachment(body: au_statement_pdf(account_line: "(XXXXXXXXXXXXX996)"))
+    ).call
+
+    assert_equal account, AccountStatement.order(:created_at).last.account
+  end
+
   test "does not duplicate an attachment that was already imported" do
     BankStatement::EmailImporter.new(mailbox: @mailbox, message: message_with_attachment).call
 
@@ -95,13 +109,13 @@ class BankStatement::EmailImporterTest < ActiveSupport::TestCase
       )
     end
 
-    def au_statement_pdf
+    def au_statement_pdf(account_line: "Account Number: 123456789012")
       document = HexaPDF::Document.new
       page = document.pages.add
       canvas = page.canvas
       canvas.font("Helvetica", size: 8)
       canvas.text("AU Small Finance Bank", at: [ 40, 780 ])
-      canvas.text("Account Number: 123456789012", at: [ 40, 765 ])
+      canvas.text(account_line, at: [ 40, 765 ])
       canvas.text("Date", at: [ 40, 730 ])
       canvas.text("Particulars", at: [ 100, 730 ])
       canvas.text("Withdrawal", at: [ 390, 730 ])

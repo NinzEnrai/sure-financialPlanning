@@ -107,11 +107,20 @@ class BankStatement::EmailImporter
     end
 
     def mapped_account_for(parsed)
-      return nil unless parsed && parsed[:bank_key].present? && parsed[:account_last4].present?
+      return nil unless parsed && parsed[:bank_key].present?
 
-      mailbox.family.bank_alert_account_mappings
-             .find_by(bank_key: parsed[:bank_key], account_last4: parsed[:account_last4])
-             &.account
+      mappings = mailbox.family.bank_alert_account_mappings.where(bank_key: parsed[:bank_key])
+
+      if parsed[:account_last4].present?
+        return mappings.find_by(account_last4: parsed[:account_last4])&.account
+      end
+
+      # AU masks the account number to three digits in the PDF body. Narrow an
+      # existing last-four mapping only when exactly one mapping ends that way.
+      return nil if parsed[:account_last3].blank?
+
+      matches = mappings.select { |mapping| mapping.account_last4.end_with?(parsed[:account_last3]) }
+      matches.first.account if matches.one?
     end
 
     def record_error(error, attachment: nil)
