@@ -66,7 +66,7 @@ class ProcessPdfJob < ApplicationJob
     end
 
     def upload_to_vector_store(pdf_import, document_type:)
-      file_content = pdf_import.pdf_file_content
+      file_content = pdf_import.pdf_content_for_processing
 
       family_document = pdf_import.family.upload_document(
         file_content: file_content,

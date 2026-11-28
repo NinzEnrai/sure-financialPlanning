@@ -36,7 +36,7 @@ class AccountStatement < ApplicationRecord
   has_many :pdf_imports, -> { where(type: "PdfImport").ordered }, class_name: "PdfImport", dependent: :restrict_with_error
   has_one_attached :original_file, dependent: :purge_later
 
-  enum :source, { manual_upload: "manual_upload" }, validate: true, default: "manual_upload"
+  enum :source, { manual_upload: "manual_upload", email: "email" }, validate: true, default: "manual_upload"
   enum :upload_status, { stored: "stored", failed: "failed" }, validate: true, default: "stored"
   enum :review_status, { unmatched: "unmatched", linked: "linked", rejected: "rejected" }, validate: true, default: "unmatched", scopes: false
 
@@ -83,7 +83,7 @@ class AccountStatement < ApplicationRecord
       create_from_prepared_upload!(family: family, account: account, prepared_upload: prepared_upload)
     end
 
-    def create_from_prepared_upload!(family:, account:, prepared_upload:)
+    def create_from_prepared_upload!(family:, account:, prepared_upload:, source: :manual_upload)
       statement = nil
       duplicate = duplicate_for(family, prepared_upload)
       raise DuplicateUploadError, duplicate if duplicate
@@ -95,7 +95,7 @@ class AccountStatement < ApplicationRecord
         byte_size: prepared_upload.byte_size,
         checksum: prepared_upload.checksum,
         content_sha256: prepared_upload.content_sha256,
-        source: :manual_upload,
+        source: source,
         upload_status: :stored,
         review_status: account.present? ? :linked : :unmatched,
         currency: account&.currency || family.currency

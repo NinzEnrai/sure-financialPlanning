@@ -1,5 +1,9 @@
 class PdfImport < Import
+  include Encryptable
+
   has_one_attached :pdf_file, dependent: :purge_later
+
+  encrypts :pdf_password if encryption_ready?
 
   validates :document_type, inclusion: { in: DOCUMENT_TYPES }, allow_nil: true
   validate :account_statement_matches_import
@@ -221,7 +225,7 @@ class PdfImport < Import
     raise Provider::Error, I18n.t("imports.pdf_import.errors.provider_no_pdf_support") unless provider.supports_pdf_processing?
 
     response = provider.process_pdf(
-      pdf_content: pdf_file_content,
+      pdf_content: pdf_content_for_processing,
       family: family
     )
 
@@ -248,7 +252,7 @@ class PdfImport < Import
     raise Provider::Error, I18n.t("imports.pdf_import.errors.provider_not_configured") unless provider
 
     response = provider.extract_bank_statement(
-      pdf_content: pdf_file_content,
+      pdf_content: pdf_content_for_processing,
       family: family
     )
 
@@ -421,6 +425,16 @@ class PdfImport < Import
 
   def requires_csv_workflow?
     false
+  end
+
+  # The original may be password-protected; AI providers get a decrypted copy.
+  def pdf_content_for_processing
+    content = pdf_file_content
+    return content if content.blank? || pdf_password.blank?
+
+    Pdf::Decryptor.decrypt(content, pdf_password)
+  rescue Pdf::Decryptor::InvalidPassword => e
+    raise Provider::Error, e.message
   end
 
   def pdf_file_content

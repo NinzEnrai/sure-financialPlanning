@@ -14,7 +14,9 @@ class Settings::BankAlertsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_includes response.body, "Automatic Indian bank transactions"
-    assert_includes response.body, "Phone or SMS forwarding"
+    assert_includes response.body, "Monthly e-statements work too"
+    assert_includes response.body, "PDF statement password"
+    assert_not_includes response.body, "Phone or SMS forwarding"
   end
 
   test "redirects users without preview features" do
@@ -88,16 +90,6 @@ class Settings::BankAlertsControllerTest < ActionDispatch::IntegrationTest
     end
 
     assert_redirected_to settings_bank_alerts_url
-  end
-
-  test "regenerates the relay token" do
-    mailbox = bank_alert_mailboxes(:demo)
-    old_token = mailbox.ingest_token
-
-    post regenerate_token_settings_bank_alerts_url
-
-    assert_redirected_to settings_bank_alerts_url
-    assert_not_equal old_token, mailbox.reload.ingest_token
   end
 
   test "creates an account mapping" do

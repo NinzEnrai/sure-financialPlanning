@@ -451,7 +451,6 @@ Rails.application.routes.draw do
     # Indian bank alerts: IMAP mailbox setup, phone relay token and alert review.
     resource :bank_alerts, controller: "bank_alerts", only: %i[show update] do
       post :check_now
-      post :regenerate_token
       post :mappings, action: :create_mapping
       delete "mappings/:mapping_id", action: :destroy_mapping, as: :mapping
       patch "alerts/:alert_id/assign", action: :assign_alert, as: :assign_alert
@@ -1076,11 +1075,6 @@ Rails.application.routes.draw do
     post "plaid_eu"
     post "stripe"
   end
-
-  # Phone-forwarded Indian bank SMS. The token identifies the family's alert
-  # mailbox; see BankAlertRelayController. Outside /api to avoid handing a
-  # phone an API key with full ledger access.
-  post "bank_alerts/:token", to: "bank_alert_relay#create", as: :bank_alert_relay
 
   get "redis-configuration-error", to: "pages#redis_configuration_error"
 

@@ -7,6 +7,7 @@
 
 <div class="space-y-4">
   <%= render DS::Alert.new(title: t(".intro_title"), message: t(".intro_message"), variant: :info) %>
+  <%= render DS::Alert.new(title: t(".statements_title"), message: t(".statements_message"), variant: :info) %>
 
   <%= settings_section(title: t(".mailbox_title"), subtitle: t(".mailbox_subtitle")) do %>
     <div class="space-y-4">
@@ -64,6 +65,11 @@
                                   label: t(".imap_password_label"),
                                   placeholder: (@mailbox.imap_password.present? ? t(".imap_password_saved") : t(".imap_password_placeholder")),
                                   autocomplete: "new-password" %>
+          <%= form.password_field :statement_password,
+                                  label: t(".statement_password_label"),
+                                  placeholder: (@mailbox.statement_password.present? ? t(".statement_password_saved") : t(".statement_password_placeholder")),
+                                  help_text: t(".statement_password_hint"),
+                                  autocomplete: "new-password" %>
           <%= form.text_field :imap_folder,
                               label: t(".imap_folder_label"),
                               placeholder: t(".imap_folder_placeholder"),
@@ -97,32 +103,6 @@
           <% end %>
         </div>
       <% end %>
-    </div>
-  <% end %>
-
-  <%= settings_section(title: t(".relay_title"), subtitle: t(".relay_subtitle")) do %>
-    <div class="space-y-3">
-      <p class="text-sm text-secondary"><%= t(".relay_help") %></p>
-
-      <div>
-        <p class="text-sm font-medium text-primary mb-1"><%= t(".relay_url_label") %></p>
-        <code class="block rounded-lg bg-container-inset p-3 text-xs text-primary break-all"><%= @relay_url %></code>
-      </div>
-
-      <div>
-        <p class="text-sm font-medium text-primary mb-1"><%= t(".relay_curl_label") %></p>
-        <pre class="rounded-lg bg-container-inset p-3 text-xs text-secondary overflow-x-auto whitespace-pre-wrap"><%= %(curl -X POST "#{@relay_url}" -H "Content-Type: text/plain" --data "Rs.500 debited from A/c XX1234 to swiggy@ybl on 28-11-26") %></pre>
-      </div>
-
-      <p class="text-xs text-secondary"><%= t(".relay_phone_hint") %></p>
-
-      <%= render DS::Button.new(
-            text: t(".regenerate_token"),
-            href: regenerate_token_settings_bank_alerts_path,
-            method: :post,
-            variant: "outline",
-            confirm: t(".regenerate_confirm")
-          ) %>
     </div>
   <% end %>
 

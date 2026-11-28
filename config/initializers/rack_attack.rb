@@ -238,13 +238,6 @@ class Rack::Attack
     request.ip if request.path.start_with?("/api/")
   end
 
-  # Phone-forwarded bank SMS. The token is a long random secret, so this is a
-  # flood guard rather than brute-force protection; a forwarding phone sends a
-  # handful of requests per day.
-  throttle("bank-alerts/relay-ip", limit: 60, period: 1.minute) do |request|
-    request.ip if request.post? && request.path.start_with?("/bank_alerts/")
-  end
-
   # Block requests that appear to be malicious
   blocklist("block malicious requests") do |request|
     # Block requests with suspicious user agents

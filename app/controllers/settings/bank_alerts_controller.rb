@@ -35,11 +35,6 @@ module Settings
       redirect_to settings_bank_alerts_path, notice: t(".started")
     end
 
-    def regenerate_token
-      @mailbox.regenerate_ingest_token!
-      redirect_to settings_bank_alerts_path, notice: t(".regenerated")
-    end
-
     def assign_alert
       alert = Current.family.bank_alerts.find(params[:alert_id])
       account = Current.family.accounts.find(account_id_param)
@@ -117,9 +112,6 @@ module Settings
     private
       def set_mailbox
         @mailbox = Current.family.bank_alert_mailbox || Current.family.build_bank_alert_mailbox
-        # A first visit renders the relay URL before the mailbox is saved, so
-        # the token has to exist on the in-memory record too.
-        @mailbox.ingest_token ||= BankAlertMailbox.generate_ingest_token
       end
 
       def prepare_show_context
@@ -129,7 +121,6 @@ module Settings
         @mappings = Current.family.bank_alert_account_mappings.includes(:account).order(:bank_key, :account_last4)
         @accounts = Current.family.accounts.visible.alphabetically
         @bank_options = BankAlert::Parser.bank_options
-        @relay_url = bank_alert_relay_url(token: @mailbox.ingest_token)
       end
 
       def account_id_param
@@ -143,7 +134,7 @@ module Settings
       def mailbox_params
         permitted = params.require(:bank_alert_mailbox).permit(
           :email_address, :imap_host, :imap_port, :imap_username, :imap_password,
-          :imap_folder, :use_ssl, :enabled
+          :imap_folder, :statement_password, :use_ssl, :enabled
         )
         # A blank password field means "keep the saved one"; otherwise the form
         # would wipe the credential every time the owner edits the host.

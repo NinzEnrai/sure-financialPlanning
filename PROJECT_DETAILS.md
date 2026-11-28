@@ -1457,3 +1457,32 @@ Deploy note: this one needs the migration (bin/rails db:migrate) and an app
 restart. No asset rebuild. Enable preview features in Settings -> Preferences to
 see the page. Gmail needs 2-Step Verification plus an App Password; the folder
 field takes the Gmail label name the filter moves alerts into.
+
+# 32. Monthly e-statements replace the SMS relay (2026-11-28)
+
+The owner's bank (AU Small Finance) does not send per-transaction alerts; it
+emails a **password-protected PDF statement once a month**. The phone/SMS relay
+was therefore removed (token column dropped, endpoint and settings section
+deleted), and the mailbox now handles statements:
+
+- An email with a PDF attachment is no longer parsed as an alert. It is stored as
+  a normal `AccountStatement` (source `email`) and gets a `PdfImport`, so it
+  appears in the Imports page for AI extraction and the usual review/publish
+  step.
+- Password-protected PDFs are decrypted with `Pdf::Decryptor` (HexaPDF) before
+  any AI provider sees them; OpenAI/Anthropic both receive a readable copy. The
+  password lives encrypted on the mailbox and is copied to the import.
+- A duplicate delivery of the same attachment is recognised by the statement
+  SHA-256 checksum and reuses the existing import.
+- Alerts are still supported for banks that do send them; an email with a PDF
+  takes the statement path, everything else takes the alert path.
+
+Owner setup: Settings → Bank emails → mailbox details, the Gmail label/folder,
+and the statement PDF password. The AU password format is the 8-digit customer
+ID + first four letters of the name + date and month of birth (for example
+ABHI0612); the exact string is stored once and reused every month.
+
+Verification: decryption round-trip tests (right and wrong password), statement
+email importer tests (creation, duplicate, invalid PDF), mailbox-sync routing
+test, and the settings page rendered in Chromium with the statement password
+field and no relay section. Existing bank-alert tests remain green.

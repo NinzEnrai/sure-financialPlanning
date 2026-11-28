@@ -8,7 +8,10 @@ require "nokogiri"
 # from BankAlert::MailboxSync so the parsing/importing logic is testable without a
 # mail server.
 class BankAlert::ImapClient
-  Message = Struct.new(:message_id, :sender, :subject, :body, :received_at, keyword_init: true)
+  Message = Struct.new(:message_id, :sender, :subject, :body, :received_at, :attachments, keyword_init: true)
+  Attachment = Struct.new(:filename, :content_type, :body, keyword_init: true)
+
+  MAX_PDF_BYTES = 25.megabytes
 
   def initialize(mailbox)
     @mailbox = mailbox
@@ -51,13 +54,31 @@ class BankAlert::ImapClient
         sender: mail.from&.first.presence || mail[:from]&.value,
         subject: mail.subject,
         body: extract_body(mail),
-        received_at: mail.date&.to_time || Time.current
+        received_at: mail.date&.to_time || Time.current,
+        attachments: extract_attachments(mail)
       )
       imap.uid_store(uid, "+FLAGS", [ :Seen ])
       message
     rescue => error
       Rails.logger.warn("Bank alert email #{uid} skipped: #{error.class}: #{error.message}")
       nil
+    end
+
+    # Only PDFs are useful here: they are the monthly statements. Images in the
+    # email signature are ignored rather than saved as documents.
+    def extract_attachments(mail)
+      mail.attachments.filter_map do |attachment|
+        next unless attachment.mime_type == "application/pdf"
+
+        body = attachment.body.decoded.to_s
+        next if body.blank? || body.bytesize > MAX_PDF_BYTES
+
+        Attachment.new(
+          filename: attachment.filename.presence || "statement.pdf",
+          content_type: "application/pdf",
+          body: body
+        )
+      end
     end
 
     def extract_body(mail)

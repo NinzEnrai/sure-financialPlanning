@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -92,7 +92,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_120000) do
     t.check_constraint "parser_confidence IS NULL OR parser_confidence >= 0::numeric AND parser_confidence <= 1::numeric", name: "chk_account_statements_parser_confidence"
     t.check_constraint "period_start_on IS NULL OR period_end_on IS NULL OR period_start_on <= period_end_on", name: "chk_account_statements_period_order"
     t.check_constraint "review_status::text = ANY (ARRAY['unmatched'::character varying::text, 'linked'::character varying::text, 'rejected'::character varying::text])", name: "chk_account_statements_review_status"
-    t.check_constraint "source::text = 'manual_upload'::text", name: "chk_account_statements_source"
+    t.check_constraint "source::text = ANY (ARRAY['manual_upload'::text, 'email'::text])", name: "chk_account_statements_source"
     t.check_constraint "upload_status::text = ANY (ARRAY['stored'::character varying::text, 'failed'::character varying::text])", name: "chk_account_statements_upload_status"
   end
 
@@ -302,14 +302,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_120000) do
     t.text "imap_password"
     t.integer "imap_port", default: 993
     t.string "imap_username"
-    t.string "ingest_token", null: false
     t.datetime "last_alert_at"
     t.datetime "last_checked_at"
     t.text "last_error"
+    t.text "statement_password"
     t.datetime "updated_at", null: false
     t.boolean "use_ssl", default: true, null: false
     t.index ["family_id"], name: "index_bank_alert_mailboxes_on_family_id", unique: true
-    t.index ["ingest_token"], name: "index_bank_alert_mailboxes_on_ingest_token", unique: true
   end
 
   create_table "bank_alerts", force: :cascade do |t|
@@ -1494,6 +1493,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_120000) do
     t.string "normalized_csv_str"
     t.string "notes_col_label"
     t.string "number_format"
+    t.text "pdf_password"
     t.string "price_col_label"
     t.string "qty_col_label"
     t.string "raw_file_str"

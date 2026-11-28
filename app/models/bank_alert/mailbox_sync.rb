@@ -6,7 +6,7 @@
 class BankAlert::MailboxSync
   DEFAULT_LIMIT = 50
 
-  Result = Struct.new(:fetched, :imported, :unmatched, :failed, keyword_init: true)
+  Result = Struct.new(:fetched, :imported, :unmatched, :failed, :statements, keyword_init: true)
 
   def initialize(mailbox, client: nil, limit: DEFAULT_LIMIT)
     @mailbox = mailbox
@@ -16,9 +16,14 @@ class BankAlert::MailboxSync
 
   def call
     messages = client.fetch_unseen(limit: limit)
-    result = Result.new(fetched: messages.size, imported: 0, unmatched: 0, failed: 0)
+    result = Result.new(fetched: messages.size, imported: 0, unmatched: 0, failed: 0, statements: 0)
 
     messages.each do |message|
+      if statement_message?(message)
+        result.statements += import_statements(message)
+        next
+      end
+
       alert = import_message(message)
       case alert&.status
       when "imported" then result.imported += 1
@@ -37,6 +42,14 @@ class BankAlert::MailboxSync
 
   private
     attr_reader :mailbox, :client, :limit
+
+    def statement_message?(message)
+      Array(message.attachments).any? { |attachment| attachment.content_type == "application/pdf" }
+    end
+
+    def import_statements(message)
+      BankStatement::EmailImporter.new(mailbox: mailbox, message: message).call.created
+    end
 
     def import_message(message)
       BankAlert::Ingestor.new(

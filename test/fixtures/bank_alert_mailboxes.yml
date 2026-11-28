@@ -8,4 +8,3 @@ demo:
   imap_folder: INBOX
   use_ssl: true
   enabled: true
-  ingest_token: test-ingest-token-0001

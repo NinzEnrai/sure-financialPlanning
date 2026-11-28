@@ -2,10 +2,12 @@ en:
   settings:
     bank_alerts:
       show:
-        title: Bank alerts
+        title: Bank emails
         preview: Preview
         intro_title: Automatic Indian bank transactions
-        intro_message: Indian banks email a transaction alert for almost every debit and credit. This page connects an email inbox (or a phone SMS forwarder) and turns those alerts into transactions automatically. No account-aggregator licence is involved.
+        intro_message: Indian banks email transaction alerts for many debits and credits. The app reads them from a mailbox and turns them into transactions without an account-aggregator licence.
+        statements_title: Monthly e-statements work too
+        statements_message: If your bank sends a monthly PDF statement instead of per-transaction alerts, save that mailbox here as well. Emails with a PDF attachment are saved as statements and sent to the Imports page for AI extraction and your review. Add the PDF password below if the statement is password-protected.
         mailbox_title: Email sync
         mailbox_subtitle: The app checks this inbox every 10 minutes and imports every unseen message as a transaction.
         mailbox_not_configured: Add the IMAP host, username and app password to start email sync.
@@ -13,6 +15,10 @@ en:
         mailbox_paused: The mailbox is saved but email sync is paused. Turn it on below.
         gmail_hint: "Gmail: turn on 2-Step Verification, create an App Password, and use imap.gmail.com with port 993 and the app password (not your Google password). Create a filter that moves bank alerts to a label and put that label name in Folder."
         credential_hint: Credentials are encrypted at rest when the server has Active Record encryption configured.
+        statement_password_label: PDF statement password
+        statement_password_placeholder: Enter the password used to open the statement PDF
+        statement_password_saved: A password is saved. Leave blank to keep it.
+        statement_password_hint: Only needed for password-protected statements. Ask your bank for the format; for AU Small Finance it is usually the 8-digit customer ID + first 4 letters of your name + date and month of birth (for example ABHI0612).
         email_address_label: Email address
         email_address_placeholder: alerts@example.com
         imap_host_label: IMAP host
@@ -34,14 +40,6 @@ en:
         never_checked: Not checked yet
         last_alert: Last alert received
         last_error: Last error
-        relay_title: Phone or SMS forwarding
-        relay_subtitle: Forward bank SMS from your phone when email alerts are not enabled for an account.
-        relay_help: Install an SMS-to-URL app on your phone (for example SMS to URL or MacroDroid) and point it at the URL below. Send the SMS text in a "text" field. The token is the only credential; keep it private and regenerate it if a phone is lost.
-        relay_url_label: Relay URL
-        relay_curl_label: "Test with curl:"
-        relay_phone_hint: Keep the phone on the same network as this server, or use a private tunnel. The endpoint only accepts new alerts; it cannot read your data.
-        regenerate_token: Regenerate token
-        regenerate_confirm: Regenerate the relay token? Phones using the old URL will stop working until updated.
         mappings_title: Bank accounts
         mappings_subtitle: "Teach the importer which Sure account an alert's last four digits belong to. Alerts for a mapped account import automatically."
         no_mappings: No mappings yet. Assign an unmatched alert below, or add one here.
@@ -91,8 +89,6 @@ en:
       check_now:
         started: Checking the mailbox now. New alerts will appear shortly.
         not_configured: Add the mailbox host, username and app password first.
-      regenerate_token:
-        regenerated: A new relay token was generated. Update any phone shortcut that uses the old URL.
       assign_alert:
         imported: Alert imported into the account.
         import_failed: "The alert could not be imported: %{error}"

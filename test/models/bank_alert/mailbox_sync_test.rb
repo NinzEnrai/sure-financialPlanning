@@ -47,6 +47,22 @@ class BankAlert::MailboxSyncTest < ActiveSupport::TestCase
     assert DebugLogEntry.where(family: @family, category: "bank_alerts").exists?
   end
 
+  test "routes a PDF attachment to the statement importer instead of the alert parser" do
+    content = file_fixture("imports/sample_bank_statement.pdf").binread
+    statement_message = sample_message
+    statement_message.attachments = [
+      BankAlert::ImapClient::Attachment.new(filename: "statement.pdf", content_type: "application/pdf", body: content)
+    ]
+
+    assert_difference -> { AccountStatement.count }, 1 do
+      result = BankAlert::MailboxSync.new(@mailbox, client: FakeClient.new([ statement_message ])).call
+      assert_equal 1, result.statements
+      assert_equal 0, result.imported
+    end
+
+    assert_equal 0, @family.bank_alerts.where(external_id: "message-1").count
+  end
+
   private
     def sample_message
       BankAlert::ImapClient::Message.new(
@@ -54,7 +70,8 @@ class BankAlert::MailboxSyncTest < ActiveSupport::TestCase
         sender: "alerts@hdfcbank.net",
         subject: "Transaction alert",
         body: "Rs. 1,250.00 has been debited from your A/c XX1234 on 28-11-26 to swiggy@ybl (UPI Ref 123456789012). Avl Bal: Rs. 2,48,750.00",
-        received_at: Time.zone.parse("2026-11-28 12:00:00")
+        received_at: Time.zone.parse("2026-11-28 12:00:00"),
+        attachments: []
       )
     end
 end
