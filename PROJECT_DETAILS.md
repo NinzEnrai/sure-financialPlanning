@@ -1603,3 +1603,17 @@ calculator's special-rate treatment, and add a persistent tax-saving checklist.
 - Salary-slip upload, local extraction, AI fallback, family-scoped attachment
   authorization and suggestions are in place.
 - Full suite after these changes: 14,854 runs, 0 failures, 0 errors.
+
+# 39. Audit pass and bug fixes (2026-11-28)
+
+- Brakeman: no warnings after replacing the account_id mass-assignment path with
+  an explicit family-scoped account parameter.
+- Fixed an unknown age band silently charging zero old-regime tax; it now falls
+  back to below-60.
+- Capped 44ADA presumptive income at 75 lakh of receipts and added employer NPS
+  to old-regime deductions (10% of Basic + DA).
+- Used the senior 80D cap in the optimiser's headroom.
+- Removed the two system tests for the removed logo picker; the remaining account
+  logo fallback test still covers the browser image error path.
+- Full suite: 14,856 runs, 0 failures, 0 errors. Brakeman, RuboCop and ERB lint
+  clean for the touched files.
