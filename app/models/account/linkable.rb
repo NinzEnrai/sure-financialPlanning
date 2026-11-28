@@ -69,9 +69,15 @@ module Account::Linkable
     nil
   end
 
-  # Check if account is linked to a specific provider
+  # Check if account is linked to a specific provider. Reads the association
+  # when a controller preloaded it, so rendering a list of linked accounts does
+  # not issue one EXISTS query per row.
   def linked_to?(provider_type)
-    account_providers.exists?(provider_type: provider_type)
+    if association(:account_providers).loaded?
+      account_providers.any? { |account_provider| account_provider.provider_type == provider_type }
+    else
+      account_providers.exists?(provider_type: provider_type)
+    end
   end
 
   # Whether this account's provider applies the category matcher to imported
@@ -83,7 +89,11 @@ module Account::Linkable
   def supports_category_matcher?
     return true if plaid_account.present?
 
-    account_providers.exists?(provider_type: CATEGORY_MATCHER_PROVIDER_TYPES)
+    if association(:account_providers).loaded?
+      account_providers.any? { |account_provider| account_provider.provider_type.in?(CATEGORY_MATCHER_PROVIDER_TYPES) }
+    else
+      account_providers.exists?(provider_type: CATEGORY_MATCHER_PROVIDER_TYPES)
+    end
   end
 
   # Check if holdings can be deleted
