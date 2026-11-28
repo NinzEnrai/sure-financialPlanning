@@ -46,6 +46,18 @@ en:
       save: Update estimate
       saved: Tax estimate updated
       reset_hint: Clear the income fields to see the empty state; saved deductions stay on your profile.
+    salary_slip:
+      title: Salary slip
+      intro: Upload a PDF salary slip to prefill the salary and TDS fields, then check them before saving.
+      choose: Salary slip PDF
+      read: Read salary slip
+      file: "Attached: %{name}"
+      processing: Reading the salary slip…
+      parsed: Salary slip read. Check the filled fields before relying on the estimate.
+      failed: Could not read salary slip amounts.
+      uploaded: Salary slip uploaded. Reading it now.
+      invalid_file: Please choose a PDF salary slip under 10 MB.
+      privacy: Text PDFs are read locally. If no amounts can be found, the configured AI provider may read the slip text; the file is not sent to any other service.
     regimes:
       new: New regime
       old: Old regime
@@ -75,6 +87,23 @@ en:
       new_wins: At this income, you need about %{required} in total old-regime deductions (including HRA) for the old regime to match the new one.
       current: You have entered about %{current} so far, so the additional eligible deductions needed are about %{gap}.
       note: This is a break-even estimate. Deduction caps still apply, and HRA depends on your Basic + DA and rent.
+    suggestions:
+      title: Ways to improve this estimate
+      old_ahead:
+        title: The old regime is already ahead
+        detail: "With these numbers it is ahead by %{amount}. Do not add deductions just for tax; add only what you would spend anyway."
+      headroom_closes_gap:
+        title: You can close the gap with eligible deductions
+        detail: "You still have about %{amount} of common statutory headroom (80C, 80D, NPS, home-loan interest and 80TTA). The break-even gap is %{needed}; use the buckets that fit your actual spending."
+      headroom_short:
+        title: Common deductions may not be enough
+        detail: "The break-even gap is %{needed}, but the remaining common headroom is about %{amount}. HRA or other eligible deductions would still be needed; empty buckets are better than buying products you do not need."
+      employer_nps:
+        title: Employer NPS is allowed in both regimes
+        detail: "Up to about %{amount} more of employer NPS contribution (14% of Basic + DA) can be deducted under 80CCD(2) even in the new regime. Check your payslip and employer policy first."
+      hra_needs_details:
+        title: HRA may be missing
+        detail: You entered rent but no HRA exemption yet. Add Basic + DA, HRA received and metro/non-metro status above to calculate it.
     hra:
       title: HRA exemption
       none: Add Basic + DA, HRA received and rent paid to see the HRA exemption.

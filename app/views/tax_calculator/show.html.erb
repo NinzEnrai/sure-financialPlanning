@@ -91,6 +91,39 @@
 
         <%= form.submit t("tax_calculator.form.save") %>
       <% end %>
+
+      <div class="border-t border-primary pt-4 space-y-3">
+        <div>
+          <h3 class="text-sm font-medium text-primary"><%= t("tax_calculator.salary_slip.title") %></h3>
+          <p class="text-xs text-secondary mt-1"><%= t("tax_calculator.salary_slip.intro") %></p>
+        </div>
+
+        <% if @profile.salary_slip.attached? %>
+          <p class="text-xs text-secondary">
+            <%= t("tax_calculator.salary_slip.file", name: @profile.salary_slip.filename) %>
+          </p>
+        <% end %>
+
+        <% status = @profile.calculator_input("salary_slip_status") %>
+        <% if status == "processing" %>
+          <p class="text-xs text-secondary"><%= t("tax_calculator.salary_slip.processing") %></p>
+        <% elsif status == "parsed" %>
+          <p class="text-xs text-success"><%= t("tax_calculator.salary_slip.parsed") %></p>
+        <% elsif status == "failed" %>
+          <p class="text-xs text-destructive"><%= @profile.calculator_input("salary_slip_error").presence || t("tax_calculator.salary_slip.failed") %></p>
+        <% end %>
+
+        <%= form_with model: @profile,
+                      scope: :tax_profile,
+                      url: salary_slip_tax_calculator_path,
+                      method: :post,
+                      multipart: true,
+                      class: "flex flex-col sm:flex-row sm:items-end gap-2" do |slip_form| %>
+          <div class="flex-1"><%= slip_form.file_field :salary_slip, accept: "application/pdf", label: t("tax_calculator.salary_slip.choose") %></div>
+          <%= slip_form.submit t("tax_calculator.salary_slip.read") %>
+        <% end %>
+        <p class="text-xs text-subdued"><%= t("tax_calculator.salary_slip.privacy") %></p>
+      </div>
     <% end %>
 
     <div class="space-y-4">
@@ -108,6 +141,27 @@
             <p class="text-xs text-secondary"><%= t("tax_calculator.break_even.current", current: tax_money(tax_current_deductions(@result[:old])), gap: tax_money(break_even[:gap])) %></p>
           <% end %>
           <p class="text-xs text-secondary"><%= t("tax_calculator.break_even.note") %></p>
+        <% end %>
+
+        <% if @suggestions.any? %>
+          <%= render DS::Card.new(class: "gap-3", data: { testid: "tax-suggestions" }) do %>
+            <div class="flex items-center justify-between gap-3">
+              <h2 class="text-lg font-medium text-primary"><%= t("tax_calculator.suggestions.title") %></h2>
+              <%= icon "lightbulb", size: "sm", color: "warning" %>
+            </div>
+            <ul class="space-y-3">
+              <% @suggestions.each do |suggestion| %>
+                <li class="text-sm">
+                  <p class="text-primary font-medium"><%= t("tax_calculator.suggestions.#{suggestion.key}.title") %></p>
+                  <p class="text-xs text-secondary mt-0.5">
+                    <%= t("tax_calculator.suggestions.#{suggestion.key}.detail",
+                          amount: suggestion.amount ? tax_money(suggestion.amount) : nil,
+                          needed: suggestion.secondary_amount ? tax_money(suggestion.secondary_amount) : nil) %>
+                  </p>
+                </li>
+              <% end %>
+            </ul>
+          <% end %>
         <% end %>
 
         <div class="grid grid-cols-1 gap-4">

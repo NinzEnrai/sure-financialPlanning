@@ -20,6 +20,22 @@ class TaxCalculatorController < ApplicationController
     end
   end
 
+  def upload_salary_slip
+    prepare_profile
+    file = params.dig(:tax_profile, :salary_slip)
+
+    unless file.respond_to?(:content_type) && file.content_type == "application/pdf" && file.size.to_i <= 10.megabytes
+      return redirect_to tax_calculator_path, alert: t("tax_calculator.salary_slip.invalid_file"), status: :see_other
+    end
+
+    @profile.save! unless @profile.persisted?
+    @profile.salary_slip.attach(file)
+    @profile.update_calculator_inputs!("salary_slip_status" => "processing", "salary_slip_error" => nil)
+    TaxSalarySlipExtractionJob.perform_later(@profile.id)
+
+    redirect_to tax_calculator_path, notice: t("tax_calculator.salary_slip.uploaded"), status: :see_other
+  end
+
   private
     def prepare_profile
       @profile ||= Current.family.tax_profiles.find_or_initialize_by(user: Current.user)
@@ -37,6 +53,7 @@ class TaxCalculatorController < ApplicationController
       @profile.age_band = "below_60" if @profile.age_band.blank?
       @profile.resident = true if @profile.resident.nil?
       @result = calculate_result
+      @suggestions = @result ? FinancialPlanning::Tax::Optimiser.new(profile: @profile, result: @result).suggestions : []
     end
 
     def calculate_result

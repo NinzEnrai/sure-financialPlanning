@@ -42,6 +42,23 @@ class TaxCalculatorControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Old regime"
   end
 
+  test "accepts a salary-slip PDF and enqueues extraction" do
+    assert_enqueued_with(job: TaxSalarySlipExtractionJob) do
+      post salary_slip_tax_calculator_url, params: {
+        tax_profile: {
+          salary_slip: Rack::Test::UploadedFile.new(
+            Rails.root.join("test/fixtures/files/imports/sample_bank_statement.pdf"),
+            "application/pdf"
+          )
+        }
+      }
+    end
+
+    assert_redirected_to tax_calculator_url
+    profile = TaxProfile.find_by!(user: @user)
+    assert profile.salary_slip.attached?
+  end
+
   test "redirects users without preview access" do
     @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => false))
 

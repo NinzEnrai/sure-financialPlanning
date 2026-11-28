@@ -1548,3 +1548,27 @@ estimate. The first calculator slice adds:
 Still to build from the same research: salary-slip upload/extraction, the
 tax-saving suggestion list, and consolidating the existing capital-gains cards
 with the calculator's special-rate treatment.
+
+# 36. Salary slip upload and tax suggestions (2026-11-28)
+
+The calculator now accepts a salary-slip PDF on the same page. The file is
+attached to the person's TaxProfile and a background job extracts salary and
+deduction amounts:
+
+- Text PDFs are read locally first with the existing PDF text extractor. A small
+  label mapper finds Basic, HRA, DA, Gross Earnings, TDS and employee PF.
+- Only when the local pass cannot find a gross amount does it ask the configured
+  LLM provider for a JSON mapping. The page says clearly that this can happen.
+- Extracted values only prefill the form. They are written to the profile but the
+  owner still presses Update estimate after checking them.
+- A failed or scanned slip records a readable error instead of leaving the page
+  silent; the file is limited to 10 MB.
+
+The estimate also shows "Ways to improve this estimate": old-regime break-even
+headroom across 80C, 80D, NPS, home-loan interest and 80TTA; the employer NPS
+14%-of-Basic+DA allowance available in both regimes; and an HRA prompt when rent
+is entered but Basic/DA details are missing. These are prompts, not product
+recommendations.
+
+Still to do: consolidate the separate capital-gains planning card with the
+calculator's special-rate treatment, and add a persistent tax-saving checklist.

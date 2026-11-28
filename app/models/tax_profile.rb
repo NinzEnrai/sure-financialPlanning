@@ -23,6 +23,8 @@ class TaxProfile < ApplicationRecord
     employer_nps other_deductions section_80tta
   ].freeze
 
+  has_one_attached :salary_slip, dependent: :purge_later
+
   belongs_to :family
   belongs_to :user
 
@@ -38,6 +40,14 @@ class TaxProfile < ApplicationRecord
   CALCULATOR_FIELDS.each do |field|
     define_method(field) { calculator_inputs.to_h[field.to_s] }
     define_method("#{field}=") { |value| self.calculator_inputs = calculator_inputs.to_h.merge(field.to_s => value) }
+  end
+
+  def calculator_input(key)
+    calculator_inputs.to_h[key.to_s]
+  end
+
+  def update_calculator_inputs!(values)
+    update!(calculator_inputs: calculator_inputs.to_h.merge(values.stringify_keys))
   end
 
   def total_declared_deductions
