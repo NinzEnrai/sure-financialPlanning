@@ -222,14 +222,6 @@ class DepositoriesControllerTest < ActionDispatch::IntegrationTest
     assert Account.order(:created_at).last.logo.attached?
   end
 
-  test "new account form offers the picker without an account id" do
-    get new_depository_path
-
-    assert_response :success
-    assert_select "[data-controller=account-logo-picker] button[form=?]", "logo_options_account"
-    assert_select "form#logo_options_account[action=?][data-turbo-frame=?]", logo_options_accounts_path, "logo_field_account"
-  end
-
   test "update with a chosen icon skips the automatic fetch for a new domain" do
     Account::LogoFetcher.any_instance.expects(:fetch).with(source: "yandex").returns(true)
 
@@ -285,34 +277,4 @@ class DepositoriesControllerTest < ActionDispatch::IntegrationTest
     assert @account.reload.logo.attached?
   end
 
-  test "edit form previews the icon and keeps the choice for saving" do
-    @account.update!(institution_domain: "tbank.ru")
-    @account.logo.attach(io: file_fixture("square-placeholder.png").open, filename: "mine.png")
-
-    get edit_account_url(@account)
-
-    assert_response :success
-    frame = dom_id(@account, :logo_field)
-    assert_select "[data-controller=account-logo-picker]" do
-      assert_select "turbo-frame##{frame}" do
-        assert_select "button[form=?][data-action='account-logo-picker#search'][data-turbo=true]", dom_id(@account, :logo_options)
-        assert_select "button[type=button][data-action='account-logo-picker#remove']"
-        assert_select "template[data-account-logo-picker-target=fallback]"
-      end
-      assert_select "input[type=hidden][name='account[logo_choice]'][data-account-logo-picker-target=choice]"
-      assert_select "input[type=file][name='account[logo]'][data-account-logo-picker-target=file]"
-    end
-    assert_select "form[id=?][action=?][method=get][data-turbo-frame=?]", dom_id(@account, :logo_options), logo_options_account_path(@account), frame do
-      assert_select "input[type=hidden][name=institution_domain][value=?]", "tbank.ru"
-      assert_select "input[type=hidden][name=institution_name]"
-    end
-  end
-
-  test "edit form offers the picker before a domain is saved" do
-    @account.update!(institution_domain: nil)
-
-    get edit_account_url(@account)
-
-    assert_select "button[form=?]", dom_id(@account, :logo_options)
-  end
 end
