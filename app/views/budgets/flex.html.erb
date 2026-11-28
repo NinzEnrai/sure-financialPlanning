@@ -1,0 +1,126 @@
+<%= content_for :page_title, t(".title") %>
+
+<div class="pb-6 lg:pb-12 space-y-4">
+  <%= render "budgets/budget_header",
+             budget: @budget,
+             previous_budget: @previous_budget,
+             next_budget: @next_budget,
+             latest_budget: @latest_budget %>
+
+  <div class="flex flex-wrap items-end justify-between gap-2">
+    <div>
+      <h1 class="text-primary text-xl font-medium"><%= t(".title") %></h1>
+      <p class="text-secondary text-sm"><%= t(".lede") %></p>
+    </div>
+    <%= render DS::Link.new(
+          text: t(".back_to_budget"),
+          variant: "ghost",
+          icon: "arrow-left",
+          href: budget_path(@budget, **budget_owner_query)
+        ) %>
+  </div>
+
+  <%= render DS::Card.new(class: "gap-5") do %>
+    <div class="grid gap-4 sm:grid-cols-3">
+      <div>
+        <p class="text-sm text-secondary"><%= t(".left_to_spend") %></p>
+        <p class="text-3xl font-semibold privacy-sensitive <%= @flex_view.left_to_spend.negative? ? "text-destructive" : "text-primary" %>">
+          <%= format_money(Money.new(@flex_view.left_to_spend, @budget.currency)) %>
+        </p>
+        <p class="text-xs text-secondary">
+          <%= t(".left_caption") %>
+        </p>
+      </div>
+      <div>
+        <p class="text-sm text-secondary"><%= t(".budgeted") %></p>
+        <p class="text-xl font-medium privacy-sensitive"><%= format_money(Money.new(@flex_view.budgeted, @budget.currency)) %></p>
+      </div>
+      <div>
+        <p class="text-sm text-secondary"><%= t(".spent") %></p>
+        <p class="text-xl font-medium privacy-sensitive"><%= format_money(Money.new(@flex_view.spent, @budget.currency)) %></p>
+      </div>
+    </div>
+
+    <% if @flex_view.unallocated.positive? %>
+      <p class="text-xs text-secondary border-t border-tertiary pt-3">
+        <%= t(".unallocated", amount: format_money(Money.new(@flex_view.unallocated, @budget.currency))) %>
+      </p>
+    <% elsif @flex_view.unallocated.negative? %>
+      <p class="text-xs text-warning border-t border-tertiary pt-3">
+        <%= t(".over_allocated", amount: format_money(Money.new(@flex_view.unallocated.abs, @budget.currency))) %>
+      </p>
+    <% end %>
+  <% end %>
+
+  <% unless @budget.initialized? %>
+    <%= render DS::Alert.new(variant: :info) do %>
+      <p><%= t(".not_initialized") %></p>
+      <p class="mt-2">
+        <%= link_to t(".open_budget"), edit_budget_path(@budget, **budget_owner_query), class: "text-link underline" %>
+      </p>
+    <% end %>
+  <% end %>
+
+  <% if @flex_view.groups.all? { |group| group.items.empty? } %>
+    <%= render DS::EmptyState.new(icon: "layout-grid", title: t(".empty")) %>
+  <% else %>
+    <div class="grid gap-4 lg:grid-cols-3">
+      <% @flex_view.groups.each do |group| %>
+        <%= render DS::Card.new(class: "gap-4") do %>
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-medium text-primary"><%= t(".group_labels.#{group.key}") %></h2>
+              <p class="text-xs text-secondary"><%= t(".group_descriptions.#{group.key}") %></p>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="text-xs text-secondary"><%= t(".remaining") %></p>
+              <p class="text-sm font-medium privacy-sensitive <%= group.remaining.negative? ? "text-destructive" : "text-success" %>">
+                <%= format_money(Money.new(group.remaining, @budget.currency)) %>
+              </p>
+            </div>
+          </div>
+
+          <% if group.items.empty? %>
+            <p class="text-sm text-secondary py-2">—</p>
+          <% else %>
+            <div class="-mt-2">
+              <% group.items.each do |item| %>
+                <div class="flex items-center gap-3 py-3 border-t border-tertiary first:border-t-0">
+                  <span class="text-xl leading-none" aria-hidden="true"><%= budget_flex_emoji(item.category) %></span>
+                  <div class="min-w-0 flex-1">
+                    <p class="text-sm font-medium text-primary truncate">
+                      <%= item.category ? item.category.display_name : t(".uncategorized") %>
+                    </p>
+                    <p class="text-xs text-secondary privacy-sensitive">
+                      <%= t(".spent_of",
+                            spent: format_money(Money.new(item.spent, @budget.currency)),
+                            budget: format_money(Money.new(item.budgeted, @budget.currency))) %>
+                    </p>
+                  </div>
+
+                  <% if @editable && item.category %>
+                    <%= form_with url: flex_bucket_budget_path(@budget, **budget_owner_query),
+                                  method: :patch,
+                                  class: "shrink-0",
+                                  data: { controller: "auto-submit-form", auto_submit_form_trigger_event_value: "change" } do %>
+                      <%= hidden_field_tag :category_id, item.category.id %>
+                      <%= select_tag :bucket,
+                                     options_for_select(
+                                       [ [ t(".default_bucket"), "" ] ] +
+                                       Budget::FlexView::BUCKET_KEYS.map { |key| [ t(".group_labels.#{key}"), key ] },
+                                       item.bucket
+                                     ),
+                                     class: "form-field__input text-xs w-32",
+                                     aria: { label: t(".change_group") },
+                                     data: { auto_submit_form_target: "auto" } %>
+                    <% end %>
+                  <% end %>
+                </div>
+              <% end %>
+            </div>
+          <% end %>
+        <% end %>
+      <% end %>
+    </div>
+  <% end %>
+</div>

@@ -1,8 +1,8 @@
 class BudgetsController < ApplicationController
   include BudgetOwnership
 
-  before_action :set_budget, only: %i[show edit update copy_previous]
-  before_action :ensure_budget_editable!, only: %i[edit update copy_previous]
+  before_action :set_budget, only: %i[show edit update copy_previous flex update_flex_bucket]
+  before_action :ensure_budget_editable!, only: %i[edit update copy_previous update_flex_bucket]
 
   def index
     redirect_to_current_month_budget
@@ -22,6 +22,37 @@ class BudgetsController < ApplicationController
   def update
     @budget.update!(budget_params)
     redirect_to budget_budget_categories_path(@budget, **budget_owner_query)
+  end
+
+  # Monarch-style flex view: the same month, grouped into Fixed / Flexible /
+  # Non-monthly with spent and remaining. No amounts are edited here; only the
+  # category's group is remembered in the member's preferences.
+  def flex
+    @flex_view = Budget::FlexView.new(@budget, user: Current.user)
+    @editable = @budget.editable_by?(Current.user)
+  end
+
+  def update_flex_bucket
+    category = Current.family.categories.find(params[:category_id])
+    bucket = params[:bucket].to_s
+
+    if category.parent_id.present?
+      return redirect_to flex_budget_path(@budget, **budget_owner_query), alert: t("budgets.flex.subcategory")
+    end
+
+    if bucket.blank?
+      Current.user.reset_budget_flex_bucket(category.id)
+      return redirect_to flex_budget_path(@budget, **budget_owner_query), notice: t("budgets.flex.reset")
+    end
+
+    unless Budget::FlexView::BUCKET_KEYS.include?(bucket)
+      return redirect_to flex_budget_path(@budget, **budget_owner_query), alert: t("budgets.flex.invalid_bucket")
+    end
+
+    Current.user.update_budget_flex_bucket(category.id, bucket)
+    redirect_to flex_budget_path(@budget, **budget_owner_query), notice: t("budgets.flex.moved")
+  rescue ActiveRecord::RecordNotFound
+    redirect_to flex_budget_path(@budget, **budget_owner_query), alert: t("budgets.flex.missing_category")
   end
 
   def copy_previous

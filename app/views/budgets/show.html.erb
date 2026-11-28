@@ -69,7 +69,15 @@
           </div>
         <% end %>
 
-        <div class="<%= has_over_budget ? "shrink-0 flex justify-end whitespace-nowrap" : "ml-auto" %>">
+        <div class="<%= has_over_budget ? "shrink-0 flex justify-end gap-2 whitespace-nowrap" : "ml-auto flex gap-2" %>">
+          <% if @budget.initialized? %>
+            <%= render DS::Link.new(
+              text: t("budgets.show.categories.flex_view"),
+              variant: "outline",
+              icon: "layout-grid",
+              href: flex_budget_path(@budget, **budget_owner_query)
+            ) %>
+          <% end %>
           <% if @budget.initialized? && @editable %>
             <%= render DS::Link.new(
               text: t("budgets.show.categories.edit"),

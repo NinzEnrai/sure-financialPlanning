@@ -1,6 +1,38 @@
 ---
 en:
   budgets:
+    flex:
+      title: Flex budget
+      lede: A simpler way to see the month — fixed bills, flexible spending and the occasional costs, with what is left in each.
+      back_to_budget: Back to categories
+      left_to_spend: Left to spend
+      budgeted: Budgeted
+      spent: Spent
+      remaining: Remaining
+      over: Over by
+      moved: Category moved.
+      reset: Category returned to its default group.
+      default_bucket: Default
+      invalid_bucket: Pick Fixed, Flexible or Non-monthly.
+      missing_category: That category no longer exists.
+      subcategory: Subcategories follow their parent category; move the parent instead.
+      uncategorized: Uncategorized
+      left_caption: Matches the budget page's available-to-spend figure.
+      unallocated: "%{amount} of the plan is not allocated to a category yet."
+      over_allocated: "The plan is over-allocated by %{amount}."
+      not_initialized: This month's budget has not been set up yet.
+      open_budget: Set up this month's budget
+      empty: No categories to group yet.
+      spent_of: "%{spent} spent of %{budget}"
+      change_group: Group
+      group_labels:
+        fixed: Fixed
+        flexible: Flexible
+        non_monthly: Non-monthly
+      group_descriptions:
+        fixed: Rent, bills and other costs that stay the same.
+        flexible: Day-to-day spending you can adjust.
+        non_monthly: Occasional or irregular costs.
     switcher:
       aria_label: "Switch budget"
       household: "Household"
@@ -51,6 +83,7 @@ en:
         amount: Amount
         edit: Edit
         title: Categories
+        flex_view: Flex view
       on_track_categories:
         short_title: On Track
         title: On Track

@@ -10,6 +10,40 @@ module BudgetsHelper
     params[:owner].present? ? { owner: params[:owner] } : {}
   end
 
+  # A small emoji in front of each category in the Flex view. Monochrome Lucide
+  # icons would need a different component; an emoji needs no asset and reads
+  # immediately. The fallback is neutral rather than decorative.
+  FLEX_CATEGORY_EMOJI = [
+    [ /rent|mortgage|housing|home/, "🏠" ],
+    [ /grocer|supermarket|provision/, "🛒" ],
+    [ /food|dining|restaurant|cafe|coffee|swiggy|zomato/, "🍽️" ],
+    [ /fuel|petrol|diesel|transport|uber|ola|metro|bus|train/, "🚗" ],
+    [ /electric|water|gas|utility|utilities/, "💡" ],
+    [ /internet|broadband|phone|mobile|recharge/, "📱" ],
+    [ /insurance|lic|policy/, "🛡️" ],
+    [ /health|medical|doctor|hospital|pharmacy|dental/, "🩺" ],
+    [ /education|school|tuition|course|book/, "🎓" ],
+    [ /gym|fitness|sport|health club/, "🏋️" ],
+    [ /entertainment|movie|cinema|ott|netflix|spotify|game/, "🎬" ],
+    [ /shopping|clothes|fashion|amazon|flipkart|myntra/, "🛍️" ],
+    [ /travel|holiday|flight|hotel|vacation/, "✈️" ],
+    [ /gift|festival|celebration|wedding/, "🎁" ],
+    [ /loan|emi|credit card|debt/, "🏦" ],
+    [ /invest|sip|mutual fund|stock|equity|nps|ppf/, "📈" ],
+    [ /tax|fee|charge/, "🧾" ],
+    [ /maid|cook|housekeep|repair|maintenance/, "🧹" ],
+    [ /pet|vet/, "🐾" ],
+    [ /subscription|membership/, "🔁" ]
+  ].freeze
+
+  def budget_flex_emoji(category)
+    return "❓" if category.nil?
+
+    name = category.name.to_s.downcase
+    FLEX_CATEGORY_EMOJI.each { |pattern, emoji| return emoji if name.match?(pattern) }
+    "🧾"
+  end
+
   def budget_has_over_budget?(budget)
     return false unless budget.initialized?
 

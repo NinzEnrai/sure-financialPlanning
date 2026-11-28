@@ -718,8 +718,38 @@ class User < ApplicationRecord
     end
   end
 
+  FLEX_BUCKET_KEYS = %w[fixed flexible non_monthly].freeze
+
   def financial_planning_section_order
     preferences&.[]("financial_planning_section_order") || []
+  end
+
+  # Monarch-style Flex budgeting: each category belongs to Fixed, Flexible or
+  # Non-monthly. Stored per user (like the dashboard/planning layouts) so two
+  # members can group the same household budget differently.
+  def budget_flex_buckets
+    preferences&.[]("budget_flex_buckets") || {}
+  end
+
+  def budget_flex_bucket_for(category_id)
+    bucket = budget_flex_buckets[category_id.to_s]
+    FLEX_BUCKET_KEYS.include?(bucket) ? bucket : nil
+  end
+
+  def update_budget_flex_bucket(category_id, bucket)
+    return unless FLEX_BUCKET_KEYS.include?(bucket.to_s)
+
+    with_locked_preferences do |prefs|
+      prefs["budget_flex_buckets"] ||= {}
+      prefs["budget_flex_buckets"][category_id.to_s] = bucket.to_s
+    end
+  end
+
+  # Removes the override so the category returns to its name-derived default.
+  def reset_budget_flex_bucket(category_id)
+    with_locked_preferences do |prefs|
+      (prefs["budget_flex_buckets"] || {}).delete(category_id.to_s)
+    end
   end
 
   def update_financial_planning_section_order(keys)
