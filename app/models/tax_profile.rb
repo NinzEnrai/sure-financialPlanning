@@ -12,6 +12,17 @@ class TaxProfile < ApplicationRecord
     deductions_80c deductions_80d deductions_nps hra_exemption home_loan_interest
   ].freeze
 
+  # Calculator-only inputs, stored as one JSON document so adding a tax-year
+  # field does not need a migration. Declared deductions stay in their decimal
+  # columns above and are the single source for both the profile card and the
+  # calculator.
+  CALCULATOR_FIELDS = %i[
+    financial_year gross_salary basic_salary dearness_allowance hra_received
+    rent_paid metro age_band resident other_income business_income
+    professional_receipts stcg_equity ltcg_equity tds_paid advance_tax_paid
+    employer_nps other_deductions section_80tta
+  ].freeze
+
   belongs_to :family
   belongs_to :user
 
@@ -24,6 +35,11 @@ class TaxProfile < ApplicationRecord
   # inclusion check and clearing a deduction would fail numericality.
   before_validation :normalize_optional_fields
 
+  CALCULATOR_FIELDS.each do |field|
+    define_method(field) { calculator_inputs.to_h[field.to_s] }
+    define_method("#{field}=") { |value| self.calculator_inputs = calculator_inputs.to_h.merge(field.to_s => value) }
+  end
+
   def total_declared_deductions
     DEDUCTION_ATTRIBUTES.sum { |attribute| public_send(attribute).to_d }.round(2)
   end
@@ -35,6 +51,7 @@ class TaxProfile < ApplicationRecord
   private
     def normalize_optional_fields
       self.regime = regime.presence
+      self.calculator_inputs = {} if calculator_inputs.blank?
       DEDUCTION_ATTRIBUTES.each { |attribute| self[attribute] = 0 if self[attribute].nil? }
     end
 

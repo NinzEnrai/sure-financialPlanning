@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_170000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2866,6 +2866,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_160000) do
   end
 
   create_table "tax_profiles", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.jsonb "calculator_inputs", default: {}, null: false
     t.datetime "created_at", null: false
     t.decimal "deductions_80c", precision: 19, scale: 2, default: "0.0", null: false
     t.decimal "deductions_80d", precision: 19, scale: 2, default: "0.0", null: false

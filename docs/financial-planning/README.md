@@ -154,5 +154,9 @@ before and after a change.
   parsing traps and how to feed them into the app.
 - [Automatic Indian stock import and monthly refresh](indian-stocks-auto-refresh.md)
   — what already refreshes, the Zerodha login constraint, and the options.
+- [Indian income tax rules and optimisation](indian-income-tax-rules.md)
+  — slabs, deductions, capital gains and the calculator plan, with worked examples.
+- [Flex budgeting plan](flex-budgeting-plan.md) — Monarch-style grouping and emoji
+  category names, with the money tie-out rules.
 - [Core performance audit](../performance/core-audit.md) — measured page and job
   timings with the ordered fix list.

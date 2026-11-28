@@ -1,0 +1,308 @@
+# frozen_string_literal: true
+
+module FinancialPlanning
+  module Tax
+    # Pure old-vs-new regime calculator for one person and one financial year.
+    # It reads the year's config (rates, caps, rebates) and returns line items,
+    # so the view can explain where the tax comes from instead of showing one
+    # number. No database access and no tax advice: estimates only.
+    class Calculator
+      def initialize(financial_year:, input:)
+        @config = YearConfig.for(financial_year)
+        @input = normalize(input)
+      end
+
+      def compare
+        new_result = estimate(:new)
+        old_result = estimate(:old)
+        difference = (new_result[:total_tax] - old_result[:total_tax]).abs
+        better = new_result[:total_tax] <= old_result[:total_tax] ? :new : :old
+        break_even = break_even(new_result, old_result)
+
+        {
+          config: { financial_year: @config.financial_year, label: @config.label, verified_on: @config.verified_on, law: @config.law },
+          new: new_result,
+          old: old_result,
+          better_regime: better,
+          savings: difference,
+          break_even: break_even,
+          hra: hra_result,
+          warnings: warnings(new_result, old_result)
+        }
+      end
+
+      private
+        attr_reader :config, :input
+
+        def normalize(raw)
+          values = (raw || {}).to_h.symbolize_keys
+          {
+            gross_salary: dec(values[:gross_salary]),
+            basic_salary: dec(values[:basic_salary]),
+            dearness_allowance: dec(values[:dearness_allowance]),
+            hra_received: dec(values[:hra_received]),
+            rent_paid: dec(values[:rent_paid]),
+            metro: truthy?(values[:metro]),
+            age_band: (values[:age_band].presence || "below_60").to_sym,
+            resident: values.key?(:resident) ? truthy?(values[:resident]) : true,
+            other_income: dec(values[:other_income]),
+            professional_receipts: dec(values[:professional_receipts]),
+            business_income: dec(values[:business_income]),
+            stcg_equity: dec(values[:stcg_equity]),
+            ltcg_equity: dec(values[:ltcg_equity]),
+            tds_paid: dec(values[:tds_paid]),
+            advance_tax_paid: dec(values[:advance_tax_paid]),
+            deductions: {
+              section_80c: dec(values[:section_80c]),
+              section_80d: dec(values[:section_80d]),
+              section_nps: dec(values[:section_nps]),
+              home_loan_interest: dec(values[:home_loan_interest]),
+              section_80tta: dec(values[:section_80tta]),
+              employer_nps: dec(values[:employer_nps]),
+              other: dec(values[:other_deductions])
+            }
+          }
+        end
+
+        def estimate(regime)
+          std = config.standard_deduction(regime)
+          hra = regime == :old ? hra_result[:exemption] : 0.to_d
+          salary_income = [ input[:gross_salary] - std - hra, 0 ].max
+          business = business_income
+          normal_before_deductions = salary_income + business + input[:other_income]
+          deductions = regime == :old ? old_deductions : new_deductions
+          normal_income = [ normal_before_deductions - deductions[:total], 0 ].max
+
+          stcg = input[:stcg_equity]
+          ltcg_exemption = config.capital_gains(:listed_equity)["exemption"].to_d
+          ltcg_taxable = [ input[:ltcg_equity] - ltcg_exemption, 0 ].max
+          special_income = stcg + ltcg_taxable
+          total_income = normal_income + special_income
+
+          slab = slab_tax(normal_income, regime)
+          special_tax = (stcg * config.capital_gains(:listed_equity)["stcg"].to_d) +
+                        (ltcg_taxable * config.capital_gains(:listed_equity)["ltcg"].to_d)
+          tax_before_rebate = slab[:tax] + special_tax
+          rebate = rebate_for(regime, total_income, slab[:tax])
+          after_rebate = [ tax_before_rebate - rebate, 0 ].max
+          relief = marginal_relief(regime, total_income, slab[:tax], special_tax, rebate)
+          after_rebate = [ after_rebate - relief, 0 ].max
+
+          surcharge = surcharge_for(regime, total_income, after_rebate, slab[:tax] - rebate, special_tax)
+          cess = ((after_rebate + surcharge) * config.cess).round(2)
+          total = round_to_ten(after_rebate + surcharge + cess)
+
+          {
+            regime: regime,
+            gross_salary: input[:gross_salary],
+            hra_exemption: hra,
+            standard_deduction: std,
+            salary_income: salary_income,
+            business_income: business,
+            other_income: input[:other_income],
+            deductions: deductions,
+            total_deductions: deductions[:total],
+            normal_income: normal_income,
+            stcg: stcg,
+            ltcg: input[:ltcg_equity],
+            ltcg_taxable: ltcg_taxable,
+            special_income: special_income,
+            total_income: total_income,
+            slab_tax: slab[:tax],
+            special_tax: special_tax,
+            tax_before_rebate: tax_before_rebate,
+            rebate: rebate,
+            marginal_relief: relief,
+            tax_after_rebate: after_rebate,
+            surcharge: surcharge,
+            cess: cess,
+            total_tax: total,
+            taxes_paid: input[:tds_paid] + input[:advance_tax_paid],
+            balance_due: round_to_ten(total - input[:tds_paid] - input[:advance_tax_paid]),
+            effective_rate: total_income.positive? ? (total / total_income * 100).round(2) : 0.to_d,
+            slab_breakdown: slab[:breakdown],
+            special_breakdown: [
+              { label: "STCG (listed equity) @ 20%", amount: stcg, rate: 20.to_d, tax: (stcg * 0.20.to_d).round(2) },
+              { label: "LTCG (listed equity) @ 12.5%", amount: ltcg_taxable, rate: 12.5.to_d, tax: (ltcg_taxable * 0.125.to_d).round(2) }
+            ].reject { |line| line[:amount].zero? }
+          }
+        end
+
+        def business_income
+          if input[:professional_receipts].positive?
+            [ input[:professional_receipts] * 0.5.to_d, 0 ].max
+          else
+            input[:business_income]
+          end
+        end
+
+        def old_deductions
+          eighty_c = [ input[:deductions][:section_80c], config.deduction_limit(:section_80c_total) ].min
+          nps = [ input[:deductions][:section_nps], config.deduction_limit(:section_80ccd_1b) ].min
+          health = [ input[:deductions][:section_80d], senior? ? config.deduction_limit(:section_80d, :self_senior) : config.deduction_limit(:section_80d, :self_below_60) ].min
+          home = [ input[:deductions][:home_loan_interest], config.deduction_limit(:section_24b_self_occupied) ].min
+          savings_interest = [ input[:deductions][:section_80tta], senior? ? config.deduction_limit(:section_80ttb) : config.deduction_limit(:section_80tta) ].min
+          other = input[:deductions][:other]
+          total = eighty_c + nps + health + home + savings_interest + other
+
+          { detail: { section_80c: eighty_c, section_80d: health, section_nps: nps, home_loan_interest: home, section_80tta: savings_interest, other: other }, total: total }
+        end
+
+        def new_deductions
+          # Employer NPS is the one large deduction the new regime allows.
+          employer_nps_cap = (input[:basic_salary] + input[:dearness_allowance]) * config.deduction_limit(:section_80ccd_2, :new_regime)
+          employer_nps = [ input[:deductions][:employer_nps], employer_nps_cap ].min
+
+          { detail: { employer_nps: employer_nps }, total: employer_nps }
+        end
+
+        def hra_result
+          @hra_result ||= begin
+            basic_da = input[:basic_salary] + input[:dearness_allowance]
+            hra = input[:hra_received]
+            rent = input[:rent_paid]
+            percent = input[:metro] ? 50.to_d : 40.to_d
+
+            if basic_da.zero? || hra.zero? || rent.zero?
+              { exemption: 0.to_d, limiting_factor: nil, basic_da: basic_da }
+            else
+              rent_limb = [ rent - (basic_da * 0.10.to_d), 0.to_d ].max
+              salary_limb = basic_da * percent / 100
+              exemption = [ hra, salary_limb, rent_limb ].min
+              factor = if exemption == hra then :actual_hra
+              elsif exemption == salary_limb then input[:metro] ? :metro_50 : :non_metro_40
+              else :rent_minus_10_percent
+              end
+
+              { exemption: exemption, limiting_factor: factor, basic_da: basic_da, rent_limb: rent_limb, salary_limb: salary_limb }
+            end
+          end
+        end
+
+        def slab_tax(income, regime)
+          breakdown = []
+          lower = 0.to_d
+          remaining = income
+          tax = 0.to_d
+          config.slabs(regime: regime, age_band: input[:age_band]).each do |slab|
+            break if remaining <= 0
+
+            upper = slab[:up_to]
+            width = upper ? [ upper - lower, 0.to_d ].max : remaining
+            amount = [ remaining, width ].min
+            line_tax = amount * slab[:rate]
+            tax += line_tax
+            breakdown << {
+              label: upper ? "#{lower.to_i} - #{upper.to_i}" : "Above #{lower.to_i}",
+              rate: (slab[:rate] * 100),
+              amount: amount,
+              tax: line_tax.round(2)
+            }
+            remaining -= amount
+            lower = upper if upper
+          end
+          { tax: tax.round(2), breakdown: breakdown }
+        end
+
+        def rebate_for(regime, total_income, normal_tax)
+          rule = config.rebate(regime)
+          return 0.to_d unless input[:resident]
+          return 0.to_d if total_income > rule[:income_ceiling]
+
+          [ normal_tax, rule[:max] ].min
+        end
+
+        def marginal_relief(regime, total_income, slab_tax, special_tax, rebate)
+          rule = config.rebate(regime)
+          return 0.to_d unless rule[:marginal_relief]
+          return 0.to_d if total_income <= rule[:income_ceiling]
+
+          excess = total_income - rule[:income_ceiling]
+          normal_after = [ slab_tax - rebate, 0.to_d ].max
+          total_before = normal_after + special_tax
+          [ total_before - excess, 0.to_d ].max
+        end
+
+        def surcharge_for(regime, total_income, tax_after_rebate, normal_tax, special_tax)
+          rate = config.surcharge_bands(regime).select { |band| total_income > band[:over] }.map { |band| band[:rate] }.max || 0.to_d
+          return 0.to_d if rate.zero?
+
+          special_rate = [ rate, config.special_surcharge_cap ].min
+          surcharge = (normal_tax * rate) + (special_tax * special_rate)
+          return surcharge.round(2) if total_income <= 50_00_000.to_d
+
+          threshold = config.surcharge_bands(regime).select { |band| total_income > band[:over] }.map { |band| band[:over] }.max
+          tax_at_threshold = estimate_tax_before_cess_at(threshold, regime)
+          ceiling = tax_at_threshold + (total_income - threshold)
+          [ surcharge, [ ceiling - tax_after_rebate, 0.to_d ].max ].min.round(2)
+        end
+
+        # Tax before cess at a threshold, used only for surcharge marginal relief.
+        def estimate_tax_before_cess_at(threshold, regime)
+          std = config.standard_deduction(regime)
+          hra = regime == :old ? hra_result[:exemption] : 0.to_d
+          salary = [ input[:gross_salary] - std - hra, 0 ].max
+          deductions = regime == :old ? old_deductions[:total] : new_deductions[:total]
+          normal = [ [ threshold, input[:gross_salary] + business_income + input[:other_income] ].min - deductions, 0 ].max
+          normal = [ normal, threshold ].min
+          slab = slab_tax(normal, regime)[:tax]
+          rebate = rebate_for(regime, threshold, slab)
+          [ slab - rebate, 0 ].max
+        end
+
+        def break_even(new_result, old_result)
+          if old_result[:total_tax] <= new_result[:total_tax]
+            return { required_total_deductions: 0.to_d, gap: 0.to_d, old_regime_wins_by: (new_result[:total_tax] - old_result[:total_tax]).abs }
+          end
+
+          current_total = old_result[:total_deductions] + old_result[:hra_exemption]
+          low = 0.to_d
+          high = 20_00_000.to_d
+          25.times do
+            mid = (low + high) / 2
+            if old_tax_with_extra(mid) <= new_result[:total_tax]
+              high = mid
+            else
+              low = mid
+            end
+          end
+          { required_total_deductions: (current_total + high).ceil(-3), gap: high.ceil(-3), old_regime_wins_by: 0.to_d }
+        end
+
+        def old_tax_with_extra(extra)
+          original = input[:deductions][:other]
+          @input = input.merge(deductions: input[:deductions].merge(other: original + extra))
+          estimate(:old)[:total_tax]
+        ensure
+          @input = input.merge(deductions: input[:deductions].merge(other: original))
+        end
+
+        def warnings(new_result, old_result)
+          list = []
+          list << "old_cliff" if input[:resident] && old_result[:total_income] > 5_00_000.to_d && old_result[:total_income] < 6_00_000.to_d
+          list << "new_marginal" if input[:resident] && new_result[:total_income] > 12_00_000.to_d && new_result[:total_income] < 13_00_000.to_d
+          list << "hra_needs_basic" if input[:hra_received].positive? && input[:basic_salary].zero?
+          list << "only_listed_equity" if input[:stcg_equity].positive? || input[:ltcg_equity].positive?
+          list
+        end
+
+        def round_to_ten(value)
+          (value / 10).round * 10
+        end
+
+        def senior?
+          input[:age_band].to_sym == :age_60_79 || input[:age_band].to_sym == :age_80_plus
+        end
+
+        def dec(value)
+          BigDecimal(value.to_s.presence || "0")
+        rescue ArgumentError
+          0.to_d
+        end
+
+        def truthy?(value)
+          [ true, "1", "true", "on", "yes" ].include?(value)
+        end
+    end
+  end
+end

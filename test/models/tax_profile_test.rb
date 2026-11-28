@@ -49,6 +49,17 @@ class TaxProfileTest < ActiveSupport::TestCase
     assert_in_delta 425_000, @profile.total_declared_deductions, 0.01
   end
 
+  test "stores calculator inputs together without losing earlier fields" do
+    @profile.gross_salary = "1200000"
+    @profile.basic_salary = "600000"
+    @profile.save!
+
+    @profile.reload
+    assert_equal "1200000", @profile.gross_salary
+    assert_equal "600000", @profile.basic_salary
+    assert_equal({ "gross_salary" => "1200000", "basic_salary" => "600000" }, @profile.calculator_inputs)
+  end
+
   test "cannot belong to a user from another family" do
     other = families(:empty).users.create!(
       email: "other-#{SecureRandom.hex(3)}@example.com",

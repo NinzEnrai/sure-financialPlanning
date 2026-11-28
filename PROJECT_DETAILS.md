@@ -1524,3 +1524,27 @@ supplied its password:
   guessing.
 
 The password itself is never stored in the repository or in test fixtures.
+
+# 35. Income-tax calculator, first slice (2026-11-28)
+
+The planning page already had tax-readiness and capital-gains cards but no
+estimate. The first calculator slice adds:
+
+- Versioned rules in `config/tax/india/2025-26.yml` and `2026-27.yml`:
+  slabs, standard deduction, 87A rebate and marginal relief, surcharge bands,
+  cess, capital-gains rates, and deduction caps. A Budget change is a YAML edit.
+- `FinancialPlanning::Tax::Calculator`: old vs new side by side, HRA exemption,
+  Section 44ADA professional income, listed-equity STCG/LTCG, TDS/advance tax,
+  effective rate, slab-by-slab bars, and the old-regime deduction break-even.
+- `TaxProfile#calculator_inputs`: one JSON document for salary, rent, other
+  income and taxes paid. The existing decimal deduction columns remain the
+  single source for 80C/80D/NPS/HRA/home-loan interest, so the profile card and
+  calculator cannot disagree.
+- The `/tax_calculator` page, linked from the tax-profile card, with a form and
+  side-by-side results. Preview-gated like the rest of the planning page.
+- Golden tests from the researched worked examples: 12L, 25L, 15L plus gains,
+  12.8L/13L marginal relief, 50L/50.75L surcharge, HRA, 44ADA and break-even.
+
+Still to build from the same research: salary-slip upload/extraction, the
+tax-saving suggestion list, and consolidating the existing capital-gains cards
+with the calculator's special-rate treatment.

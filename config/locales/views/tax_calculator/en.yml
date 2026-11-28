@@ -1,0 +1,103 @@
+---
+en:
+  tax_calculator:
+    title: Tax calculator
+    intro: Compare the old and new regimes for one year and see what the deduction break-even looks like. An estimate for review, not a filed return.
+    saved: Tax estimate updated
+    open_from_plan: Open the tax calculator
+    form:
+      title: Your numbers
+      intro: Enter what you know. Fields you leave blank count as zero; existing tax-profile deductions are filled in already.
+      yes: "Yes"
+      no: "No"
+      tax_year: Financial year
+      age_band: Age band
+      regime: Saved preference
+      age_bands:
+        below_60: Below 60
+        age_60_79: 60 to 79
+        age_80_plus: 80 and above
+      resident: Resident individual
+      salary_section: Salary
+      gross_salary: Gross salary
+      basic_salary: Basic salary
+      dearness_allowance: Dearness allowance
+      hra_received: HRA received
+      rent_paid: Rent paid
+      metro: Metro city
+      other_income_section: Other income
+      other_income: Interest, dividend or rent
+      professional_receipts: Professional receipts (44ADA)
+      business_income: Other business income
+      capital_gains_section: Capital gains
+      stcg_equity: Short-term listed-equity gain
+      ltcg_equity: Long-term listed-equity gain
+      deductions_section: Old-regime deductions
+      deductions_80c: 80C
+      deductions_80d: 80D
+      deductions_nps: 80CCD(1B) NPS
+      home_loan_interest: Home-loan interest (24b)
+      section_80tta: 80TTA savings interest
+      employer_nps: Employer NPS (80CCD(2))
+      other_deductions: Other old-regime deductions
+      taxes_paid_section: Taxes already paid
+      tds_paid: TDS deducted
+      advance_tax_paid: Advance tax paid
+      save: Update estimate
+      saved: Tax estimate updated
+      reset_hint: Clear the income fields to see the empty state; saved deductions stay on your profile.
+    regimes:
+      new: New regime
+      old: Old regime
+    result:
+      title: Estimate
+      better: Better for these numbers
+      total_tax: Total tax
+      taxable_income: Taxable income
+      gross_income: Gross income
+      deductions: Deductions
+      hra_exemption: HRA exemption
+      effective_rate: Effective rate
+      rebate: 87A rebate
+      surcharge: Surcharge
+      cess: Cess
+      tax_before_cess: Tax before cess
+      payable: "Payable after taxes already paid: %{amount}"
+      refund: "Refund due: %{amount}"
+      slab_heading: How the slab tax builds
+      slab_line: "%{rate}% on %{amount}"
+      special_heading: Capital-gains tax
+      declared_deductions: Declared old-regime deductions
+      payable_hint: Includes TDS and advance tax you entered above.
+    break_even:
+      title: Old-regime break-even
+      old_wins: With the deductions you entered, the old regime is already better by %{amount}.
+      new_wins: At this income, you need about %{required} in total old-regime deductions (including HRA) for the old regime to match the new one.
+      current: You have entered about %{current} so far, so the additional eligible deductions needed are about %{gap}.
+      note: This is a break-even estimate. Deduction caps still apply, and HRA depends on your Basic + DA and rent.
+    hra:
+      title: HRA exemption
+      none: Add Basic + DA, HRA received and rent paid to see the HRA exemption.
+      exemption: Exempt HRA
+      basic_da: Basic + DA
+      limiting_factor: Limited by
+      factors:
+        actual_hra: Actual HRA received
+        metro_50: 50% of Basic + DA
+        non_metro_40: 40% of Basic + DA
+        rent_minus_10_percent: Rent paid minus 10% of Basic + DA
+    advance:
+      title: Advance tax
+      note: Advance tax applies when the liability after TDS is above ₹10,000. These are cumulative amounts due by each date.
+      not_required: No advance-tax schedule is needed for this estimate.
+      due: "%{date}: %{amount} cumulative"
+    warnings:
+      title: Before you rely on it
+      new_marginal: The new regime's marginal relief applies just above ₹12,00,000; the estimate applies it, but the exact filing still needs review.
+      old_cliff: The old-regime rebate disappears completely above ₹5,00,000 total income.
+      hra_needs_basic: You entered HRA but not Basic + DA, so the HRA exemption cannot be calculated yet.
+      only_listed_equity: This estimate only covers listed-equity capital gains; other asset classes and losses need a CA review.
+    empty:
+      title: No income entered yet
+      body: Add your salary, other income or capital gains on the left, then update the estimate.
+    footnote: Rules are loaded from the versioned Indian tax configuration for the chosen year. This is an estimate, not tax advice or a return; confirm the final numbers with a chartered accountant.

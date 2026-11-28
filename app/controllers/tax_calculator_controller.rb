@@ -1,0 +1,91 @@
+# frozen_string_literal: true
+
+# One person's income-tax estimate for one year. It reads the same TaxProfile
+# the planning page edits, so declared deductions are not entered twice, and
+# shows the new and old regimes side by side rather than picking one silently.
+class TaxCalculatorController < ApplicationController
+  before_action :require_preview_features!
+
+  def show
+    prepare
+  end
+
+  def update
+    prepare_profile
+    if @profile.update(profile_params)
+      redirect_to tax_calculator_path, notice: t("tax_calculator.saved"), status: :see_other
+    else
+      prepare
+      render :show, status: :unprocessable_entity
+    end
+  end
+
+  private
+    def prepare_profile
+      @profile ||= Current.family.tax_profiles.find_or_initialize_by(user: Current.user)
+    end
+
+    def prepare
+      prepare_profile
+      @breadcrumbs = [
+        [ t("breadcrumbs.home"), root_path ],
+        [ t("breadcrumbs.financial_planning"), financial_planning_path ],
+        [ t("breadcrumbs.tax_calculator"), nil ]
+      ]
+      @years = FinancialPlanning::Tax::YearConfig.available_years
+      @profile.financial_year = "2026-27" if @profile.financial_year.blank?
+      @profile.age_band = "below_60" if @profile.age_band.blank?
+      @profile.resident = true if @profile.resident.nil?
+      @result = calculate_result
+    end
+
+    def calculate_result
+      return nil unless input_present?
+
+      FinancialPlanning::Tax::Calculator.new(
+        financial_year: @profile.financial_year,
+        input: calculator_input
+      ).compare
+    rescue FinancialPlanning::Tax::YearConfig::UnknownFinancialYear
+      nil
+    end
+
+    def input_present?
+      %i[gross_salary other_income business_income professional_receipts stcg_equity ltcg_equity].any? do |field|
+        @profile.public_send(field).to_s.to_d.positive?
+      end
+    end
+
+    def calculator_input
+      {
+        gross_salary: @profile.gross_salary,
+        basic_salary: @profile.basic_salary,
+        dearness_allowance: @profile.dearness_allowance,
+        hra_received: @profile.hra_received,
+        rent_paid: @profile.rent_paid,
+        metro: @profile.metro,
+        age_band: @profile.age_band,
+        resident: @profile.resident,
+        other_income: @profile.other_income,
+        business_income: @profile.business_income,
+        professional_receipts: @profile.professional_receipts,
+        stcg_equity: @profile.stcg_equity,
+        ltcg_equity: @profile.ltcg_equity,
+        tds_paid: @profile.tds_paid,
+        advance_tax_paid: @profile.advance_tax_paid,
+        section_80c: @profile.deductions_80c,
+        section_80d: @profile.deductions_80d,
+        section_nps: @profile.deductions_nps,
+        home_loan_interest: @profile.home_loan_interest,
+        section_80tta: @profile.section_80tta,
+        employer_nps: @profile.employer_nps,
+        other_deductions: @profile.other_deductions
+      }
+    end
+
+    def profile_params
+      params.require(:tax_profile).permit(
+        :regime, *TaxProfile::CALCULATOR_FIELDS, *TaxProfile::DEDUCTION_ATTRIBUTES
+      )
+    end
+end

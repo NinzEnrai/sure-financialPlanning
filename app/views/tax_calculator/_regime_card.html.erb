@@ -1,0 +1,85 @@
+<%# locals: (regime:, result:, better:) %>
+<%= render DS::Card.new(data: { testid: "tax-result-#{regime}" }, class: "gap-4") do %>
+  <div class="flex items-center justify-between gap-3">
+    <h2 class="text-lg font-medium text-primary"><%= tax_regime_label(regime) %></h2>
+    <% if better %>
+      <%= render DS::Pill.new(label: t("tax_calculator.result.better"), tone: :success, size: :sm, marker: false) %>
+    <% end %>
+  </div>
+
+  <div>
+    <p class="text-xs text-secondary"><%= t("tax_calculator.result.total_tax") %></p>
+    <p class="text-3xl font-semibold text-primary tabular-nums mt-1"><%= tax_money(result[:total_tax]) %></p>
+    <p class="text-sm text-secondary mt-1"><%= tax_balance_text(result) %></p>
+  </div>
+
+  <dl class="space-y-2 text-sm border-t border-primary pt-3">
+    <div class="flex items-center justify-between gap-3">
+      <dt class="text-secondary"><%= t("tax_calculator.result.gross_income") %></dt>
+      <dd class="text-primary tabular-nums"><%= tax_money(result[:gross_salary] + result[:other_income] + result[:business_income]) %></dd>
+    </div>
+    <div class="flex items-center justify-between gap-3">
+      <dt class="text-secondary"><%= t("tax_calculator.result.deductions") %></dt>
+      <dd class="text-primary tabular-nums"><%= tax_money(result[:total_deductions]) %></dd>
+    </div>
+    <% if result[:hra_exemption].positive? %>
+      <div class="flex items-center justify-between gap-3">
+        <dt class="text-secondary"><%= t("tax_calculator.result.hra_exemption") %></dt>
+        <dd class="text-primary tabular-nums"><%= tax_money(result[:hra_exemption]) %></dd>
+      </div>
+    <% end %>
+    <div class="flex items-center justify-between gap-3">
+      <dt class="text-secondary"><%= t("tax_calculator.result.taxable_income") %></dt>
+      <dd class="text-primary tabular-nums"><%= tax_money(result[:total_income]) %></dd>
+    </div>
+    <div class="flex items-center justify-between gap-3">
+      <dt class="text-secondary"><%= t("tax_calculator.result.rebate") %></dt>
+      <dd class="text-primary tabular-nums">−<%= tax_money(result[:rebate]) %></dd>
+    </div>
+    <% if result[:surcharge].positive? %>
+      <div class="flex items-center justify-between gap-3">
+        <dt class="text-secondary"><%= t("tax_calculator.result.surcharge") %></dt>
+        <dd class="text-primary tabular-nums"><%= tax_money(result[:surcharge]) %></dd>
+      </div>
+    <% end %>
+    <div class="flex items-center justify-between gap-3">
+      <dt class="text-secondary"><%= t("tax_calculator.result.cess") %></dt>
+      <dd class="text-primary tabular-nums"><%= tax_money(result[:cess]) %></dd>
+    </div>
+    <div class="flex items-center justify-between gap-3">
+      <dt class="text-secondary"><%= t("tax_calculator.result.effective_rate") %></dt>
+      <dd class="text-primary tabular-nums"><%= tax_percent(result[:effective_rate]) %></dd>
+    </div>
+  </dl>
+
+  <div class="border-t border-primary pt-3 space-y-2">
+    <p class="text-xs font-medium text-primary"><%= t("tax_calculator.result.slab_heading") %></p>
+    <% result[:slab_breakdown].each do |line| %>
+      <div>
+        <div class="flex items-center justify-between gap-2 text-xs text-secondary tabular-nums">
+          <span><%= t("tax_calculator.result.slab_line", rate: tax_percent(line[:rate]), amount: tax_money(line[:amount])) %></span>
+          <span><%= tax_money(line[:tax]) %></span>
+        </div>
+        <div class="h-1.5 mt-1 rounded-full bg-surface-inset overflow-hidden">
+          <div class="h-full rounded-full bg-success" style="width: <%= tax_slab_width(line, result) %>%"></div>
+        </div>
+      </div>
+    <% end %>
+
+    <% if result[:special_breakdown].any? %>
+      <p class="text-xs font-medium text-primary pt-2"><%= t("tax_calculator.result.special_heading") %></p>
+      <% result[:special_breakdown].each do |line| %>
+        <div class="flex items-center justify-between gap-2 text-xs text-secondary tabular-nums">
+          <span><%= line[:label] %></span>
+          <span><%= tax_money(line[:tax]) %></span>
+        </div>
+      <% end %>
+    <% end %>
+  </div>
+
+  <% if result[:hra_exemption].positive? %>
+    <p class="text-xs text-secondary border-t border-primary pt-3">
+      <%= t("tax_calculator.hra.exemption") %>: <span class="text-primary tabular-nums"><%= tax_money(result[:hra_exemption]) %></span>
+    </p>
+  <% end %>
+<% end %>

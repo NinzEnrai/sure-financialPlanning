@@ -1,0 +1,174 @@
+<% content_for :title, t("tax_calculator.title") %>
+
+<div class="max-w-6xl mx-auto space-y-6">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h1 class="text-2xl font-semibold text-primary"><%= t("tax_calculator.title") %></h1>
+      <p class="text-sm text-secondary mt-1 max-w-2xl"><%= t("tax_calculator.intro") %></p>
+    </div>
+    <%= render DS::Link.new(variant: "outline", icon: "arrow-left", text: t("breadcrumbs.financial_planning"), href: financial_planning_path) %>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-6 items-start">
+    <%= render DS::Card.new(data: { testid: "tax-calculator-form" }, class: "gap-4") do %>
+      <div>
+        <h2 class="text-lg font-medium text-primary"><%= t("tax_calculator.form.title") %></h2>
+        <p class="text-xs text-secondary mt-1"><%= t("tax_calculator.form.intro") %></p>
+      </div>
+
+      <%= styled_form_with model: @profile,
+                           scope: :tax_profile,
+                           url: tax_calculator_path,
+                           method: :patch,
+                           class: "space-y-5" do |form| %>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <%= form.select :financial_year,
+              options_for_select(@years.map { |year| [ year, year ] }, @profile.financial_year),
+              label: t("tax_calculator.form.tax_year") %>
+          <%= form.select :age_band,
+              options_for_select(t("tax_calculator.form.age_bands").map { |key, label| [ label, key ] }, @profile.age_band),
+              label: t("tax_calculator.form.age_band") %>
+          <%= form.select :regime,
+              options_for_select(TaxProfile::REGIMES.map { |regime| [ t("tax_calculator.regimes.#{regime}"), regime ] }, @profile.regime),
+              { include_blank: t("financial_planning.tax_profile.not_set") },
+              label: t("tax_calculator.form.regime") %>
+          <%= form.select :resident,
+              options_for_select([ [ t("tax_calculator.form.no"), "0" ], [ t("tax_calculator.form.yes"), "1" ] ], ActiveModel::Type::Boolean.new.cast(@profile.resident) ? "1" : "0"),
+              label: t("tax_calculator.form.resident") %>
+        </div>
+
+        <fieldset class="space-y-3 border-t border-primary pt-4">
+          <legend class="text-sm font-medium text-primary"><%= t("tax_calculator.form.salary_section") %></legend>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <%= form.number_field :gross_salary, label: t("tax_calculator.form.gross_salary"), min: 0, step: "0.01" %>
+            <%= form.number_field :basic_salary, label: t("tax_calculator.form.basic_salary"), min: 0, step: "0.01" %>
+            <%= form.number_field :dearness_allowance, label: t("tax_calculator.form.dearness_allowance"), min: 0, step: "0.01" %>
+            <%= form.number_field :hra_received, label: t("tax_calculator.form.hra_received"), min: 0, step: "0.01" %>
+            <%= form.number_field :rent_paid, label: t("tax_calculator.form.rent_paid"), min: 0, step: "0.01" %>
+            <%= form.select :metro,
+                options_for_select([ [ t("tax_calculator.form.no"), "0" ], [ t("tax_calculator.form.yes"), "1" ] ], ActiveModel::Type::Boolean.new.cast(@profile.metro) ? "1" : "0"),
+                label: t("tax_calculator.form.metro") %>
+          </div>
+        </fieldset>
+
+        <fieldset class="space-y-3 border-t border-primary pt-4">
+          <legend class="text-sm font-medium text-primary"><%= t("tax_calculator.form.other_income_section") %></legend>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <%= form.number_field :other_income, label: t("tax_calculator.form.other_income"), min: 0, step: "0.01" %>
+            <%= form.number_field :professional_receipts, label: t("tax_calculator.form.professional_receipts"), min: 0, step: "0.01" %>
+            <%= form.number_field :business_income, label: t("tax_calculator.form.business_income"), min: 0, step: "0.01" %>
+          </div>
+        </fieldset>
+
+        <fieldset class="space-y-3 border-t border-primary pt-4">
+          <legend class="text-sm font-medium text-primary"><%= t("tax_calculator.form.capital_gains_section") %></legend>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <%= form.number_field :stcg_equity, label: t("tax_calculator.form.stcg_equity"), min: 0, step: "0.01" %>
+            <%= form.number_field :ltcg_equity, label: t("tax_calculator.form.ltcg_equity"), min: 0, step: "0.01" %>
+          </div>
+        </fieldset>
+
+        <fieldset class="space-y-3 border-t border-primary pt-4">
+          <legend class="text-sm font-medium text-primary"><%= t("tax_calculator.form.deductions_section") %></legend>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <%= form.number_field :deductions_80c, label: t("tax_calculator.form.deductions_80c"), min: 0, step: "0.01" %>
+            <%= form.number_field :deductions_80d, label: t("tax_calculator.form.deductions_80d"), min: 0, step: "0.01" %>
+            <%= form.number_field :deductions_nps, label: t("tax_calculator.form.deductions_nps"), min: 0, step: "0.01" %>
+            <%= form.number_field :home_loan_interest, label: t("tax_calculator.form.home_loan_interest"), min: 0, step: "0.01" %>
+            <%= form.number_field :section_80tta, label: t("tax_calculator.form.section_80tta"), min: 0, step: "0.01" %>
+            <%= form.number_field :employer_nps, label: t("tax_calculator.form.employer_nps"), min: 0, step: "0.01" %>
+            <%= form.number_field :other_deductions, label: t("tax_calculator.form.other_deductions"), min: 0, step: "0.01" %>
+          </div>
+        </fieldset>
+
+        <fieldset class="space-y-3 border-t border-primary pt-4">
+          <legend class="text-sm font-medium text-primary"><%= t("tax_calculator.form.taxes_paid_section") %></legend>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <%= form.number_field :tds_paid, label: t("tax_calculator.form.tds_paid"), min: 0, step: "0.01" %>
+            <%= form.number_field :advance_tax_paid, label: t("tax_calculator.form.advance_tax_paid"), min: 0, step: "0.01" %>
+          </div>
+        </fieldset>
+
+        <%= form.submit t("tax_calculator.form.save") %>
+      <% end %>
+    <% end %>
+
+    <div class="space-y-4">
+      <% if @result %>
+        <% break_even = @result[:break_even] %>
+        <%= render DS::Card.new(class: "gap-3") do %>
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="text-lg font-medium text-primary"><%= t("tax_calculator.break_even.title") %></h2>
+            <%= icon "scale", size: "sm", color: "info" %>
+          </div>
+          <% if break_even[:old_regime_wins_by].positive? %>
+            <p class="text-sm text-primary"><%= t("tax_calculator.break_even.old_wins", amount: tax_money(break_even[:old_regime_wins_by])) %></p>
+          <% else %>
+            <p class="text-sm text-primary"><%= t("tax_calculator.break_even.new_wins", required: tax_money(break_even[:required_total_deductions])) %></p>
+            <p class="text-xs text-secondary"><%= t("tax_calculator.break_even.current", current: tax_money(tax_current_deductions(@result[:old])), gap: tax_money(break_even[:gap])) %></p>
+          <% end %>
+          <p class="text-xs text-secondary"><%= t("tax_calculator.break_even.note") %></p>
+        <% end %>
+
+        <div class="grid grid-cols-1 gap-4">
+          <%= render "tax_calculator/regime_card", regime: :new, result: @result[:new], better: @result[:better_regime] == :new %>
+          <%= render "tax_calculator/regime_card", regime: :old, result: @result[:old], better: @result[:better_regime] == :old %>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <%= render DS::Card.new(class: "gap-3") do %>
+            <div class="flex items-center justify-between gap-3">
+              <h2 class="text-base font-medium text-primary"><%= t("tax_calculator.hra.title") %></h2>
+              <%= icon "house", size: "sm", color: "info" %>
+            </div>
+            <% hra = @result[:hra] %>
+            <% if hra[:exemption].positive? %>
+              <p class="text-2xl font-semibold text-primary tabular-nums"><%= tax_money(hra[:exemption]) %></p>
+              <p class="text-xs text-secondary"><%= t("tax_calculator.hra.basic_da") %>: <%= tax_money(hra[:basic_da]) %></p>
+              <% if hra[:limiting_factor] %>
+                <p class="text-xs text-secondary"><%= t("tax_calculator.hra.limiting_factor") %>: <%= tax_hra_limiting_factor(hra[:limiting_factor]) %></p>
+              <% end %>
+            <% else %>
+              <p class="text-sm text-secondary"><%= t("tax_calculator.hra.none") %></p>
+            <% end %>
+          <% end %>
+
+          <%= render DS::Card.new(class: "gap-3") do %>
+            <div class="flex items-center justify-between gap-3">
+              <h2 class="text-base font-medium text-primary"><%= t("tax_calculator.advance.title") %></h2>
+              <%= icon "calendar-clock", size: "sm", color: "info" %>
+            </div>
+            <% better_result = @result[:better_regime] == :new ? @result[:new] : @result[:old] %>
+            <% schedule = tax_advance_schedule(better_result, financial_year: @result[:config][:financial_year]) %>
+            <% if schedule.any? %>
+              <p class="text-xs text-secondary"><%= t("tax_calculator.advance.note") %></p>
+              <ul class="space-y-1 text-sm">
+                <% schedule.each do |installment| %>
+                  <li class="flex items-center justify-between gap-3 text-primary tabular-nums">
+                    <span><%= installment[:label] %></span>
+                    <span><%= tax_money(installment[:amount]) %></span>
+                  </li>
+                <% end %>
+              </ul>
+            <% else %>
+              <p class="text-sm text-secondary"><%= t("tax_calculator.advance.not_required") %></p>
+            <% end %>
+          <% end %>
+        </div>
+
+        <% if @result[:warnings].any? %>
+          <%= render DS::Alert.new(
+                variant: :warning,
+                title: t("tax_calculator.warnings.title"),
+                message: @result[:warnings].map { |warning| t("tax_calculator.warnings.#{warning}") }.join(" ")
+              ) %>
+        <% end %>
+        <p class="text-xs text-subdued"><%= t("tax_calculator.footnote") %></p>
+      <% else %>
+        <%= render DS::Card.new do %>
+          <%= render DS::EmptyState.new(icon: "calculator", title: t("tax_calculator.empty.title"), description: t("tax_calculator.empty.body")) %>
+        <% end %>
+      <% end %>
+    </div>
+  </div>
+</div>

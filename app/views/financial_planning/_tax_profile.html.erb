@@ -8,6 +8,9 @@
   </div>
 
   <p class="text-xs text-secondary"><%= t(".intro") %></p>
+  <div>
+    <%= render DS::Link.new(variant: "outline", icon: "calculator", text: t(".open_calculator"), href: tax_calculator_path) %>
+  </div>
 
   <% users.each do |user| %>
     <% profile = profiles.fetch(user) %>

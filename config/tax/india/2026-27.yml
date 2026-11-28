@@ -1,0 +1,79 @@
+financial_year: "2026-27"
+label: "FY 2026-27 (tax year 2026-27)"
+law: income_tax_act_2025
+verified_on: 2026-11-28
+sources:
+  - finance_bill_2026
+  - budget_2026_memo
+  - efiling_tax_slabs_ay_2026_27
+
+standard_deduction:
+  new_regime: 75000
+  old_regime: 50000
+
+family_pension:
+  new_regime: 25000
+  old_regime: 15000
+
+cess: "0.04"
+
+new_regime_slabs:
+  - { up_to: 400000, rate: "0" }
+  - { up_to: 800000, rate: "0.05" }
+  - { up_to: 1200000, rate: "0.10" }
+  - { up_to: 1600000, rate: "0.15" }
+  - { up_to: 2000000, rate: "0.20" }
+  - { up_to: 2400000, rate: "0.25" }
+  - { up_to: null, rate: "0.30" }
+
+old_regime_slabs:
+  below_60:
+    - { up_to: 250000, rate: "0" }
+    - { up_to: 500000, rate: "0.05" }
+    - { up_to: 1000000, rate: "0.20" }
+    - { up_to: null, rate: "0.30" }
+  age_60_79:
+    - { up_to: 300000, rate: "0" }
+    - { up_to: 500000, rate: "0.05" }
+    - { up_to: 1000000, rate: "0.20" }
+    - { up_to: null, rate: "0.30" }
+  age_80_plus:
+    - { up_to: 500000, rate: "0" }
+    - { up_to: 1000000, rate: "0.20" }
+    - { up_to: null, rate: "0.30" }
+
+rebate_87a:
+  new_regime: { max: 60000, income_ceiling: 1200000, marginal_relief: true }
+  old_regime: { max: 12500, income_ceiling: 500000, marginal_relief: false }
+
+surcharge:
+  new_regime:
+    - { over: 5000000, rate: "0.10" }
+    - { over: 10000000, rate: "0.15" }
+    - { over: 20000000, rate: "0.25" }
+  old_regime:
+    - { over: 5000000, rate: "0.10" }
+    - { over: 10000000, rate: "0.15" }
+    - { over: 20000000, rate: "0.25" }
+    - { over: 50000000, rate: "0.37" }
+  special_rate_cap: "0.15"
+
+capital_gains:
+  listed_equity: { months: 12, stcg: "0.20", ltcg: "0.125", exemption: 125000 }
+  other_listed: { months: 12, ltcg: "0.125" }
+  unlisted: { months: 24, ltcg: "0.125" }
+  immovable: { months: 24, ltcg: "0.125", pre_2024_indexation_option: true }
+  gold: { months: 24, ltcg: "0.125" }
+  foreign_shares: { months: 24, ltcg: "0.125", exemption: 0 }
+
+deduction_limits:
+  section_80c_total: 150000
+  section_80ccd_1b: 50000
+  section_80ccd_2: { new_regime: "0.14", old_private: "0.10", old_government: "0.14" }
+  section_80d: { self_below_60: 25000, self_senior: 50000, parents_below_60: 25000, parents_senior: 50000 }
+  section_80dd: { normal: 75000, severe: 125000 }
+  section_80ddb: { normal: 40000, senior: 100000 }
+  section_80tta: 10000
+  section_80ttb: 50000
+  section_24b_self_occupied: 200000
+  section_80g_cash_cap: 2000

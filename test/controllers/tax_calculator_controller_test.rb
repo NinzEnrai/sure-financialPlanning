@@ -1,0 +1,52 @@
+require "test_helper"
+
+class TaxCalculatorControllerTest < ActionDispatch::IntegrationTest
+  setup do
+    @user = users(:family_admin)
+    @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true))
+    sign_in @user
+    ensure_tailwind_build
+  end
+
+  test "shows the empty calculator before any income is entered" do
+    get tax_calculator_url
+
+    assert_response :success
+    assert_includes response.body, "Tax calculator"
+  end
+
+  test "saves the profile and renders both regimes" do
+    patch tax_calculator_url, params: {
+      tax_profile: {
+        financial_year: "2026-27",
+        age_band: "below_60",
+        resident: "1",
+        gross_salary: "1800000",
+        basic_salary: "900000",
+        hra_received: "360000",
+        rent_paid: "420000",
+        metro: "1",
+        deductions_80c: "150000"
+      }
+    }
+
+    assert_redirected_to tax_calculator_url
+    profile = TaxProfile.find_by!(user: @user)
+    assert_equal "1800000", profile.gross_salary
+    assert_equal 150_000, profile.deductions_80c.to_i
+
+    follow_redirect!
+    assert_response :success
+    assert_includes response.body, "Old-regime break-even"
+    assert_includes response.body, "New regime"
+    assert_includes response.body, "Old regime"
+  end
+
+  test "redirects users without preview access" do
+    @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => false))
+
+    get tax_calculator_url
+
+    assert_redirected_to root_path
+  end
+end
