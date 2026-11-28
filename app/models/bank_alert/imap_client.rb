@@ -17,9 +17,13 @@ class BankAlert::ImapClient
     @mailbox = mailbox
   end
 
-  def fetch_unseen(limit: 50)
+  # Statements can be read in the mailbox before the daily job runs, so a
+  # "recent" search is used for both alerts and statements rather than UNSEEN.
+  # A 90-day window covers a monthly statement even if the worker was down for a
+  # while; imports are idempotent by message id / attachment checksum.
+  def fetch_recent(limit: 50, since: 90.days.ago)
     imap = connect
-    uids = imap.uid_search([ "UNSEEN" ]).last(limit)
+    uids = imap.uid_search([ "SINCE", since.strftime("%d-%b-%Y") ]).last(limit)
     uids.filter_map { |uid| fetch_message(imap, uid) }
   ensure
     disconnect(imap)

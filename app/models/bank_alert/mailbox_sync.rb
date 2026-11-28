@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Polls one family's IMAP mailbox and imports every unseen alert. The IMAP
+# Polls one family's IMAP mailbox for recent alerts and statements. The IMAP
 # client is injected so tests (and a future "check now" preview) can supply a
 # fake list of messages without a mail server.
 class BankAlert::MailboxSync
@@ -15,7 +15,7 @@ class BankAlert::MailboxSync
   end
 
   def call
-    messages = client.fetch_unseen(limit: limit)
+    messages = fetch_messages
     result = Result.new(fetched: messages.size, imported: 0, unmatched: 0, failed: 0, statements: 0)
 
     messages.each do |message|
@@ -42,6 +42,19 @@ class BankAlert::MailboxSync
 
   private
     attr_reader :mailbox, :client, :limit
+
+    # Older/provider clients only expose fetch_unseen; the real IMAP client uses
+    # the recent search so a statement read before the check is not missed.
+    def fetch_messages
+      if client.respond_to?(:fetch_recent)
+        # A two-day overlap catches a message delivered around the previous
+        # check; the first run looks back far enough for a monthly statement.
+        since = mailbox.last_checked_at ? (mailbox.last_checked_at - 2.days) : 90.days.ago
+        client.fetch_recent(limit: limit, since: since)
+      else
+        client.fetch_unseen(limit: limit)
+      end
+    end
 
     def statement_message?(message)
       Array(message.attachments).any? { |attachment| attachment.content_type == "application/pdf" }

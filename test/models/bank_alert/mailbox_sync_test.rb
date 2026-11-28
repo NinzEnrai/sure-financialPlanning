@@ -8,11 +8,28 @@ class BankAlert::MailboxSyncTest < ActiveSupport::TestCase
     end
   end
 
+  RecentClient = Struct.new(:messages) do
+    def fetch_recent(limit: 50, since: nil)
+      messages.first(limit)
+    end
+
+    def fetch_unseen(limit: 50)
+      raise "a seen statement must still be checked"
+    end
+  end
+
   setup do
     @family = families(:dylan_family)
     @mailbox = bank_alert_mailboxes(:demo)
     @account = accounts(:depository)
     @family.bank_alert_account_mappings.create!(account: @account, bank_key: "hdfc", account_last4: "1234")
+  end
+
+  test "checks recent mail, including messages the user already read" do
+    result = BankAlert::MailboxSync.new(@mailbox, client: RecentClient.new([ sample_message ])).call
+
+    assert_equal 1, result.fetched
+    assert_equal 1, result.imported
   end
 
   test "imports every unseen message and records the check" do
