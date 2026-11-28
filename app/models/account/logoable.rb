@@ -11,7 +11,7 @@ module Account::Logoable
   # most likely to meet. They are local assets, so they work without Brandfetch
   # and do not depend on a third-party image CDN at render time.
   LOCAL_INSTITUTION_LOGOS = [
-    [ /zerodha\s*coin|coin\s*by\s*zerodha|\bcoin\b/i, "institutions/zerodha-coin.png" ],
+    [ /zerodha\s*coin|coin\s*by\s*zerodha/i, "institutions/zerodha-coin.png" ],
     [ /zerodha|\bkite\b/i, "institutions/zerodha.png" ],
     [ /\bau\b|au\s*small\s*finance|aubank/i, "institutions/au-small-finance.png" ],
     [ /hdfc/i, "institutions/hdfc.png" ],

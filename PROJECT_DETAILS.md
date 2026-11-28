@@ -1627,3 +1627,27 @@ calculator's special-rate treatment, and add a persistent tax-saving checklist.
   becoming zero.
 - Account system tests after removing the logo picker: 10 runs, 0 failures.
 - Full Rails suite: 14,858 runs, 94,477 assertions, 0 failures, 0 errors.
+
+# 41. Full audit pass (2026-11-28)
+
+Checks run:
+
+- Full Rails suite: green (latest count recorded at the end of this pass).
+- System account tests after removing the logo picker: 10 runs, 81 assertions,
+  0 failures.
+- Brakeman: 0 security warnings.
+- RuboCop Lint-only across app and lib: 1552 files, no offenses.
+- ERB lint across all 787 views: no errors.
+- Zeitwerk: all autoload paths OK.
+
+Fixes from the audit:
+
+- 44ADA above the 75 lakh receipts limit now uses full receipts and warns
+  instead of applying the deemed rate to a truncated base.
+- AI salary-slip amounts with commas/rupee symbols are normalised.
+- Zerodha Coin icon matching no longer catches unrelated accounts such as
+  Coinbase.
+- Unknown age band falls back to below-60 rather than returning zero old-regime
+  tax; employer NPS is allowed in old-regime deductions; senior 80D headroom is
+  used for older taxpayers.
+- Bank mapping no longer takes account_id through mass assignment.

@@ -23,6 +23,12 @@ class Account::LogoableTest < ActiveSupport::TestCase
     assert_includes @account.logo_url, "institutions/zerodha"
   end
 
+  test "does not mistake another coin-named account for Zerodha Coin" do
+    @account.update!(name: "Coinbase wallet", institution_name: nil, institution_domain: nil)
+
+    assert_not_includes @account.logo_url.to_s, "institutions/zerodha-coin"
+  end
+
   test "leaves an unknown institution on its normal fallback" do
     @account.update!(name: "Local credit union", institution_name: nil, institution_domain: nil)
 
