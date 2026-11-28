@@ -26,11 +26,14 @@
 class FinancialPlanning::SavingsRate
   attr_reader :family, :period
 
-  def initialize(family, period:, user: nil, income_statement: nil)
+  def initialize(family, period:, user: nil, income_statement: nil, holdings_series: nil)
     @family = family
     @period = period
     @user = user || Current.user
     @income_statement = income_statement
+    # One series builds several CTEs on first use. The page renders a month and a
+    # year-to-date card from the same family, so the caller can build it once.
+    @holdings_series = holdings_series
   end
 
   def income

@@ -70,8 +70,13 @@ class FinancialPlanningController < ApplicationController
       as_of: Date.current
     )
 
-    @savings_rate = FinancialPlanning::SavingsRate.new(family, period: current_month_period, user: user, income_statement: income_statement)
-    @year_to_date_savings_rate = FinancialPlanning::SavingsRate.new(family, period: year_to_date_period, user: user, income_statement: income_statement)
+    holdings_series = FinancialPlanning::HoldingsCostBasisSeries.new(family)
+    @savings_rate = FinancialPlanning::SavingsRate.new(
+      family, period: current_month_period, user: user, income_statement: income_statement, holdings_series: holdings_series
+    )
+    @year_to_date_savings_rate = FinancialPlanning::SavingsRate.new(
+      family, period: year_to_date_period, user: user, income_statement: income_statement, holdings_series: holdings_series
+    )
 
     @budget_analyzer = FinancialPlanning::BudgetAnalyzer.new(family, period: @period, user: user, income_statement: income_statement)
 

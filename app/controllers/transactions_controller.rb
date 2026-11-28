@@ -28,7 +28,7 @@ class TransactionsController < ApplicationController
                        .reverse_chronological
                        .includes(
                          { entry: :account },
-                         :category, { merchant: { logo_attachment: :blob } }, :tags,
+                         :category, { merchant: { logo_attachment: :blob } }, :tags, :transfer,
                          # Union of #2643 counterpart UI + Skylight category-menu N+1:
                          # - outflow rows need inflow_transaction (to_account) for both
                          #   counterpart display and Transfer#categorizable?/#payment?
