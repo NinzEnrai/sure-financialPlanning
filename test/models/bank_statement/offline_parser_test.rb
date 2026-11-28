@@ -25,8 +25,30 @@ class BankStatement::OfflineParserTest < ActiveSupport::TestCase
     assert_equal BigDecimal("5000"), credit["amount"].to_d
   end
 
+  test "parses the same statement when it is password-protected" do
+    content = synthetic_au_statement(password: "secret")
+
+    parsed = BankStatement::OfflineParser.parse(
+      content,
+      password: "secret",
+      sender: "estatements@aubank.in",
+      subject: "AU Small Finance Bank Account Statement"
+    )
+
+    assert_not_nil parsed
+    assert_equal 2, parsed[:transactions].size
+  end
+
+  test "a wrong password does not silently produce rows" do
+    content = synthetic_au_statement(password: "secret")
+
+    assert_raises(Pdf::Decryptor::InvalidPassword) do
+      BankStatement::OfflineParser.parse(content, password: "wrong", sender: "estatements@aubank.in")
+    end
+  end
+
   private
-    def synthetic_au_statement
+    def synthetic_au_statement(password: nil)
       document = HexaPDF::Document.new
       page = document.pages.add
       canvas = page.canvas
@@ -51,6 +73,14 @@ class BankStatement::OfflineParserTest < ActiveSupport::TestCase
       canvas.text("SALARY", at: [ 100, 680 ])
       canvas.text("5,000.00", at: [ 470, 680 ])
       canvas.text("29,500.75", at: [ 540, 680 ])
+
+      if password
+        document.encrypt(
+          algorithm: :aes, key_length: 128,
+          user_password: password, owner_password: password,
+          permissions: [ :print, :extract_content ]
+        )
+      end
 
       output = StringIO.new
       document.write(output)

@@ -31,6 +31,8 @@ module BankStatement
           }
         end
       }
+    rescue PDF::Reader::EncryptedPDFError => error
+      raise Pdf::Decryptor::InvalidPassword, error.message
     end
 
     # AU-style statements print the full account number on the first page, often

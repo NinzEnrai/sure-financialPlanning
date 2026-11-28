@@ -23,7 +23,7 @@ module BankStatement
         date = parse_date(cell_for(row, columns[:date]))
         if date
           parsed << build_transaction(row, columns, date)
-        elsif parsed.any? && continuation?(row)
+        elsif parsed.any? && !header?(row) && continuation?(row)
           parsed.last.name = [ parsed.last.name, cell_for(row, columns[:description]) ].compact.join(" ").strip
         end
       end
@@ -82,7 +82,12 @@ module BankStatement
         )
       end
 
+      # Page headers, footers and totals have no date and must not be appended to
+      # the transaction above them. Real statements repeat the column header on
+      # every page and print "Closing Balance" at the end.
       def continuation?(row)
+        return false if row.cells.any? { |cell| cell.text.match?(/page\s+\d+|statement|closing balance|opening balance|\btotal\b|balance\s+[bc]\/f/i) }
+
         row.cells.none? { |cell| parse_date(cell.text) }
       end
 

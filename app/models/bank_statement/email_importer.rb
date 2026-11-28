@@ -97,6 +97,10 @@ class BankStatement::EmailImporter
         sender: message.sender,
         subject: message.subject
       )
+    rescue Pdf::Decryptor::InvalidPassword
+      # A wrong statement password is a user action, not an unsupported format.
+      # Surface it as a failed import instead of sending the locked PDF to AI.
+      raise
     rescue => error
       Rails.logger.warn("Offline statement parse skipped: #{error.class}: #{error.message}")
       nil
