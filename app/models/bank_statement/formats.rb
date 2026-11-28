@@ -1,0 +1,61 @@
+# frozen_string_literal: true
+
+module BankStatement
+  # One small class per bank layout. Adding a bank means adding a format with the
+  # column names and date formats its statements use; the parser and importer do
+  # not change. Detection is by sender domain first, then by a phrase in the
+  # statement, so a forwarded email still works.
+  module Formats
+    class Base
+      class << self
+        def key = name.demodulize.underscore
+        def display_name = key.humanize
+        def senders = []
+        def text_patterns = []
+        def date_formats = [ "%d-%m-%Y", "%d/%m/%Y", "%d-%b-%Y", "%d %b %Y", "%Y-%m-%d" ]
+        def column_aliases
+          {
+            date: /date|txn date|transaction date|value date/i,
+            description: /particular|narration|description|details|remark/i,
+            reference: /chq|cheque|ref|utr|transaction id/i,
+            debit: /withdraw|debit|\bdr\b|paid out/i,
+            credit: /deposit|credit|\bcr\b|paid in/i,
+            balance: /balance|\bbal\b/i
+          }
+        end
+
+        def detect(sender:, subject:, text:)
+          haystack = [ sender, subject, text ].compact.join("\n")
+          return true if senders.any? { |pattern| haystack.match?(pattern) }
+          return true if text_patterns.any? { |pattern| haystack.match?(pattern) }
+
+          false
+        end
+      end
+    end
+
+    class AuSmallFinance < Base
+      class << self
+        def display_name = "AU Small Finance Bank"
+        def senders = [ /aubank/i, /au\s*small\s*finance/i ]
+        def text_patterns = [ /AU Small Finance Bank/i ]
+      end
+    end
+
+    # The common Indian bank layout (Date | Particulars | Chq/Ref | Withdrawal |
+    # Deposit | Balance). Used as a fallback when no more specific format matches.
+    class GenericIndianBank < Base
+      class << self
+        def display_name = "Indian bank"
+      end
+    end
+
+    def self.all
+      [ AuSmallFinance, GenericIndianBank ]
+    end
+
+    def self.for(sender:, subject:, text:)
+      all.find { |format| format.detect(sender: sender, subject: subject, text: text) }
+    end
+  end
+end

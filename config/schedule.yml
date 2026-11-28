@@ -121,8 +121,8 @@ backfill_account_logos:
   queue: "scheduled"
   description: "Fetches icons for accounts with an institution domain and no logo"
 sync_bank_alerts:
-  cron: "*/10 * * * *" # every ten minutes
+  cron: "0 1 * * *" # daily at 01:00 UTC (06:30 IST); statements arrive monthly
   class: "BankAlertMailboxSyncJob"
   active_job: true
   queue: "scheduled"
-  description: "Checks connected Indian bank alert mailboxes and imports new transactions"
+  description: "Checks connected Indian bank mailboxes daily for new alerts and monthly statements"

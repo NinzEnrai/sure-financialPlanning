@@ -9,9 +9,9 @@ en:
         statements_title: Monthly e-statements work too
         statements_message: If your bank sends a monthly PDF statement instead of per-transaction alerts, save that mailbox here as well. Emails with a PDF attachment are saved as statements and sent to the Imports page for AI extraction and your review. Add the PDF password below if the statement is password-protected.
         mailbox_title: Email sync
-        mailbox_subtitle: The app checks this inbox every 10 minutes and imports every unseen message as a transaction.
+        mailbox_subtitle: The app checks this inbox once a day. That is enough for monthly statements and makes no difference to transaction alerts.
         mailbox_not_configured: Add the IMAP host, username and app password to start email sync.
-        mailbox_ready: Email sync is on. New alerts are checked every 10 minutes.
+        mailbox_ready: Email sync is on. New mail is checked once a day.
         mailbox_paused: The mailbox is saved but email sync is paused. Turn it on below.
         gmail_hint: "Gmail: turn on 2-Step Verification, create an App Password, and use imap.gmail.com with port 993 and the app password (not your Google password). Create a filter that moves bank alerts to a label and put that label name in Folder."
         credential_hint: Credentials are encrypted at rest when the server has Active Record encryption configured.

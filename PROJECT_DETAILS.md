@@ -1486,3 +1486,23 @@ Verification: decryption round-trip tests (right and wrong password), statement
 email importer tests (creation, duplicate, invalid PDF), mailbox-sync routing
 test, and the settings page rendered in Chromium with the statement password
 field and no relay section. Existing bank-alert tests remain green.
+
+# 33. Offline statement parsing and a daily mailbox check (2026-11-28)
+
+Monthly e-statements do not need a ten-minute poll. The mailbox job now runs
+once a day (01:00 UTC / 06:30 IST) and the settings copy says so.
+
+The statement importer tries a local parser before any AI call:
+
+- `Pdf::TextTable` groups the PDF's positioned text runs into rows and cells.
+- `BankStatement::Formats` holds one small class per bank layout. AU Small
+  Finance is detected from the sender/domain or the statement header; adding a
+  bank means adding a format with its column names, not touching the parser.
+- `BankStatement::TableParser` maps cells to date, description, reference,
+  withdrawal/debit, deposit/credit and balance columns and returns import rows.
+- When a format matches, the import is filled from those rows and the AI job is
+  not enqueued. Unknown banks still fall back to AI until their format is added.
+
+The AU sample PDF received is encrypted, so its exact column names still need
+verification with the statement password before the AU format can be final.
+The parser infrastructure and its tests are in place meanwhile.

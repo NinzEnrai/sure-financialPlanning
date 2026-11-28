@@ -52,7 +52,8 @@ class BankStatement::EmailImporter
       statement = AccountStatement.create_from_prepared_upload!(
         family: mailbox.family, account: nil, prepared_upload: prepared, source: :email
       )
-      prepare_import(statement)
+      import = prepare_import(statement)
+      apply_offline_parse(import, attachment)
       result.created += 1
     rescue AccountStatement::DuplicateUploadError => duplicate
       prepare_import(duplicate.statement)
@@ -65,8 +66,32 @@ class BankStatement::EmailImporter
     def prepare_import(statement)
       import = PdfImport.create_from_statement!(statement: statement)
       import.update!(pdf_password: mailbox.statement_password) if mailbox.statement_password.present?
-      import.process_with_ai_later
       import
+    end
+
+    # AU and other configured bank layouts are parsed locally. AI is only used
+    # for a bank whose format is not known yet, so the common case is offline,
+    # deterministic and free.
+    def apply_offline_parse(import, attachment)
+      return if import.rows_count.positive?
+
+      parsed = BankStatement::OfflineParser.parse(
+        attachment.body,
+        password: mailbox.statement_password,
+        sender: mailbox.email_address,
+        subject: message.subject
+      )
+
+      if parsed
+        import.update!(
+          document_type: "bank_statement",
+          extracted_data: { "document_type" => "bank_statement", "transactions" => parsed[:transactions] },
+          ai_summary: "#{parsed[:bank]} statement parsed offline"
+        )
+        import.generate_rows_from_extracted_data
+      else
+        import.process_with_ai_later
+      end
     end
 
     def record_error(error, attachment: nil)
