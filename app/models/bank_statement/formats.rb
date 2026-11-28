@@ -41,6 +41,21 @@ module BankStatement
         def bank_key = "au"
         def senders = [ /aubank/i, /au\s*small\s*finance/i ]
         def text_patterns = [ /AU Small Finance Bank/i ]
+
+        # AU prints separate debit and credit columns and an Indian-format
+        # running balance. Keep the aliases slightly wider than the generic
+        # Indian bank set because AU's header wording changes between the app,
+        # net banking and the emailed e-statement.
+        def column_aliases
+          {
+            date: /\b(?:txn|transaction|value)\s*date\b|\bdate\b/i,
+            description: /particular|narration|description|transaction\s*details|remarks/i,
+            reference: /chq|cheque|ref(?:erence)?|utr|transaction\s*id/i,
+            debit: /withdraw|debit|\bdr\b|paid\s*out/i,
+            credit: /deposit|credit|\bcr\b|paid\s*in/i,
+            balance: /balance|\bbal\b/i
+          }
+        end
       end
     end
 

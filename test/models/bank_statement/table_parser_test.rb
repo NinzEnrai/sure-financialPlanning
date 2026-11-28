@@ -52,6 +52,16 @@ class BankStatement::TableParserTest < ActiveSupport::TestCase
     assert_nil BankStatement::Formats.for(sender: "someone@example.com", subject: "hello", text: "no bank here")
   end
 
+  test "AU aliases accept debit amount and transaction date headings" do
+    aliases = BankStatement::Formats::AuSmallFinance.column_aliases
+
+    assert_match aliases[:date], "Transaction Date"
+    assert_match aliases[:description], "Transaction Details"
+    assert_match aliases[:debit], "Debit Amount"
+    assert_match aliases[:credit], "Credit Amount"
+    assert_match aliases[:balance], "Closing Balance"
+  end
+
   private
     def row(y, cells)
       Pdf::TextTable::Row.new(
