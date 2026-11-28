@@ -13,7 +13,6 @@ class BankAlertMailbox < ApplicationRecord
 
   belongs_to :family
   has_many :bank_alerts, dependent: :destroy
-  has_many :bank_alert_account_mappings, dependent: :destroy
 
   # IMAP passwords are app passwords (Gmail, Fastmail, etc.), so they are secrets
   # at rest just like provider credentials. Encryption is optional in development,
