@@ -93,6 +93,18 @@ class TaxCalculatorControllerTest < ActionDispatch::IntegrationTest
     assert_equal 50_000, profile.ltcg_equity.to_i
   end
 
+  test "marks and unmarks a checklist item" do
+    post checklist_tax_calculator_url, params: { item: "collect_80c", done: "1" }
+
+    assert_redirected_to tax_calculator_url
+    profile = TaxProfile.find_by!(user: @user)
+    assert profile.tax_checklist_done?("collect_80c")
+
+    post checklist_tax_calculator_url, params: { item: "collect_80c", done: "0" }
+
+    refute profile.reload.tax_checklist_done?("collect_80c")
+  end
+
   test "redirects users without preview access" do
     @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => false))
 

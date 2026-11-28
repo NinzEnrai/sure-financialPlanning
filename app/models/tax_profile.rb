@@ -37,6 +37,11 @@ class TaxProfile < ApplicationRecord
   # inclusion check and clearing a deduction would fail numericality.
   before_validation :normalize_optional_fields
 
+  # Small, persistent actions the owner can tick off during the year. They are
+  # stored inside calculator_inputs, keyed by financial year, so changing year
+  # keeps the old year's checklist intact.
+  CHECKLIST_KEYS = %w[collect_80c health_80d nps hra advance_tax proofs].freeze
+
   CALCULATOR_FIELDS.each do |field|
     define_method(field) { calculator_inputs.to_h[field.to_s] }
     define_method("#{field}=") { |value| self.calculator_inputs = calculator_inputs.to_h.merge(field.to_s => value) }
@@ -48,6 +53,26 @@ class TaxProfile < ApplicationRecord
 
   def update_calculator_inputs!(values)
     update!(calculator_inputs: calculator_inputs.to_h.merge(values.stringify_keys))
+  end
+
+  def tax_checklist_for(financial_year = nil)
+    year = (financial_year.presence || self.financial_year.presence || "2026-27").to_s
+    calculator_inputs.to_h.dig("tax_checklist", year) || {}
+  end
+
+  def tax_checklist_done?(key, financial_year = nil)
+    tax_checklist_for(financial_year)[key.to_s].to_s == "true"
+  end
+
+  def toggle_tax_checklist!(key, done:, financial_year: nil)
+    return false unless CHECKLIST_KEYS.include?(key.to_s)
+
+    year = (financial_year.presence || self.financial_year.presence || "2026-27").to_s
+    inputs = calculator_inputs.to_h.deep_dup
+    inputs["tax_checklist"] ||= {}
+    inputs["tax_checklist"][year] ||= {}
+    inputs["tax_checklist"][year][key.to_s] = ActiveModel::Type::Boolean.new.cast(done) ? true : false
+    update!(calculator_inputs: inputs)
   end
 
   def total_declared_deductions

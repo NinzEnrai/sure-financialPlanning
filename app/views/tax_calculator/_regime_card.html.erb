@@ -50,6 +50,10 @@
       <dt class="text-secondary"><%= t("tax_calculator.result.effective_rate") %></dt>
       <dd class="text-primary tabular-nums"><%= tax_percent(result[:effective_rate]) %></dd>
     </div>
+    <div class="flex items-center justify-between gap-3">
+      <dt class="text-secondary"><%= t("tax_calculator.result.marginal_rate") %></dt>
+      <dd class="text-primary tabular-nums"><%= tax_percent(result[:marginal_rate]) %></dd>
+    </div>
   </dl>
 
   <div class="border-t border-primary pt-3 space-y-2">

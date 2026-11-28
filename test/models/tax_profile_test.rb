@@ -60,6 +60,17 @@ class TaxProfileTest < ActiveSupport::TestCase
     assert_equal({ "gross_salary" => "1200000", "basic_salary" => "600000" }, @profile.calculator_inputs)
   end
 
+  test "remembers checklist items per financial year" do
+    @profile.update!(financial_year: "2026-27")
+
+    assert @profile.toggle_tax_checklist!("collect_80c", done: true)
+    assert @profile.reload.tax_checklist_done?("collect_80c")
+    refute @profile.tax_checklist_done?("collect_80c", "2025-26")
+
+    @profile.toggle_tax_checklist!("collect_80c", done: false)
+    refute @profile.reload.tax_checklist_done?("collect_80c")
+  end
+
   test "cannot belong to a user from another family" do
     other = families(:empty).users.create!(
       email: "other-#{SecureRandom.hex(3)}@example.com",

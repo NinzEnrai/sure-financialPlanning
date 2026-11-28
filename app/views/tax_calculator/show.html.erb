@@ -196,6 +196,34 @@
           <% end %>
         <% end %>
 
+        <% checklist = @profile.tax_checklist_for(@profile.financial_year) %>
+        <% done_count = TaxProfile::CHECKLIST_KEYS.count { |key| checklist[key.to_s].to_s == "true" } %>
+        <%= render DS::Card.new(class: "gap-3", data: { testid: "tax-checklist" }) do %>
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-medium text-primary"><%= t("tax_calculator.checklist.title") %></h2>
+              <p class="text-xs text-secondary mt-1"><%= t("tax_calculator.checklist.progress", done: done_count, total: TaxProfile::CHECKLIST_KEYS.size) %></p>
+            </div>
+            <%= icon "list-checks", size: "sm", color: "info" %>
+          </div>
+          <ul class="divide-y divide-subdued">
+            <% TaxProfile::CHECKLIST_KEYS.each do |key| %>
+              <% done = checklist[key.to_s].to_s == "true" %>
+              <li class="py-2.5 flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="text-sm text-primary"><%= t("tax_calculator.checklist.items.#{key}.title") %></p>
+                  <p class="text-xs text-secondary mt-0.5"><%= t("tax_calculator.checklist.items.#{key}.hint") %></p>
+                </div>
+                <%= form_with url: checklist_tax_calculator_path, method: :post, class: "shrink-0" do |checklist_form| %>
+                  <%= checklist_form.hidden_field :item, value: key %>
+                  <%= checklist_form.hidden_field :done, value: done ? "0" : "1" %>
+                  <%= checklist_form.submit done ? t("tax_calculator.checklist.undo") : t("tax_calculator.checklist.mark_done") %>
+                <% end %>
+              </li>
+            <% end %>
+          </ul>
+        <% end %>
+
         <div class="grid grid-cols-1 gap-4">
           <%= render "tax_calculator/regime_card", regime: :new, result: @result[:new], better: @result[:better_regime] == :new %>
           <%= render "tax_calculator/regime_card", regime: :old, result: @result[:old], better: @result[:better_regime] == :old %>

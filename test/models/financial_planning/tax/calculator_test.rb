@@ -23,6 +23,13 @@ class FinancialPlanning::Tax::CalculatorTest < ActiveSupport::TestCase
     assert_equal 326_950, result[:old][:total_tax].to_i
   end
 
+  test "shows the marginal slab separately from the effective rate" do
+    result = calculate(gross_salary: 25_00_000)
+
+    assert_equal 30, result[:new][:marginal_rate].to_i
+    assert_operator result[:new][:effective_rate], :<, 14
+  end
+
   test "new-regime marginal relief at 12.8 lakh and 13 lakh" do
     assert_equal 5_200, calculate(gross_salary: 12_80_000)[:new][:total_tax].to_i
     assert_equal 26_000, calculate(gross_salary: 13_00_000)[:new][:total_tax].to_i

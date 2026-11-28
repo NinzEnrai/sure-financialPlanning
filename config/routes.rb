@@ -514,6 +514,7 @@ Rails.application.routes.draw do
     post :salary_slip, action: :upload_salary_slip
     post :prefill, action: :prefill_from_transactions
     post :capital_gains, action: :prefill_capital_gains
+    post :checklist, action: :toggle_checklist
   end
 
   resource :financial_planning, only: :show, controller: "financial_planning" do

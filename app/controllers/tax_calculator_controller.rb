@@ -46,6 +46,23 @@ class TaxCalculatorController < ApplicationController
     redirect_to tax_calculator_path, notice: t("tax_calculator.prefill.applied", count: matches.size), status: :see_other
   end
 
+  def toggle_checklist
+    prepare_profile
+    apply_profile_defaults
+    key = params[:item].to_s
+
+    unless TaxProfile::CHECKLIST_KEYS.include?(key)
+      return redirect_to tax_calculator_path, alert: t("tax_calculator.checklist.invalid"), status: :see_other
+    end
+
+    @profile.toggle_tax_checklist!(
+      key,
+      done: ActiveModel::Type::Boolean.new.cast(params[:done]),
+      financial_year: @profile.financial_year
+    )
+    redirect_to tax_calculator_path, notice: t("tax_calculator.checklist.saved"), status: :see_other
+  end
+
   def prefill_capital_gains
     prepare_profile
     apply_profile_defaults

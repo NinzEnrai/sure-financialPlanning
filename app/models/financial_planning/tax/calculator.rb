@@ -120,6 +120,7 @@ module FinancialPlanning
             taxes_paid: input[:tds_paid] + input[:advance_tax_paid],
             balance_due: round_to_ten(total - input[:tds_paid] - input[:advance_tax_paid]),
             effective_rate: total_income.positive? ? (total / total_income * 100).round(2) : 0.to_d,
+            marginal_rate: marginal_rate_for(normal_income, regime),
             slab_breakdown: slab[:breakdown],
             special_breakdown: [
               { label: "STCG (listed equity) @ 20%", amount: stcg, rate: 20.to_d, tax: (stcg * 0.20.to_d).round(2) },
@@ -202,6 +203,17 @@ module FinancialPlanning
             lower = upper if upper
           end
           { tax: tax.round(2), breakdown: breakdown }
+        end
+
+        # The rate on the last rupee of normal-rate income. Special-rate gains
+        # have their own rates and are shown separately.
+        def marginal_rate_for(income, regime)
+          rate = 0.to_d
+          config.slabs(regime: regime, age_band: input[:age_band]).each do |slab|
+            rate = slab[:rate]
+            break if slab[:up_to].nil? || income <= slab[:up_to]
+          end
+          (rate * 100).to_d
         end
 
         def rebate_for(regime, total_income, normal_tax)
