@@ -13,6 +13,7 @@ class BankStatement::OfflineParserTest < ActiveSupport::TestCase
 
     assert_not_nil parsed
     assert_equal "AU Small Finance Bank", parsed[:bank]
+    assert_equal "9012", parsed[:account_last4]
     assert_equal 2, parsed[:transactions].size
 
     debit = parsed[:transactions].find { |transaction| transaction["amount"].to_d.negative? }
@@ -32,7 +33,7 @@ class BankStatement::OfflineParserTest < ActiveSupport::TestCase
       canvas.font("Helvetica", size: 8)
 
       canvas.text("AU Small Finance Bank", at: [ 40, 780 ])
-      canvas.text("Account Statement", at: [ 40, 765 ])
+      canvas.text("Account Number: 123456789012", at: [ 40, 765 ])
 
       # Column positions matter: Pdf::TextTable reads x coordinates, not spaces.
       canvas.text("Date", at: [ 40, 730 ])

@@ -2,9 +2,9 @@
 
 require "digest"
 
-# Saves a monthly e-statement attached to an email as a normal Sure statement
-# and sends it through the existing AI import pipeline. The owner still reviews
-# and publishes the extracted transactions, exactly as with a manual upload.
+# Saves a monthly e-statement attached to an email as a normal Sure statement.
+# A known bank layout is parsed locally; an unknown layout falls back to the
+# existing AI pipeline. Either way the owner reviews and publishes the rows.
 class BankStatement::EmailImporter
   MAX_PDF_BYTES = 25.megabytes
 
@@ -49,11 +49,16 @@ class BankStatement::EmailImporter
         content_sha256: Digest::SHA256.hexdigest(attachment.body)
       )
 
+      parsed = parse_statement(attachment)
       statement = AccountStatement.create_from_prepared_upload!(
-        family: mailbox.family, account: nil, prepared_upload: prepared, source: :email
+        family: mailbox.family, account: mapped_account_for(parsed), prepared_upload: prepared, source: :email
       )
       import = prepare_import(statement)
-      apply_offline_parse(import, attachment)
+      if parsed
+        apply_offline_parse(import, parsed)
+      else
+        import.process_with_ai_later
+      end
       result.created += 1
     rescue AccountStatement::DuplicateUploadError => duplicate
       prepare_import(duplicate.statement)
@@ -72,15 +77,8 @@ class BankStatement::EmailImporter
     # AU and other configured bank layouts are parsed locally. AI is only used
     # for a bank whose format is not known yet, so the common case is offline,
     # deterministic and free.
-    def apply_offline_parse(import, attachment)
-      return if import.rows_count.positive?
-
-      parsed = BankStatement::OfflineParser.parse(
-        attachment.body,
-        password: mailbox.statement_password,
-        sender: message.sender,
-        subject: message.subject
-      )
+    def apply_offline_parse(import, parsed)
+      return if import.rows_count.positive? || parsed.nil?
 
       if parsed
         import.update!(
@@ -89,9 +87,27 @@ class BankStatement::EmailImporter
           ai_summary: "#{parsed[:bank]} statement parsed offline"
         )
         import.generate_rows_from_extracted_data
-      else
-        import.process_with_ai_later
       end
+    end
+
+    def parse_statement(attachment)
+      BankStatement::OfflineParser.parse(
+        attachment.body,
+        password: mailbox.statement_password,
+        sender: message.sender,
+        subject: message.subject
+      )
+    rescue => error
+      Rails.logger.warn("Offline statement parse skipped: #{error.class}: #{error.message}")
+      nil
+    end
+
+    def mapped_account_for(parsed)
+      return nil unless parsed && parsed[:bank_key].present? && parsed[:account_last4].present?
+
+      mailbox.family.bank_alert_account_mappings
+             .find_by(bank_key: parsed[:bank_key], account_last4: parsed[:account_last4])
+             &.account
     end
 
     def record_error(error, attachment: nil)

@@ -44,6 +44,19 @@ class BankStatement::EmailImporterTest < ActiveSupport::TestCase
     assert_match(/parsed offline/, import.ai_summary)
   end
 
+  test "assigns the statement account from the bank and last four digits" do
+    account = @family.accounts.first
+    BankAlertAccountMapping.create!(
+      family: @family, account: account, bank_key: "au", account_last4: "9012"
+    )
+
+    BankStatement::EmailImporter.new(mailbox: @mailbox, message: message_with_attachment(body: au_statement_pdf)).call
+
+    statement = AccountStatement.order(:created_at).last
+    assert_equal account, statement.account
+    assert_equal account, statement.pdf_imports.last.account
+  end
+
   test "does not duplicate an attachment that was already imported" do
     BankStatement::EmailImporter.new(mailbox: @mailbox, message: message_with_attachment).call
 
@@ -88,6 +101,7 @@ class BankStatement::EmailImporterTest < ActiveSupport::TestCase
       canvas = page.canvas
       canvas.font("Helvetica", size: 8)
       canvas.text("AU Small Finance Bank", at: [ 40, 780 ])
+      canvas.text("Account Number: 123456789012", at: [ 40, 765 ])
       canvas.text("Date", at: [ 40, 730 ])
       canvas.text("Particulars", at: [ 100, 730 ])
       canvas.text("Withdrawal", at: [ 390, 730 ])

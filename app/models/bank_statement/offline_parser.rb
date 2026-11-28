@@ -18,7 +18,9 @@ module BankStatement
 
       {
         bank: format.display_name,
+        bank_key: format.bank_key,
         format: format.key,
+        account_last4: account_last4(text),
         transactions: transactions.map do |transaction|
           {
             "date" => transaction.date.iso8601,
@@ -29,6 +31,14 @@ module BankStatement
           }
         end
       }
+    end
+
+    # AU-style statements print the full account number on the first page, often
+    # as "Account Number: ...". Taking the last four lets the existing mailbox
+    # last-4 mapping choose the right Sure account automatically.
+    def self.account_last4(text)
+      matches = text.scan(/(?:account\s*(?:number|no\.?)|a\/c\s*(?:number|no\.?))[^\n]{0,40}?(\d{4,})/i).flatten
+      matches.filter_map { |number| number[-4..] }.last
     end
   end
 end

@@ -9,6 +9,7 @@ module BankStatement
     class Base
       class << self
         def key = name.demodulize.underscore
+        def bank_key = key
         def display_name = key.humanize
         def senders = []
         def text_patterns = []
@@ -37,6 +38,7 @@ module BankStatement
     class AuSmallFinance < Base
       class << self
         def display_name = "AU Small Finance Bank"
+        def bank_key = "au"
         def senders = [ /aubank/i, /au\s*small\s*finance/i ]
         def text_patterns = [ /AU Small Finance Bank/i ]
       end
