@@ -4,11 +4,17 @@ en:
     kite_connections:
       title: Zerodha (Kite Connect)
       connection_title: Zerodha connection
-      section_subtitle: Zerodha's session expires each trading day, so reconnecting daily keeps your portfolio syncing.
+      section_subtitle: Zerodha's session expires each morning, but you only need to log in again for a fresh holdings snapshot — about once a month. Prices refresh on their own.
       login_button: Log in to Zerodha
       disconnect_button: Disconnect
       disconnect_confirm: Remove the Zerodha connection? Synced holdings will be unlinked from your accounts.
-      daily_login_hint: Zerodha sessions expire daily, so reconnect once per trading day to keep your portfolio syncing.
+      daily_login_hint: Zerodha sessions expire daily, but holdings only need a monthly login. Prices keep refreshing every weekday without one.
+      started: Refreshing your Zerodha holdings now.
+      last_refreshed: Last holdings refresh %{time} ago.
+      never_refreshed: Holdings have not been refreshed yet.
+      stale_warning: It has been more than a month since the last holdings refresh. Log in to Zerodha once and press Refresh now.
+      refresh_now: Refresh now
+      login_first: Your Zerodha session has expired. Log in once, then press Refresh now.
       connected_alert: Zerodha is connected. Your portfolio is syncing.
       expired_alert: Your Zerodha session has expired. Log in again to resume syncing.
       credentials_missing: Zerodha API credentials are not set on this server. Add KITE_API_KEY and KITE_API_SECRET to the environment and restart the app.

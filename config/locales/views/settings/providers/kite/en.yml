@@ -10,6 +10,10 @@ en:
         login_button: Log in to Zerodha
         disconnect: Disconnect
         disconnect_confirm: Remove the Zerodha connection? Synced holdings will be unlinked from your accounts.
-        daily_hint: Zerodha sessions expire daily, so reconnect once per trading day to keep your portfolio syncing.
+        daily_hint: Zerodha sessions expire daily, but you only need to log in again when you want a fresh holdings snapshot — about once a month. Prices keep refreshing on their own.
+        last_refreshed: Last holdings refresh %{time} ago.
+        never_refreshed: Holdings have not been refreshed yet.
+        stale_warning: It has been more than a month since the last holdings refresh. Log in to Zerodha once and press Refresh now.
+        refresh_now: Refresh now
         accounts_link: View linked accounts
         credentials_missing: Zerodha API credentials are not set on this server. Add KITE_API_KEY and KITE_API_SECRET to the environment and restart the app.

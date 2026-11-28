@@ -446,6 +446,7 @@ Rails.application.routes.draw do
     # sits at /settings/kite_connection, matching the other settings resources.
     resource :kite_connection, controller: "kite_connections", only: %i[show destroy] do
       get :connect, on: :collection
+      post :sync, on: :collection
     end
     get "bank_sync", to: redirect("/settings/providers", status: 301)
     # Indian bank alerts: IMAP mailbox setup, phone relay token and alert review.

@@ -18,6 +18,22 @@
       <% end %>
     <% end %>
 
+    <% if kite_item&.persisted? %>
+      <p class="text-sm text-secondary">
+        <% if kite_item.last_synced_at.present? %>
+          <%= t(".last_refreshed", time: time_ago_in_words(kite_item.last_synced_at)) %>
+        <% else %>
+          <%= t(".never_refreshed") %>
+        <% end %>
+      </p>
+
+      <% if kite_item.holdings_stale? %>
+        <%= render DS::Alert.new(variant: :warning) do %>
+          <p><%= t(".stale_warning") %></p>
+        <% end %>
+      <% end %>
+    <% end %>
+
     <div class="flex flex-wrap items-center gap-2">
       <%= render DS::Link.new(
             text: t(".login_button"),
@@ -25,6 +41,16 @@
             variant: "primary",
             icon: "external-link"
           ) %>
+
+      <% if kite_item&.persisted? %>
+        <%= render DS::Button.new(
+              text: t(".refresh_now"),
+              href: sync_settings_kite_connection_path,
+              method: :post,
+              variant: "outline",
+              icon: "refresh-cw"
+            ) %>
+      <% end %>
 
       <% if kite_item&.persisted? %>
         <%= button_to t(".disconnect"),

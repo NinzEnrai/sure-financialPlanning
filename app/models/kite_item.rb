@@ -94,6 +94,25 @@ class KiteItem < ApplicationRecord
   scope :ordered, -> { order(created_at: :desc) }
   scope :needs_update, -> { where(status: :requires_update) }
 
+  # Zerodha's token dies every morning, so a monthly resync is the practical
+  # cadence. The panel warns once holdings are a month old instead of pretending
+  # a daily login is required.
+  HOLDINGS_STALE_AFTER = 30.days
+
+  scope :stale_holdings, -> {
+    where("last_synced_at IS NULL OR last_synced_at < ?", HOLDINGS_STALE_AFTER.ago)
+  }
+
+  def days_since_holdings_sync
+    return nil if last_synced_at.blank?
+
+    ((Time.current - last_synced_at) / 1.day).floor
+  end
+
+  def holdings_stale?
+    last_synced_at.blank? || last_synced_at < HOLDINGS_STALE_AFTER.ago
+  end
+
   def import_latest_kite_data(sync: nil)
     unless token_valid?
       Rails.logger.error "KiteItem #{id} - Cannot import: access token missing or expired"

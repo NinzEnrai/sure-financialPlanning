@@ -60,6 +60,27 @@ class KiteItemTest < ActiveSupport::TestCase
     assert_not @item.token_valid?
   end
 
+  test "holdings become stale after a month without a refresh" do
+    assert @item.holdings_stale?, "never synced"
+
+    @item.update!(last_synced_at: 31.days.ago)
+    assert @item.holdings_stale?
+    assert_equal 31, @item.days_since_holdings_sync
+
+    @item.update!(last_synced_at: 2.days.ago)
+    assert_not @item.holdings_stale?
+    assert_equal 2, @item.days_since_holdings_sync
+  end
+
+  test "stale_holdings scope returns only old snapshots" do
+    @item.update!(last_synced_at: 31.days.ago)
+
+    assert_includes KiteItem.stale_holdings, @item
+
+    @item.update!(last_synced_at: 1.day.ago)
+    assert_not_includes KiteItem.stale_holdings, @item
+  end
+
   test "mark_needs_reauth! clears the token and records the reason" do
     @item.update!(access_token: "tok", access_token_expires_at: 1.hour.from_now)
 

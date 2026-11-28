@@ -31,6 +31,17 @@ module Settings
 
     # Async cleanup rather than a synchronous destroy, mirroring
     # SnaptradeItemsController: the item owns external state and holdings links.
+    # One-click monthly resync. A live token can refresh immediately; an expired
+    # one redirects to the login hand-off rather than failing in a background job.
+    def sync
+      unless @item.persisted? && @item.token_valid?
+        return redirect_to connect_settings_kite_connection_path, alert: t(".login_first")
+      end
+
+      Kite::SyncPortfolioJob.perform_later(@item.id)
+      redirect_to settings_providers_path, notice: t(".started")
+    end
+
     def destroy
       @item.destroy_later
       redirect_to settings_providers_path, notice: t(".removed")

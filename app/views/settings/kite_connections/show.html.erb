@@ -20,6 +20,22 @@
 
     <%# Zerodha's session token dies at the next trading day's login-window reset,
         so "connected" is a daily state rather than a permanent one. %>
+    <% if @item.persisted? %>
+      <p class="text-sm text-secondary">
+        <% if @item.last_synced_at.present? %>
+          <%= t(".last_refreshed", time: time_ago_in_words(@item.last_synced_at)) %>
+        <% else %>
+          <%= t(".never_refreshed") %>
+        <% end %>
+      </p>
+
+      <% if @item.holdings_stale? %>
+        <%= render DS::Alert.new(variant: :warning) do %>
+          <p><%= t(".stale_warning") %></p>
+        <% end %>
+      <% end %>
+    <% end %>
+
     <% if @item.credentials_configured? %>
       <div class="flex items-center gap-2 flex-wrap">
         <%= render DS::Link.new(
@@ -30,6 +46,13 @@
             ) %>
 
         <% if @item.persisted? %>
+          <%= render DS::Button.new(
+                text: t(".refresh_now"),
+                href: sync_settings_kite_connection_path,
+                method: :post,
+                variant: "outline",
+                icon: "refresh-cw"
+              ) %>
           <%= button_to t("settings.kite_connections.disconnect_button"),
                         settings_kite_connection_path,
                         method: :delete,
