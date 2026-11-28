@@ -78,7 +78,7 @@ class BankStatement::EmailImporter
       parsed = BankStatement::OfflineParser.parse(
         attachment.body,
         password: mailbox.statement_password,
-        sender: mailbox.email_address,
+        sender: message.sender,
         subject: message.subject
       )
 

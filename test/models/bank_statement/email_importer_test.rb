@@ -27,6 +27,23 @@ class BankStatement::EmailImporterTest < ActiveSupport::TestCase
     assert_equal "secret", statement.pdf_imports.last.pdf_password
   end
 
+  test "parses a recognised bank layout offline and does not enqueue the AI job" do
+    message = message_with_attachment(body: au_statement_pdf)
+
+    assert_no_enqueued_jobs do
+      assert_difference -> { AccountStatement.count }, 1 do
+        result = BankStatement::EmailImporter.new(mailbox: @mailbox, message: message).call
+        assert_equal 1, result.created
+      end
+    end
+
+    import = PdfImport.order(:created_at).last
+    assert_equal "bank_statement", import.document_type
+    assert_equal 2, import.rows_count
+    assert_equal 2, import.extracted_transactions.size
+    assert_match(/parsed offline/, import.ai_summary)
+  end
+
   test "does not duplicate an attachment that was already imported" do
     BankStatement::EmailImporter.new(mailbox: @mailbox, message: message_with_attachment).call
 
@@ -51,8 +68,8 @@ class BankStatement::EmailImporterTest < ActiveSupport::TestCase
   end
 
   private
-    def message_with_attachment
-      content = file_fixture("imports/sample_bank_statement.pdf").binread
+    def message_with_attachment(body: nil)
+      content = body || file_fixture("imports/sample_bank_statement.pdf").binread
       BankAlert::ImapClient::Message.new(
         message_id: "statement-email-#{SecureRandom.hex(4)}",
         sender: "estatements@aubank.in",
@@ -63,5 +80,29 @@ class BankStatement::EmailImporterTest < ActiveSupport::TestCase
           BankAlert::ImapClient::Attachment.new(filename: "statement.pdf", content_type: "application/pdf", body: content)
         ]
       )
+    end
+
+    def au_statement_pdf
+      document = HexaPDF::Document.new
+      page = document.pages.add
+      canvas = page.canvas
+      canvas.font("Helvetica", size: 8)
+      canvas.text("AU Small Finance Bank", at: [ 40, 780 ])
+      canvas.text("Date", at: [ 40, 730 ])
+      canvas.text("Particulars", at: [ 100, 730 ])
+      canvas.text("Withdrawal", at: [ 390, 730 ])
+      canvas.text("Deposit", at: [ 470, 730 ])
+      canvas.text("Balance", at: [ 540, 730 ])
+      canvas.text("05-11-2026", at: [ 40, 700 ])
+      canvas.text("SWIGGY", at: [ 100, 700 ])
+      canvas.text("1,250.00", at: [ 390, 700 ])
+      canvas.text("24,500.75", at: [ 540, 700 ])
+      canvas.text("06-11-2026", at: [ 40, 680 ])
+      canvas.text("SALARY", at: [ 100, 680 ])
+      canvas.text("5,000.00", at: [ 470, 680 ])
+      canvas.text("29,500.75", at: [ 540, 680 ])
+      output = StringIO.new
+      document.write(output)
+      output.string
     end
 end
