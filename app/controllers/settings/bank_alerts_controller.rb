@@ -91,7 +91,7 @@ module Settings
         bank_key: mapping_params[:bank_key].presence || "unknown",
         account_last4: mapping_params[:account_last4].to_s.strip
       )
-      mapping.account = Current.family.accounts.find(mapping_params[:account_id])
+      mapping.account = Current.family.accounts.find(account_id_param)
 
       if mapping.save
         redirect_to settings_bank_alerts_path, notice: t(".mapping_saved")
@@ -124,11 +124,13 @@ module Settings
       end
 
       def account_id_param
-        params[:account_id].presence || params.dig(:bank_alert, :account_id)
+        params[:account_id].presence ||
+          params.dig(:bank_alert, :account_id) ||
+          params.dig(:bank_alert_account_mapping, :account_id)
       end
 
       def mapping_params
-        params.fetch(:bank_alert_account_mapping, {}).permit(:bank_key, :account_last4, :account_id)
+        params.fetch(:bank_alert_account_mapping, {}).permit(:bank_key, :account_last4)
       end
 
       def mailbox_params

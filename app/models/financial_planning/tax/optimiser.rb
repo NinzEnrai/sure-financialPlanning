@@ -64,11 +64,19 @@ module FinancialPlanning
         def remaining_headroom
           [
             headroom_for(:section_80c_total, @profile.deductions_80c),
-            headroom_for([ :section_80d, :self_below_60 ], @profile.deductions_80d),
+            headroom_for(health_limit_keys, @profile.deductions_80d),
             headroom_for(:section_80ccd_1b, @profile.deductions_nps),
             headroom_for(:section_24b_self_occupied, @profile.home_loan_interest),
             headroom_for(:section_80tta, @profile.section_80tta)
           ].sum
+        end
+
+        def health_limit_keys
+          if %w[age_60_79 age_80_plus].include?(@profile.age_band.to_s)
+            [ :section_80d, :self_senior ]
+          else
+            [ :section_80d, :self_below_60 ]
+          end
         end
 
         def headroom_for(keys, used)

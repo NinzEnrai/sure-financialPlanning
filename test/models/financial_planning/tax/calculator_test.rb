@@ -71,6 +71,21 @@ class FinancialPlanning::Tax::CalculatorTest < ActiveSupport::TestCase
     assert_equal 642_000, result[:break_even][:required_total_deductions].to_i
   end
 
+  test "an unknown age band falls back to below 60 rather than zero tax" do
+    result = FinancialPlanning::Tax::Calculator.new(
+      financial_year: "2026-27",
+      input: { gross_salary: 25_00_000, age_band: "not_a_band" }
+    ).compare
+
+    assert_operator result[:old][:total_tax], :>, 0
+  end
+
+  test "44ADA does not apply the 50% rate above the 75 lakh receipts cap" do
+    result = calculate(professional_receipts: 1_00_00_000)
+
+    assert_equal 37_50_000.to_d, result[:new][:business_income]
+  end
+
   test "an unknown financial year is rejected" do
     assert_raises(FinancialPlanning::Tax::YearConfig::UnknownFinancialYear) do
       FinancialPlanning::Tax::Calculator.new(financial_year: "2030-31", input: { gross_salary: 1 }).compare

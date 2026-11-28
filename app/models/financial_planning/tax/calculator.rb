@@ -43,7 +43,7 @@ module FinancialPlanning
             hra_received: dec(values[:hra_received]),
             rent_paid: dec(values[:rent_paid]),
             metro: truthy?(values[:metro]),
-            age_band: (values[:age_band].presence || "below_60").to_sym,
+            age_band: normalize_age_band(values[:age_band]),
             resident: values.key?(:resident) ? truthy?(values[:resident]) : true,
             other_income: dec(values[:other_income]),
             professional_receipts: dec(values[:professional_receipts]),
@@ -131,7 +131,11 @@ module FinancialPlanning
 
         def business_income
           if input[:professional_receipts].positive?
-            [ input[:professional_receipts] * 0.5.to_d, 0 ].max
+            # 44ADA is available up to 75 lakh of professional receipts; above
+            # that the estimate must not silently apply the presumptive rate to
+            # the whole amount.
+            presumptive = [ input[:professional_receipts], 75_00_000.to_d ].min
+            presumptive * 0.5.to_d
           else
             input[:business_income]
           end
@@ -144,9 +148,11 @@ module FinancialPlanning
           home = [ input[:deductions][:home_loan_interest], config.deduction_limit(:section_24b_self_occupied) ].min
           savings_interest = [ input[:deductions][:section_80tta], senior? ? config.deduction_limit(:section_80ttb) : config.deduction_limit(:section_80tta) ].min
           other = input[:deductions][:other]
-          total = eighty_c + nps + health + home + savings_interest + other
+          basic_da = input[:basic_salary] + input[:dearness_allowance]
+          employer_nps = [ input[:deductions][:employer_nps], basic_da * 0.10.to_d ].min
+          total = eighty_c + nps + health + home + savings_interest + other + employer_nps
 
-          { detail: { section_80c: eighty_c, section_80d: health, section_nps: nps, home_loan_interest: home, section_80tta: savings_interest, other: other }, total: total }
+          { detail: { section_80c: eighty_c, section_80d: health, section_nps: nps, home_loan_interest: home, section_80tta: savings_interest, employer_nps: employer_nps, other: other }, total: total }
         end
 
         def new_deductions
@@ -310,6 +316,11 @@ module FinancialPlanning
           BigDecimal(value.to_s.presence || "0")
         rescue ArgumentError
           0.to_d
+        end
+
+        def normalize_age_band(value)
+          band = value.to_s.to_sym
+          %i[below_60 age_60_79 age_80_plus].include?(band) ? band : :below_60
         end
 
         def truthy?(value)
