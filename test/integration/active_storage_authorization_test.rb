@@ -101,6 +101,17 @@ class ActiveStorageAuthorizationTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "user cannot access another family's salary slip" do
+    profile = @user_a.family.tax_profiles.create!(user: @user_a)
+    profile.salary_slip.attach(io: StringIO.new("Family A Salary"), filename: "salary.pdf", content_type: "application/pdf")
+
+    sign_in @user_b
+
+    get rails_blob_path(profile.salary_slip)
+
+    assert_response :not_found
+  end
+
   test "unauthenticated user is redirected before statement blob access" do
     get rails_blob_path(@statement_a.original_file)
 
