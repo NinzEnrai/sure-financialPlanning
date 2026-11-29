@@ -95,6 +95,19 @@ class AccountImportTest < ActiveSupport::TestCase
     end
   end
 
+  test "reports an unknown account type instead of raising NoMethodError" do
+    @import.update!(
+      raw_file_str: "type,name,amount,currency\nnot_a_type,Bad Account,10.00,USD",
+      entity_type_col_label: "type",
+      name_col_label: "name",
+      amount_col_label: "amount",
+      currency_col_label: "currency"
+    )
+    @import.generate_rows_from_csv
+
+    assert_raises(AccountImport::OpeningBalanceError) { @import.import! }
+  end
+
   test "import creates accounts with explicit balance dates" do
     import_csv = <<~CSV
       type,name,amount,currency,date

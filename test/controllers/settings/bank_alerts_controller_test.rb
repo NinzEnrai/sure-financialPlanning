@@ -71,6 +71,18 @@ class Settings::BankAlertsControllerTest < ActionDispatch::IntegrationTest
     assert_equal original, mailbox.imap_password
   end
 
+  test "keeps the saved statement password when the field is left blank" do
+    mailbox = bank_alert_mailboxes(:demo)
+    mailbox.update!(statement_password: "statement-secret")
+
+    patch settings_bank_alerts_url, params: {
+      bank_alert_mailbox: { imap_host: "imap.example.org", statement_password: "" }
+    }
+
+    assert_redirected_to settings_bank_alerts_url
+    assert_equal "statement-secret", mailbox.reload.statement_password
+  end
+
   test "enqueues a mailbox check" do
     mailbox = bank_alert_mailboxes(:demo)
 
@@ -131,7 +143,8 @@ class Settings::BankAlertsControllerTest < ActionDispatch::IntegrationTest
     alert.reload
     assert_equal "imported", alert.status
     assert_equal @account, alert.entry.account
-    assert_equal BigDecimal("-100"), alert.entry.amount
+    assert_equal BigDecimal("100"), alert.entry.amount
+    assert_equal "expense", alert.entry.classification
     assert @family.bank_alert_account_mappings.exists?(bank_key: "hdfc", account_last4: "4444")
   end
 

@@ -45,7 +45,15 @@ module FinancialPlanning
 
         def employer_nps_suggestion
           basic_da = @profile.basic_salary.to_s.to_d + @profile.dearness_allowance.to_s.to_d
-          cap = basic_da * 0.14.to_d
+          # New regime allows 14%; the old regime's private-employee 80CCD(2)
+          # cap is 10% (14% only for government employees, which we cannot
+          # distinguish here, so use the conservative private cap).
+          rate = if @profile.regime == "old"
+            @config.deduction_limit(:section_80ccd_2, :old_private).to_d
+          else
+            @config.deduction_limit(:section_80ccd_2, :new_regime).to_d
+          end
+          cap = basic_da * rate
           used = @profile.employer_nps.to_s.to_d
           remaining = cap - used
           return nil unless remaining.positive?

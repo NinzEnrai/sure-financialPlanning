@@ -123,6 +123,13 @@ class Portfolio::TaxLots
         end
       end
 
+      # A split that happened after the last trade still changes the quantity
+      # held today; apply the remaining splits up to as_of before reporting.
+      while split_index < splits.size && splits[split_index].ex_date <= as_of
+        apply_split!(open_lots, splits[split_index])
+        split_index += 1
+      end
+
       @lots.concat(open_lots)
     end
 

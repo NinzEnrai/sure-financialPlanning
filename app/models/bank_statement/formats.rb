@@ -13,7 +13,10 @@ module BankStatement
         def display_name = key.humanize
         def senders = []
         def text_patterns = []
-        def date_formats = [ "%d-%m-%Y", "%d/%m/%Y", "%d-%b-%Y", "%d %b %Y", "%Y-%m-%d" ]
+        # Two-digit-year formats come last: Date.strptime parses a 2-digit year
+        # with %Y as year 0026, so the parser rejects that implausible result and
+        # falls through to these.
+        def date_formats = [ "%d-%m-%Y", "%d/%m/%Y", "%d-%b-%Y", "%d %b %Y", "%Y-%m-%d", "%d-%m-%y", "%d/%m/%y", "%d-%b-%y", "%d %b %y" ]
         def column_aliases
           {
             date: /date|txn date|transaction date|value date/i,

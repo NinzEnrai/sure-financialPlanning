@@ -63,6 +63,22 @@ class Portfolio::TaxLotsTest < ActiveSupport::TestCase
     assert_empty engine.lots
   end
 
+  test "applies a split that happens after the last trade" do
+    buy(10, 100, Date.new(2025, 1, 10))
+    Security::Split.create!(
+      security: @security,
+      ex_date: Date.new(2025, 2, 1),
+      numerator: 2,
+      denominator: 1,
+      source: "manual"
+    )
+
+    lot = build_engine.lots.first
+
+    assert_equal 20, lot.qty
+    assert_equal 50, lot.cost_per_unit
+  end
+
   test "flags a sale with no matching purchase rather than inventing a cost" do
     sell(5, 100, Date.new(2025, 3, 1))
 

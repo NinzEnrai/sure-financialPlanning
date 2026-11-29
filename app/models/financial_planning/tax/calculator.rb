@@ -74,21 +74,29 @@ module FinancialPlanning
           normal_income = [ normal_before_deductions - deductions[:total], 0 ].max
 
           stcg = input[:stcg_equity]
+          ltcg = input[:ltcg_equity]
           ltcg_exemption = config.capital_gains(:listed_equity)["exemption"].to_d
-          ltcg_taxable = [ input[:ltcg_equity] - ltcg_exemption, 0 ].max
-          special_income = stcg + ltcg_taxable
+          ltcg_taxable = [ ltcg - ltcg_exemption, 0 ].max
+          # Total income includes the whole LTCG; the 1.25 lakh is a rate
+          # threshold for 112A, not a deduction from total income.
+          special_income = stcg + ltcg
+          taxable_special_income = stcg + ltcg_taxable
           total_income = normal_income + special_income
 
           slab = slab_tax(normal_income, regime)
-          special_tax = (stcg * config.capital_gains(:listed_equity)["stcg"].to_d) +
-                        (ltcg_taxable * config.capital_gains(:listed_equity)["ltcg"].to_d)
+          stcg_tax = stcg * config.capital_gains(:listed_equity)["stcg"].to_d
+          ltcg_tax = ltcg_taxable * config.capital_gains(:listed_equity)["ltcg"].to_d
+          special_tax = stcg_tax + ltcg_tax
           tax_before_rebate = slab[:tax] + special_tax
           rebate = rebate_for(regime, total_income, slab[:tax])
           after_rebate = [ tax_before_rebate - rebate, 0 ].max
           relief = marginal_relief(regime, total_income, slab[:tax], special_tax, rebate)
           after_rebate = [ after_rebate - relief, 0 ].max
 
-          surcharge = surcharge_for(regime, total_income, after_rebate, slab[:tax] - rebate, special_tax)
+          surcharge = surcharge_for(
+            regime, total_income, after_rebate, slab[:tax] - rebate,
+            stcg_tax: stcg_tax, ltcg_tax: ltcg_tax
+          )
           cess = ((after_rebate + surcharge) * config.cess).round(2)
           total = round_to_ten(after_rebate + surcharge + cess)
 
@@ -107,6 +115,7 @@ module FinancialPlanning
             ltcg: input[:ltcg_equity],
             ltcg_taxable: ltcg_taxable,
             special_income: special_income,
+            taxable_special_income: taxable_special_income,
             total_income: total_income,
             slab_tax: slab[:tax],
             special_tax: special_tax,
@@ -130,9 +139,13 @@ module FinancialPlanning
           stcg_rate = config.capital_gains(:listed_equity)["stcg"].to_d
           ltcg_rate = config.capital_gains(:listed_equity)["ltcg"].to_d
           [
-            { label: "STCG (listed equity) @ #{(stcg_rate * 100).to_i}%", amount: stcg, rate: stcg_rate, tax: (stcg * stcg_rate).round(2) },
-            { label: "LTCG (listed equity) @ #{(ltcg_rate * 100).to_i}%", amount: ltcg_taxable, rate: ltcg_rate, tax: (ltcg_taxable * ltcg_rate).round(2) }
+            { label: "STCG (listed equity) @ #{rate_label(stcg_rate)}", amount: stcg, rate: stcg_rate, tax: (stcg * stcg_rate).round(2) },
+            { label: "LTCG (listed equity) @ #{rate_label(ltcg_rate)}", amount: ltcg_taxable, rate: ltcg_rate, tax: (ltcg_taxable * ltcg_rate).round(2) }
           ].reject { |line| line[:amount].zero? }
+        end
+
+        def rate_label(rate)
+          "#{(rate * 100).to_s("F").sub(/\.0+\z/, "")}%"
         end
 
         def business_income
@@ -236,6 +249,7 @@ module FinancialPlanning
 
         def marginal_relief(regime, total_income, slab_tax, special_tax, rebate)
           rule = config.rebate(regime)
+          return 0.to_d unless input[:resident]
           return 0.to_d unless rule[:marginal_relief]
           return 0.to_d if total_income <= rule[:income_ceiling]
 
@@ -245,12 +259,14 @@ module FinancialPlanning
           [ total_before - excess, 0.to_d ].max
         end
 
-        def surcharge_for(regime, total_income, tax_after_rebate, normal_tax, special_tax)
+        def surcharge_for(regime, total_income, tax_after_rebate, normal_tax, stcg_tax:, ltcg_tax:)
           rate = config.surcharge_bands(regime).select { |band| total_income > band[:over] }.map { |band| band[:rate] }.max || 0.to_d
           return 0.to_d if rate.zero?
 
+          # The 15% surcharge cap applies to both 111A STCG and 112A LTCG;
+          # normal income keeps the full surcharge rate.
           special_rate = [ rate, config.special_surcharge_cap ].min
-          surcharge = (normal_tax * rate) + (special_tax * special_rate)
+          surcharge = (normal_tax * rate) + (stcg_tax * special_rate) + (ltcg_tax * special_rate)
           return surcharge.round(2) if total_income <= 50_00_000.to_d
 
           threshold = config.surcharge_bands(regime).select { |band| total_income > band[:over] }.map { |band| band[:over] }.max
@@ -267,8 +283,9 @@ module FinancialPlanning
           deductions = regime == :old ? old_deductions[:total] : new_deductions[:total]
           actual_normal = [ salary + business_income + input[:other_income] - deductions, 0 ].max
           stcg = input[:stcg_equity]
-          ltcg_taxable = [ input[:ltcg_equity] - config.capital_gains(:listed_equity)["exemption"].to_d, 0 ].max
-          special_income = stcg + ltcg_taxable
+          ltcg = input[:ltcg_equity]
+          ltcg_taxable = [ ltcg - config.capital_gains(:listed_equity)["exemption"].to_d, 0 ].max
+          special_income = stcg + ltcg
           special_tax = (stcg * config.capital_gains(:listed_equity)["stcg"].to_d) +
                         (ltcg_taxable * config.capital_gains(:listed_equity)["ltcg"].to_d)
           normal = [ actual_normal, [ threshold - special_income, 0 ].max ].min

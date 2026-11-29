@@ -98,7 +98,7 @@ class FinancialPlanning::FeeAudit
     def account_ids
       @account_ids ||= begin
         scope = user ? family.accounts.visible.accessible_by(user) : family.accounts.visible
-        scope.pluck(:id)
+        scope.included_in_reports.pluck(:id)
       end
     end
 
@@ -113,7 +113,7 @@ class FinancialPlanning::FeeAudit
     def convert(amount, from_currency, date)
       return amount if from_currency == currency
 
-      rate = ExchangeRate.find_by(from_currency: from_currency, to_currency: currency, date: date)&.rate
+      rate = ExchangeRate.find_or_fetch_rate(from: from_currency, to: currency, date: date)&.rate
       return nil if rate.nil?
 
       (amount * rate).round(2)

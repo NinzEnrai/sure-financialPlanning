@@ -128,7 +128,7 @@ class FinancialPlanningController < ApplicationController
     @retirement_stress = FinancialPlanning::RetirementStressTest.new(
       family, user: user, fire_progress: @fire_progress, savings_rate: @savings_rate, balance_sheet: balance_sheet
     )
-    @tax_users = family.users.order(:created_at).to_a
+    @tax_users = tax_profile_users
     profiles_by_user_id = family.tax_profiles.index_by(&:user_id)
     @tax_profiles = @tax_users.index_with do |tax_user|
       profiles_by_user_id[tax_user.id] || family.tax_profiles.build(user: tax_user)
@@ -182,6 +182,12 @@ class FinancialPlanningController < ApplicationController
       "wealth_projector" => { projector: @projector },
       "retirement_stress" => { stress: @retirement_stress, setting: @planning_setting }
     }
+  end
+
+  def tax_profile_users
+    return Current.family.users.order(:created_at).to_a if Current.user.admin?
+
+    [ Current.user ]
   end
 
   # Save the dragged widget order. Called by the sortable-list controller as a
@@ -269,6 +275,9 @@ class FinancialPlanningController < ApplicationController
   def update_tax_profile
     user = Current.family.users.find_by(id: params[:user_id])
     return redirect_to(financial_planning_path, alert: t("financial_planning.tax_profile.user_not_found")) if user.nil?
+    unless user == Current.user || Current.user.admin?
+      return redirect_to(financial_planning_path, alert: t("financial_planning.tax_profile.not_authorized"))
+    end
 
     profile = Current.family.tax_profiles.find_or_initialize_by(user: user)
 

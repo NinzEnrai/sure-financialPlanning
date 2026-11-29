@@ -130,8 +130,9 @@ module Account::Logoable
     when "brandfetch" then brandfetch_logo_url.present? && update!(logo_selection: :brandfetch)
     when "stored" then logo.attached? && update!(logo_selection: :automatic)
     when "remove"
+      updated = update!(logo_selection: :automatic, updated_at: Time.current)
       logo.purge if logo.attached?
-      update!(logo_selection: :automatic, updated_at: Time.current)
+      updated
     else Account::LogoFetcher.new(self).fetch(source: choice)
     end
   end

@@ -17,7 +17,8 @@ class BankAlert::IngestorTest < ActiveSupport::TestCase
     assert_equal "imported", alert.status
     entry = alert.entry
     assert_equal @account, entry.account
-    assert_equal BigDecimal("-1250"), entry.amount
+    assert_equal BigDecimal("1250"), entry.amount
+    assert_equal "expense", entry.classification
     assert_equal Date.new(2026, 11, 28), entry.date
     assert_equal "swiggy@ybl", entry.name
     assert_equal "bank_alert", entry.source
@@ -34,7 +35,8 @@ class BankAlert::IngestorTest < ActiveSupport::TestCase
 
     assert_equal "imported", alert.status
     assert_equal "credit", alert.direction
-    assert_equal BigDecimal("50000"), alert.entry.amount
+    assert_equal BigDecimal("-50000"), alert.entry.amount
+    assert_equal "income", alert.entry.classification
     assert_equal "ACME PAYROLL", alert.payee
   end
 
@@ -58,6 +60,20 @@ class BankAlert::IngestorTest < ActiveSupport::TestCase
 
     assert_equal "imported", alert.status
     assert_equal @account, alert.entry.account
+  end
+
+  test "does not guess between same-last-four mappings from different banks" do
+    @family.bank_alert_account_mappings.create!(
+      account: accounts(:credit_card), bank_key: "icici", account_last4: "1234"
+    )
+
+    alert = ingest(
+      "Rs. 99.00 debited from A/c XX1234 on 28-11-26 to chaipoint@ybl",
+      external_id: "email:ambiguous-bank", sender: "alerts@axisbank.com"
+    )
+
+    assert_equal "unmatched", alert.status
+    assert_nil alert.account
   end
 
   test "stores an unparseable alert as failed without creating an entry" do
@@ -89,13 +105,13 @@ class BankAlert::IngestorTest < ActiveSupport::TestCase
   end
 
   private
-    def ingest(text, external_id:, received_at: Time.zone.parse("2026-11-28 12:00:00"))
+    def ingest(text, external_id:, received_at: Time.zone.parse("2026-11-28 12:00:00"), sender: "alerts@hdfcbank.net")
       BankAlert::Ingestor.new(
         family: @family,
         text: text,
         external_id: external_id,
         channel: "email",
-        sender: "alerts@hdfcbank.net",
+        sender: sender,
         received_at: received_at
       ).call
     end

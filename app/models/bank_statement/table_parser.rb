@@ -106,7 +106,10 @@ module BankStatement
 
         candidates.each do |candidate|
           format.date_formats.each do |date_format|
-            return Date.strptime(candidate, date_format)
+            date = Date.strptime(candidate, date_format)
+            # A two-digit year parsed by %Y becomes 0026 (or another implausible
+            # year); let the loop reach the explicit two-digit formats.
+            return date if date.year >= 1900
           rescue Date::Error
             next
           end

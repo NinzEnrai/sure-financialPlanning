@@ -134,7 +134,7 @@ class IncomeStatement
   # in the transactions category filter, a parent category also covers its
   # subcategories. nil means every category.
   def daily_expense_series(period:, category_ids: nil)
-    return unfiltered_daily_expense_series(period) if category_ids.nil?
+    return unfiltered_daily_expense_series(period) if category_ids.blank?
 
     matches = expense_category_matcher(category_ids)
     daily_expense_by_category(period)

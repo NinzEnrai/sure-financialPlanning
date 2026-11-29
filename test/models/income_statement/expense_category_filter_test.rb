@@ -43,6 +43,14 @@ class IncomeStatement::ExpenseCategoryFilterTest < ActiveSupport::TestCase
     assert_equal [ @groceries.id ], filter.category_ids
   end
 
+  test "accepts the string ids a query parameter supplies" do
+    filter = build_filter([ @groceries.id.to_s ])
+
+    checked = filter.options.select(&:checked).map(&:value)
+    assert_equal [ @groceries.id ], checked
+    assert_equal [ @groceries.id.to_s ], filter.category_ids
+  end
+
   test "a picked category with no spending is listed, not live, and keeps the filter" do
     filter = build_filter([ @unused.id ])
 

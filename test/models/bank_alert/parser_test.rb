@@ -29,6 +29,24 @@ class BankAlert::ParserTest < ActiveSupport::TestCase
     assert_equal BigDecimal("-248750"), parsed.balance_after
   end
 
+  test "does not mistake a merchant word for the balance label" do
+    parsed = parse(
+      "Rs. 500.00 has been debited from your A/c XX1234 on 28-11-26 to Global 500 restaurant. Avl Bal: Rs. 100.00",
+      sender: "AD-HDFCBK"
+    )
+
+    assert_equal BigDecimal("100"), parsed.balance_after
+  end
+
+  test "parses an overdraft balance with no colon" do
+    parsed = parse(
+      "Rs. 500.00 debited from A/c XX1234 on 28-11-26. Avl Bal -2,48,750.00",
+      sender: "AD-HDFCBK"
+    )
+
+    assert_equal BigDecimal("-248750"), parsed.balance_after
+  end
+
   test "parses an ICICI salary credit" do
     parsed = parse(
       "Your A/c XX5678 has been credited with INR 50,000.00 on 28-11-26 from ACME PAYROLL. Available Balance: INR 3,00,000.00",
@@ -53,6 +71,16 @@ class BankAlert::ParserTest < ActiveSupport::TestCase
     assert_equal BigDecimal("899"), parsed.amount
     assert_equal "9012", parsed.account_last4
     assert_equal "Amazon India", parsed.payee
+  end
+
+  test "keeps the debit when the alert also mentions a cashback credit" do
+    parsed = parse(
+      "Rs. 500.00 has been debited from your A/c XX1234 on 28-11-26 to swiggy@ybl. Cashback of Rs. 10.00 credited.",
+      sender: "AD-HDFCBK"
+    )
+
+    assert_equal "debit", parsed.direction
+    assert_equal BigDecimal("500"), parsed.amount
   end
 
   test "handles lakh grouping" do

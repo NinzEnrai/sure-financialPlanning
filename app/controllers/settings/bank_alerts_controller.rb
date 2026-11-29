@@ -141,6 +141,7 @@ module Settings
         # A blank password field means "keep the saved one"; otherwise the form
         # would wipe the credential every time the owner edits the host.
         permitted.delete(:imap_password) if permitted[:imap_password].blank?
+        permitted.delete(:statement_password) if permitted[:statement_password].blank?
         permitted
       end
 

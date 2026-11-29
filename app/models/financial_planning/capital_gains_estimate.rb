@@ -91,7 +91,13 @@ class FinancialPlanning::CapitalGainsEstimate
       long_gain_after_setoff = long_gain - short_loss_used
       short_loss_left = short_loss - short_loss_used
 
-      exemption_used = [ long_gain_after_setoff, exemption_limit ].min
+      # 112A applies only to listed equity; other long-term asset classes
+      # (foreign shares, unlisted, gold, property) are taxable without it.
+      exemption_used = [
+        long_gain_after_setoff,
+        [ gains.listed_equity_long_term_gain, 0 ].max,
+        exemption_limit
+      ].min
       long_term_taxable = long_gain_after_setoff - exemption_used
 
       # Debt-fund gains are taxed at the holder's slab rate whenever sold, so

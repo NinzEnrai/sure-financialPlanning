@@ -113,13 +113,17 @@ class PlanningSetting < ApplicationRecord
   validates :needs_target_pct, :wants_target_pct, :savings_target_pct,
             numericality: { only_integer: true, greater_than_or_equal_to: 0, less_than_or_equal_to: 100 }
   validate :budget_targets_add_up_to_one_hundred
+  # An existing Coast FIRE year is deliberately kept when the owner switches
+  # variants. Validate the lower bound only when the year is being set, not on
+  # every later edit (which would lock the record once the year rolls over).
   validates :fire_target_year,
             numericality: {
               only_integer: true,
               greater_than_or_equal_to: Date.current.year,
               less_than_or_equal_to: Date.current.year + 60
             },
-            allow_nil: true
+            allow_nil: true,
+            if: :fire_target_year_changed?
   validate :category_buckets_are_known_buckets
   validate :category_buckets_belong_to_family
 

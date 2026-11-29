@@ -22,6 +22,14 @@ module FinancialPlanning
         def available_years
           AVAILABLE_YEARS
         end
+
+        # Indian financial year runs April-March. Use the latest configured
+        # year when the calendar has moved past the bundled tax rules.
+        def current_financial_year
+          start_year = Date.current.month >= 4 ? Date.current.year : Date.current.year - 1
+          candidate = "#{start_year}-#{format("%02d", (start_year + 1) % 100)}"
+          AVAILABLE_YEARS.include?(candidate) ? candidate : AVAILABLE_YEARS.last
+        end
       end
 
       attr_reader :financial_year, :label, :law, :verified_on, :data

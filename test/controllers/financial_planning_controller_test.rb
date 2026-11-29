@@ -153,6 +153,20 @@ class FinancialPlanningControllerTest < ActionDispatch::IntegrationTest
     assert_predicate flash[:alert], :present?
   end
 
+  test "does not let a non-admin member edit another member's tax profile" do
+    member = users(:family_member)
+    member.update!(preferences: (member.preferences || {}).merge("preview_features_enabled" => true))
+    sign_in member
+
+    patch tax_profile_financial_planning_path(user_id: users(:family_admin).id), params: {
+      tax_profile: { regime: "new" }
+    }
+
+    assert_redirected_to financial_planning_path
+    assert_predicate flash[:alert], :present?
+    assert_nil @family.reload.tax_profiles.find_by(user: users(:family_admin))&.regime
+  end
+
   test "renders the estate and nominations card" do
     get financial_planning_url
 

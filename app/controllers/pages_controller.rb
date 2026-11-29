@@ -609,7 +609,8 @@ class PagesController < ApplicationController
       ids = Array(params[:spending_category_ids]).reject(&:blank?).map(&:to_s)
       return nil if ids.empty?
 
-      ids &= [ *Current.family.categories.pluck(:id), Category::UNCATEGORIZED_FILTER_VALUE ]
+      allowed_ids = Current.family.categories.pluck(:id).map(&:to_s) + [ Category::UNCATEGORIZED_FILTER_VALUE ]
+      ids &= allowed_ids
       ids.presence
     end
 

@@ -61,7 +61,7 @@ class BankAlert::Parser
 
   AMOUNT = /(?:Rs\.?|INR|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i
   PLAIN_AMOUNT = /\b([0-9]{1,3}(?:,[0-9]{2,3})+(?:\.[0-9]{1,2})?|[0-9]+\.[0-9]{2})\b/
-  BALANCE = /(?:Avl(?:\.|able)?\s*Bal(?:ance)?|Available\s+Balance|Bal(?:ance)?)\s*[:\-]?\s*(?:Rs\.?|INR|₹)?\s*(-?[0-9][0-9,]*(?:\.[0-9]{1,2})?)/i
+  BALANCE = /\b(?:Avl(?:\.|able)?\s*Bal(?:ance)?|Available\s+Balance|Bal(?:ance)?)\b\s*(?::|=)?\s*(?:Rs\.?|INR|₹)?\s*(-?[0-9][0-9,]*(?:\.[0-9]{1,2})?)/i
 
   DATE_DMY = /\b(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})\b/
   DATE_D_MON_Y = /\b(\d{1,2})[-\s](Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[-\s,]+(\d{2,4})\b/i
@@ -114,7 +114,11 @@ class BankAlert::Parser
 
   def parse
     if STRONG_DEBIT.match?(text) && STRONG_CREDIT.match?(text)
-      raise UnparseableError, "alert appears to contain more than one transaction"
+      # Cashback/refund lines frequently sit beside the real debit. They are
+      # not a second transaction; keep the debit and let the importer record it.
+      unless cashback_credit_with_debit?
+        raise UnparseableError, "alert appears to contain more than one transaction"
+      end
     end
 
     direction = detect_direction
@@ -159,7 +163,14 @@ class BankAlert::Parser
       BANKS.find { |bank| bank[:patterns].any? { |pattern| value.match?(pattern) } }&.fetch(:key)
     end
 
+    def cashback_credit_with_debit?
+      STRONG_DEBIT.match?(text) && text.match?(/\b(?:cashback|refund(?:ed)?)\b/i) &&
+        text.match?(/\b(?:debited|paid|spent|purchase|sent|transferred)\b/i)
+    end
+
     def detect_direction
+      return "debit" if cashback_credit_with_debit?
+
       if STRONG_DEBIT.match?(text) && !STRONG_CREDIT.match?(text)
         "debit"
       elsif STRONG_CREDIT.match?(text) && !STRONG_DEBIT.match?(text)
@@ -332,8 +343,10 @@ class BankAlert::Parser
     end
 
     def detect_balance
-      match = text.match(BALANCE)
-      parse_decimal(match[1], allow_negative: true) if match
+      # A "Minimum Balance" line can precede the actual balance; the last
+      # balance label is the one belonging to the transaction.
+      match = text.scan(BALANCE).last
+      parse_decimal(match[0], allow_negative: true) if match
     end
 
     def detect_currency

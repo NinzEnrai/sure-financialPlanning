@@ -79,8 +79,8 @@ class TaxCalculatorControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "prefills listed-equity gains from recorded trades" do
-    person = Struct.new(:owner, :short_term_taxable, :long_term_taxable, :slab_taxable).new(
-      @user, 10_000.to_d, 50_000.to_d, 0.to_d
+    person = Struct.new(:owner, :short_term_taxable, :long_term_taxable, :slab_taxable, :exemption_used).new(
+      @user, 10_000.to_d, 50_000.to_d, 0.to_d, 125_000.to_d
     )
     estimate = stub(estimates: [ person ])
     FinancialPlanning::CapitalGainsEstimate.stubs(:new).returns(estimate)
@@ -90,7 +90,9 @@ class TaxCalculatorControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to tax_calculator_url
     profile = TaxProfile.find_by!(user: @user)
     assert_equal 10_000, profile.stcg_equity.to_i
-    assert_equal 50_000, profile.ltcg_equity.to_i
+    # 50,000 taxable + 1,25,000 already exempt = the gross gain the calculator
+    # must receive; otherwise it deducts the exemption a second time.
+    assert_equal 175_000, profile.ltcg_equity.to_i
   end
 
   test "marks and unmarks a checklist item" do

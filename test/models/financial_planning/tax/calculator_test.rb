@@ -40,8 +40,10 @@ class FinancialPlanning::Tax::CalculatorTest < ActiveSupport::TestCase
 
     # At the 50 lakh threshold the tax includes the LTCG tax; leaving it out
     # understated the tax on the threshold and over-relieved the surcharge.
-    assert_equal 70_000, result[:new][:surcharge].to_i
-    assert_equal 1_158_950, result[:new][:total_tax].to_i
+    # Full LTCG counts in total income; the surcharge is 10% of the tax on
+    # normal income plus STCG, with only the LTCG slice capped at 15%.
+    assert_equal 104_437, result[:new][:surcharge].to_i
+    assert_equal 1_194_770, result[:new][:total_tax].to_i
   end
 
   test "surcharge worked examples at 50 and 50.75 lakh" do

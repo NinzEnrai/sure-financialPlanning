@@ -26,6 +26,7 @@ class BankAlert::Ingestor
     raise ArgumentError, "external_id is required" if external_id.blank?
 
     alert = family.bank_alerts.find_or_initialize_by(external_id: external_id)
+    return alert if alert.persisted? && alert.ignored?
     return redeliver(alert) if alert.persisted? && alert.imported?
 
     alert.assign_attributes(
@@ -72,8 +73,13 @@ class BankAlert::Ingestor
       return nil if alert.account_last4.blank?
 
       mappings = family.bank_alert_account_mappings
-      mapping = mappings.find_by(bank_key: alert.bank_key, account_last4: alert.account_last4) ||
-                mappings.find_by(account_last4: alert.account_last4)
-      mapping&.account
+      mapping = mappings.find_by(bank_key: alert.bank_key, account_last4: alert.account_last4)
+      return mapping.account if mapping
+
+      # A same-last-four mapping from another bank is only safe when it is the
+      # sole candidate; otherwise the alert stays unmatched rather than booking
+      # to the wrong account.
+      fallback = mappings.where(account_last4: alert.account_last4).to_a
+      fallback.one? ? fallback.first.account : nil
     end
 end

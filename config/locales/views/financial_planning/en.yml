@@ -485,6 +485,7 @@ en:
       save: Save profile
       saved: Tax profile saved
       user_not_found: That person is not part of this family.
+      not_authorized: You can only edit your own tax profile.
       open_calculator: Open the tax calculator
       footnote: Filing limits change with the Finance Act. The calculator is an estimate for review, not a filed return.
     fee_audit:

@@ -54,11 +54,15 @@ class TaxProfile < ApplicationRecord
   end
 
   def update_calculator_inputs!(values)
-    update!(calculator_inputs: calculator_inputs.to_h.merge(values.stringify_keys))
+    if persisted?
+      with_lock { update!(calculator_inputs: calculator_inputs.to_h.merge(values.stringify_keys)) }
+    else
+      update!(calculator_inputs: calculator_inputs.to_h.merge(values.stringify_keys))
+    end
   end
 
   def tax_checklist_for(financial_year = nil)
-    year = (financial_year.presence || self.financial_year.presence || "2026-27").to_s
+    year = (financial_year.presence || self.financial_year.presence || FinancialPlanning::Tax::YearConfig.current_financial_year).to_s
     calculator_inputs.to_h.dig("tax_checklist", year) || {}
   end
 
@@ -69,7 +73,7 @@ class TaxProfile < ApplicationRecord
   def toggle_tax_checklist!(key, done:, financial_year: nil)
     return false unless CHECKLIST_KEYS.include?(key.to_s)
 
-    year = (financial_year.presence || self.financial_year.presence || "2026-27").to_s
+    year = (financial_year.presence || self.financial_year.presence || FinancialPlanning::Tax::YearConfig.current_financial_year).to_s
     inputs = calculator_inputs.to_h.deep_dup
     inputs["tax_checklist"] ||= {}
     inputs["tax_checklist"][year] ||= {}

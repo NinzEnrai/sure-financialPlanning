@@ -59,7 +59,7 @@ class FinancialPlanning::FireProgress
   end
 
   def bar_percent
-    [ percent || 0, 100 ].min
+    [ [ percent || 0, 0 ].max, 100 ].min
   end
 
   def remaining

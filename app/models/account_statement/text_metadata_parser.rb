@@ -80,7 +80,9 @@ class AccountStatement::TextMetadataParser
 
   # A number with two decimals ("1.944,58", "1,944.58", "1 944,58", "1'944.58")
   # that isn't part of a date such as 31.03.2026.
-  AMOUNT_NUMBER = /(?<![\d.,])\d{1,3}(?:[.,'\u00A0\u202F ]\d{3})*[.,]\d{2}(?![\d]|[.,\/-]\d)/
+  # Intermediate groups may be two digits for Indian lakh grouping
+  # ("2,48,750.00") as well as the usual three.
+  AMOUNT_NUMBER = /(?<![\d.,])\d{1,3}(?:[.,'\u00A0\u202F ]\d{2,3})*[.,]\d{2}(?![\d]|[.,\/-]\d)/
   CURRENCY_MARK = /€|£|\$|\b[A-Z]{3}\b/
   # "1.234,56 €", "+1.234,56      €", "1.234,56 EUR", "-1.234,56 €", "€1,234.56",
   # "-€1,234.56", "€-1,234.56", "EUR 1.234,56" or a bare "1.234,56".

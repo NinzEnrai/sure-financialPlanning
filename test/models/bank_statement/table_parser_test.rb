@@ -14,7 +14,7 @@ class BankStatement::TableParserTest < ActiveSupport::TestCase
         }
       end
 
-      def date_formats = [ "%d-%m-%Y" ]
+      def date_formats = [ "%d-%m-%Y", "%d-%m-%y" ]
     end
   end
 
@@ -32,6 +32,17 @@ class BankStatement::TableParserTest < ActiveSupport::TestCase
     assert_equal BigDecimal("-1250"), transactions.first.amount
     assert_equal BigDecimal("5000"), transactions.last.amount
     assert_equal Date.new(2026, 11, 5), transactions.first.date
+  end
+
+  test "parses a two-digit statement year as the current century" do
+    rows = [
+      row(100, [ [ 10, "Date" ], [ 100, "Particulars" ], [ 300, "Withdrawal" ], [ 500, "Balance" ] ]),
+      row(90, [ [ 10, "05-11-26" ], [ 100, "SWIGGY" ], [ 300, "1,250.00" ], [ 500, "24,500.75" ] ])
+    ]
+
+    transaction = BankStatement::TableParser.new(rows, format: Format).transactions.first
+
+    assert_equal Date.new(2026, 11, 5), transaction.date
   end
 
   test "keeps a negative balance but treats debit and credit amounts as magnitudes" do

@@ -31,12 +31,13 @@ class BankAlert < ApplicationRecord
     BankAlert::Parser.bank_name(bank_key)
   end
 
-  # Entries store spending as a negative amount, so a debit alert becomes a
-  # negative entry and a credit alert a positive one.
+  # Entries store outflows as positive amounts and inflows as negative ones
+  # (the same convention as Entry#classification), so a debit alert becomes a
+  # positive entry and a credit alert a negative one.
   def signed_amount
     return nil if amount.blank?
 
-    debit? ? -amount : amount
+    debit? ? amount : -amount
   end
 
   def importable?

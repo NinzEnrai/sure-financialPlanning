@@ -131,6 +131,13 @@ class FinancialPlanning::RealisedGains
     Money.new(long_term_gain, currency)
   end
 
+  # Only domestic listed-equity long-term gains qualify for the 112A
+  # exemption. Foreign, unlisted and other long-term gains are taxable.
+  def listed_equity_long_term_gain
+    rows.select { |row| row.category == :listed_equity && row.long_term? }
+      .sum { |row| row.gain }.round(2)
+  end
+
   def empty?
     rows.empty? && unknown_count.zero?
   end
@@ -201,7 +208,7 @@ class FinancialPlanning::RealisedGains
     def convert(amount, from_currency, date)
       return amount if from_currency == currency
 
-      rate = ExchangeRate.find_by(from_currency: from_currency, to_currency: currency, date: date)&.rate
+      rate = ExchangeRate.find_or_fetch_rate(from: from_currency, to: currency, date: date)&.rate
       return nil if rate.nil?
 
       (amount.to_d * rate).round(2)

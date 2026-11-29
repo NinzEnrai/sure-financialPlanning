@@ -109,7 +109,7 @@ class FinancialPlanning::TaxReadiness
     end
 
     def tax_advantaged_check
-      count = Account.where(id: data_confidence.account_ids).to_a.count { |account| account.tax_treatment.present? }
+      count = Account.where(id: data_confidence.account_ids).to_a.count(&:tax_advantaged?)
 
       Check.new(key: :tax_advantaged, status: :good, count: count, total: nil)
     end

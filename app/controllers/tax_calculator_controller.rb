@@ -68,13 +68,16 @@ class TaxCalculatorController < ApplicationController
     apply_profile_defaults
     estimate = FinancialPlanning::CapitalGainsEstimate.new(Current.family, user: Current.user)
     person = estimate.estimates.find { |entry| entry.owner == Current.user }
+    # The calculator applies the 1.25 lakh exemption itself, so prefill the
+    # gross long-term gain after set-off, not the already-exempt slice.
+    long_term_gain = person ? person.long_term_taxable + person.exemption_used : 0.to_d
 
-    if person.nil? || (person.short_term_taxable.zero? && person.long_term_taxable.zero? && person.slab_taxable.zero?)
+    if person.nil? || (person.short_term_taxable.zero? && long_term_gain.zero? && person.slab_taxable.zero?)
       return redirect_to tax_calculator_path, alert: t("tax_calculator.capital_gains_prefill.none"), status: :see_other
     end
 
     @profile.stcg_equity = person.short_term_taxable.to_s("F") if person.short_term_taxable.positive?
-    @profile.ltcg_equity = person.long_term_taxable.to_s("F") if person.long_term_taxable.positive?
+    @profile.ltcg_equity = long_term_gain.to_s("F") if long_term_gain.positive?
     @profile.save!
 
     redirect_to tax_calculator_path,
@@ -118,7 +121,7 @@ class TaxCalculatorController < ApplicationController
     end
 
     def apply_profile_defaults
-      @profile.financial_year = "2026-27" if @profile.financial_year.blank?
+      @profile.financial_year = FinancialPlanning::Tax::YearConfig.current_financial_year if @profile.financial_year.blank?
       @profile.age_band = "below_60" if @profile.age_band.blank?
       @profile.resident = true if @profile.resident.nil?
     end

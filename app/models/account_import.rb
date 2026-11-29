@@ -5,6 +5,10 @@ class AccountImport < Import
     transaction do
       rows.each do |row|
         mapping = mappings.account_types.find_by(key: row.entity_type)
+        if mapping.blank?
+          raise OpeningBalanceError, "Unknown account type '#{row.entity_type}'"
+        end
+
         accountable_class = mapping.value.constantize
 
         account = family.accounts.build(
