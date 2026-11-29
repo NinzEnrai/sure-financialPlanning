@@ -1,10 +1,11 @@
 import { Controller } from "@hotwired/stimulus";
 
-// A drawer or modal over the page, or a frame that may still be fetching one.
-// Any loading frame counts, not just #drawer and #modal: dialogs also arrive
-// in frames of their own, such as the transactions bulk-edit drawer, and
-// listing frame ids would miss the next one.
-const COVERED = "dialog:modal, turbo-frame[busy]";
+// Any open dialog over the page, or a frame that may still be fetching one.
+// The drawer is not always a modal dialog, so selecting only :modal missed it
+// and the release popup could open on top of an open drawer. Any loading frame
+// counts too: dialogs arrive in frames of their own, such as the transactions
+// bulk-edit drawer, and listing frame ids would miss the next one.
+const COVERED = "dialog[open], turbo-frame[busy]";
 
 // "What's new" release highlight.
 //
