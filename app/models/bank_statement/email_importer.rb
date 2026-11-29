@@ -61,8 +61,13 @@ class BankStatement::EmailImporter
       end
       result.created += 1
     rescue AccountStatement::DuplicateUploadError => duplicate
-      prepare_import(duplicate.statement)
-      result.duplicates += 1
+      begin
+        prepare_import(duplicate.statement)
+        result.duplicates += 1
+      rescue => error
+        result.failed += 1
+        record_error(error, attachment: attachment)
+      end
     rescue => error
       result.failed += 1
       record_error(error, attachment: attachment)

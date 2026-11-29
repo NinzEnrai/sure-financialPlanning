@@ -38,6 +38,15 @@ class BankAlert::ParserTest < ActiveSupport::TestCase
     assert_equal BigDecimal("100"), parsed.balance_after
   end
 
+  test "prefers the available balance over a later minimum balance footer" do
+    parsed = parse(
+      "Rs. 500.00 debited from A/c XX1234 on 28-11-26. Avl Bal: Rs. 100.00. Minimum Balance: Rs. 500.00",
+      sender: "AD-HDFCBK"
+    )
+
+    assert_equal BigDecimal("100"), parsed.balance_after
+  end
+
   test "parses an overdraft balance with no colon" do
     parsed = parse(
       "Rs. 500.00 debited from A/c XX1234 on 28-11-26. Avl Bal -2,48,750.00",

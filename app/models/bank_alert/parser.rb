@@ -348,10 +348,13 @@ class BankAlert::Parser
     end
 
     def detect_balance
-      # A "Minimum Balance" line can precede the actual balance; the last
-      # balance label is the one belonging to the transaction.
-      match = text.scan(BALANCE).last
-      parse_decimal(match[0], allow_negative: true) if match
+      # A "Minimum Balance" / "Average Balance" footer can follow the real
+      # balance. Prefer an explicit Available/Avl label where present; fall
+      # back to the last balance-shaped match.
+      matches = text.to_enum(:scan, BALANCE).map { Regexp.last_match }
+      preferred = matches.select { |match| match[0].match?(/\b(?:Avl|Available)\b/i) }
+      match = (preferred.presence || matches).last
+      parse_decimal(match[1], allow_negative: true) if match
     end
 
     def detect_currency
