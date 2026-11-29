@@ -109,7 +109,10 @@ class FinancialPlanning::TaxHarvesting
     end
 
     def estimate
-      @estimate ||= @capital_gains || FinancialPlanning::CapitalGainsEstimate.new(family, user: user, as_of: as_of)
+      @estimate ||= begin
+        shared = @capital_gains if @capital_gains&.as_of == as_of
+        shared || FinancialPlanning::CapitalGainsEstimate.new(family, user: user, as_of: as_of)
+      end
     end
 
     def build_candidate(security, security_lots)

@@ -126,6 +126,7 @@ class FinancialPlanning::CapitalGainsEstimate
     # with two owners each needs its own scope, so this stays a no-op then.
     def shared_tax_lots_for(account_ids)
       return nil unless @tax_lots
+      return nil unless @tax_lots.as_of == as_of
 
       owner_ids = account_ids.map(&:to_s).sort
       engine_ids = @tax_lots.account_ids.map(&:to_s).sort
