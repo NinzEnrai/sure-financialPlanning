@@ -43,7 +43,13 @@ class FinancialPlanning::CashFlowForecast
   end
 
   def monthly_spending
-    @monthly_spending ||= emergency_fund.monthly_expenses
+    # The statement's expense total already contains loan payments and
+    # insurance-category spend. Remove them here so the card can show the
+    # three components once and net them once, rather than subtracting twice.
+    @monthly_spending ||= begin
+      other = emergency_fund.monthly_expenses - monthly_debt_service.to_d - monthly_premiums
+      [ other, 0 ].max.round(2)
+    end
   end
 
   # Nil when no liability records a payment: the forecast can still run, but the

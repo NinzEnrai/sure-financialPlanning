@@ -83,6 +83,15 @@ class BankAlert::ParserTest < ActiveSupport::TestCase
     assert_equal BigDecimal("500"), parsed.amount
   end
 
+  test "uses the last four digits of a full account number" do
+    parsed = parse(
+      "Rs. 99.00 debited from A/c 1234567890 on 28-11-26 to chai@ybl",
+      sender: "AD-HDFCBK"
+    )
+
+    assert_equal "7890", parsed.account_last4
+  end
+
   test "handles lakh grouping" do
     parsed = parse("Rs. 1,00,000.00 debited from A/c XX1234 on 05-11-26. Ref 111111111111.")
 

@@ -548,8 +548,8 @@ class Account::ProviderImportAdapter
         qty: quantity,
         price: price,
         amount: amount,
-        account_provider_id: account_provider_id,
-        external_id: external_id
+        account_provider_id: account_provider_id || holding.account_provider_id,
+        external_id: external_id || holding.external_id
       }
 
       # Only update security if not locked by user
@@ -720,7 +720,12 @@ class Account::ProviderImportAdapter
         raise ArgumentError, "Entry with external_id '#{external_id}' already exists with different entryable type: #{entry.entryable_type}"
       end
 
-      # Always update Trade attributes (works for both new and existing records)
+      # Import-locked and excluded trades are final. A merely user-modified
+      # trade still receives provider corrections (the existing behaviour), while
+      # fields the provider did not send are left alone.
+      return entry if entry.persisted? && (entry.import_locked? || entry.excluded?)
+
+      # Update Trade attributes (works for both new and existing records)
       trade_attributes = {
         security: security,
         qty: quantity,
@@ -802,6 +807,7 @@ class Account::ProviderImportAdapter
     # 7. Not in the excluded IDs list (if provided)
     query = account.entries
                    .where(entryable_type: "Transaction")
+                   .where(parent_entry_id: nil, excluded: false)
                    .where(amount: amount)
                    .where(currency: currency)
 
@@ -853,6 +859,7 @@ class Account::ProviderImportAdapter
     #    in Transaction::PENDING_PROVIDERS
     candidates = account.entries
       .joins("INNER JOIN transactions ON transactions.id = entries.entryable_id AND entries.entryable_type = 'Transaction'")
+      .where(parent_entry_id: nil, excluded: false)
       .where(source: source)
       .where(amount: amount)
       .where(currency: currency)

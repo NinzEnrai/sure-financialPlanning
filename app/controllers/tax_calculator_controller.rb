@@ -72,12 +72,14 @@ class TaxCalculatorController < ApplicationController
     # gross long-term gain after set-off, not the already-exempt slice.
     long_term_gain = person ? person.long_term_taxable + person.exemption_used : 0.to_d
 
-    if person.nil? || (person.short_term_taxable.zero? && long_term_gain.zero? && person.slab_taxable.zero?)
+    if person.nil? || (person.short_term_taxable.zero? && long_term_gain.zero?)
+      # Slab-taxed gains exist but the calculator has no STCG/LTCG field for
+      # them; say so rather than reporting a successful empty prefill.
       return redirect_to tax_calculator_path, alert: t("tax_calculator.capital_gains_prefill.none"), status: :see_other
     end
 
-    @profile.stcg_equity = person.short_term_taxable.to_s("F") if person.short_term_taxable.positive?
-    @profile.ltcg_equity = long_term_gain.to_s("F") if long_term_gain.positive?
+    @profile.stcg_equity = person.short_term_taxable.to_s("F")
+    @profile.ltcg_equity = long_term_gain.to_s("F")
     @profile.save!
 
     redirect_to tax_calculator_path,

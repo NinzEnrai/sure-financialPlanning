@@ -4,6 +4,13 @@ class Account::LogoFetcher::Client
   # Favicon services answer unknown domains with a 16px (or 1px) placeholder.
   MIN_SIZE = 17
   MAX_REDIRECTS = 3
+
+  # Only follow redirects to hosts that the logo sources themselves use. A
+  # provider-controlled redirect must not be able to reach arbitrary HTTPS
+  # destinations (including internal services).
+  ALLOWED_REDIRECT_DOMAINS = %w[
+    google.com googleusercontent.com gstatic.com duckduckgo.com yandex.net apple.com rustore.ru
+  ].freeze
   # The IEND chunk with its CRC, which closes every complete PNG.
   PNG_END = "IEND\xAEB`\x82".b
   # Store pages and search results stay well under this.
@@ -26,13 +33,25 @@ class Account::LogoFetcher::Client
     location = response.headers["location"].to_s
 
     if response.status.in?(300..399)
-      get(location, max_bytes:, redirects_left: redirects_left - 1) if redirects_left.positive? && location.start_with?("https://")
+      if redirects_left.positive? && allowed_redirect?(location)
+        get(location, max_bytes:, redirects_left: redirects_left - 1)
+      end
     elsif response.status == 200
       body
     end
   rescue Faraday::Error, BodyTooLarge => e
     Rails.logger.info("Account logo request failed: url=#{url} error=#{e.class}: #{e.message}")
     nil
+  end
+
+  def allowed_redirect?(location)
+    return false unless location.to_s.start_with?("https://")
+
+    uri = URI.parse(location)
+    host = uri.host.to_s.downcase
+    ALLOWED_REDIRECT_DOMAINS.any? { |domain| host == domain || host.end_with?(".#{domain}") }
+  rescue URI::InvalidURIError
+    false
   end
 
   def json(url)

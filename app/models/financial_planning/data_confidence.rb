@@ -65,8 +65,11 @@ class FinancialPlanning::DataConfidence
       foreign = accounts.map(&:currency).uniq.reject { |code| code == family.currency }
       return Check.new(key: :exchange_rates, status: :good, count: 0, total: 0) if foreign.empty?
 
+      # Conversions use the exact rate or a nearby cached one (providers store
+      # the last trading day); the readiness check must use the same window or
+      # it flags every weekend/holiday as missing.
       known = ExchangeRate
-        .where(from_currency: foreign, to_currency: family.currency, date: Date.current)
+        .where(from_currency: foreign, to_currency: family.currency, date: (Date.current - 5.days)..Date.current)
         .distinct.pluck(:from_currency)
       missing = foreign - known
 

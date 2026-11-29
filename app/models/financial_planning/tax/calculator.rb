@@ -102,6 +102,8 @@ module FinancialPlanning
 
           {
             regime: regime,
+            age_band: input[:age_band],
+            resident: input[:resident],
             gross_salary: input[:gross_salary],
             hra_exemption: hra,
             standard_deduction: std,
@@ -340,7 +342,8 @@ module FinancialPlanning
         end
 
         def dec(value)
-          BigDecimal(value.to_s.presence || "0")
+          number = BigDecimal(value.to_s.presence || "0")
+          number.negative? ? 0.to_d : number
         rescue ArgumentError
           0.to_d
         end

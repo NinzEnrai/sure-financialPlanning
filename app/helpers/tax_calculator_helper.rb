@@ -40,6 +40,12 @@ module TaxCalculatorHelper
   def tax_advance_schedule(result, financial_year:)
     liability = result[:total_tax].to_d - result[:taxes_paid].to_d
     return [] unless liability > 10_000.to_d
+    # Resident seniors without business/professional income are exempt from
+    # advance tax under section 207(2).
+    senior = %i[age_60_79 age_80_plus].include?(result[:age_band].to_s.to_sym)
+    if senior && result[:resident] && result[:business_income].to_d.zero?
+      return []
+    end
 
     start_year = financial_year.split("-").first.to_i
     [

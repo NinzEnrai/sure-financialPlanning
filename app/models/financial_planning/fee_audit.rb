@@ -97,7 +97,7 @@ class FinancialPlanning::FeeAudit
 
     def account_ids
       @account_ids ||= begin
-        scope = user ? family.accounts.visible.accessible_by(user) : family.accounts.visible
+        scope = user ? family.accounts.visible.accessible_by(user).included_in_finances_for(user) : family.accounts.visible
         scope.included_in_reports.pluck(:id)
       end
     end

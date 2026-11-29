@@ -18,7 +18,7 @@ class BankAlert::Importer
     entry = Account::ProviderImportAdapter.new(alert.account).import_transaction(
       external_id: "bank_alert_#{alert.external_id}",
       amount: alert.signed_amount,
-      currency: alert.account.currency.presence || alert.currency.presence || "INR",
+      currency: alert.currency.presence || alert.account.currency.presence || "INR",
       date: alert.occurred_on,
       name: entry_name,
       source: "bank_alert",

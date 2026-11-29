@@ -57,7 +57,13 @@ class FinancialPlanning::SavingsRate
   # entered as a transaction -- so subtracting it here would charge consumption
   # for something that was saved.
   def expenses
-    @expenses ||= total_expenses - investment_expense_total
+    @expenses ||= if family.investment_contributions_as_spending?
+      total_expenses - investment_expense_total
+    else
+      # Contributions are already classified as investments, not expenses;
+      # only savings-bucket spending still needs pulling out.
+      total_expenses - savings_bucket_invested_for(period)
+    end
   end
 
   # Cash that stayed in the family's accounts: income less everything that left
@@ -70,7 +76,11 @@ class FinancialPlanning::SavingsRate
   # Everything kept this period -- cash left over plus whatever was moved into
   # investments. Never below #cash_savings.
   def savings
-    cash_savings + invested
+    return cash_savings + invested if family.investment_contributions_as_spending?
+
+    # When contributions are classified as investments, cash_savings already
+    # includes them; adding invested again would double-count the same money.
+    [ cash_savings, income - expenses ].max
   end
 
   # A zero-income window has no meaningful rate; nil says "can't compute" and

@@ -354,15 +354,14 @@ class FinancialPlanningController < ApplicationController
     attrs = setting_params
 
     variant = attrs[:fire_variant].presence
-    if variant.present? && variant != setting.fire_variant
+    variant_config = PlanningSetting::FIRE_VARIANTS[variant]
+    if variant.present? && variant_config && variant != setting.fire_variant
       # Switching variant carries that variant's rate with it, otherwise picking
       # "Fat FIRE" would silently leave the number at the 4% rule and the target
       # unchanged -- the family would see the label change and nothing else. A
       # hand-tuned rate survives because the form only overwrites on a *change*
       # of variant.
-      attrs = attrs.merge(
-        fire_withdrawal_rate_pct: PlanningSetting::FIRE_VARIANTS.fetch(variant)[:withdrawal_rate_pct]
-      )
+      attrs = attrs.merge(fire_withdrawal_rate_pct: variant_config[:withdrawal_rate_pct])
     end
 
     # The target year only means anything for Coast FIRE, but it is deliberately

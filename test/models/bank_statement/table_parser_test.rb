@@ -73,6 +73,8 @@ class BankStatement::TableParserTest < ActiveSupport::TestCase
     assert BankStatement::Formats.for(sender: "estatements@aubank.in", subject: nil, text: "")
     assert BankStatement::Formats.for(sender: nil, subject: nil, text: "AU Small Finance Bank account statement")
     assert_nil BankStatement::Formats.for(sender: "someone@example.com", subject: "hello", text: "no bank here")
+    assert_equal BankStatement::Formats::GenericIndianBank,
+      BankStatement::Formats.for(sender: nil, subject: nil, text: "Date Particulars Withdrawal Deposit Balance")
   end
 
   test "AU aliases accept debit amount and transaction date headings" do

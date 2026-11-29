@@ -136,9 +136,9 @@ class FinancialPlanning::PortfolioAllocation
   end
 
   def rebalance_amount
-    return nil if equity_drift_percent.nil? || invested_total.zero?
+    return nil if equity_drift_percent.nil? || portfolio_value.to_d.zero?
 
-    ((equity_drift_percent.abs / 100) * invested_total).round(2)
+    ((equity_drift_percent.abs / 100) * portfolio_value).round(2)
   end
 
   # Only outside the band does the plan suggest moving, and only when there is

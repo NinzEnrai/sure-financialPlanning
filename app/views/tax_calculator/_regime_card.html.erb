@@ -16,7 +16,7 @@
   <dl class="space-y-2 text-sm border-t border-primary pt-3">
     <div class="flex items-center justify-between gap-3">
       <dt class="text-secondary"><%= t("tax_calculator.result.gross_income") %></dt>
-      <dd class="text-primary tabular-nums"><%= tax_money(result[:gross_salary] + result[:other_income] + result[:business_income]) %></dd>
+      <dd class="text-primary tabular-nums"><%= tax_money(result[:gross_salary] + result[:other_income] + result[:business_income] + result[:stcg] + result[:ltcg]) %></dd>
     </div>
     <div class="flex items-center justify-between gap-3">
       <dt class="text-secondary"><%= t("tax_calculator.result.deductions") %></dt>

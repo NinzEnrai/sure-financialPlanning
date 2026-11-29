@@ -71,7 +71,8 @@ class BankAlert::Parser
     /\b(?:a\/c|ac|acc|account|card|ace)\b\s*(?:no\.?|number|num)?\s*[:#]?\s*[x*•]{0,4}\s*(\d{4})\b/i,
     /\bending\s+(?:with\s+|in\s+)?[x*•]*\s*(\d{4})\b/i,
     /\b\d{3}x{3,}(\d{4})\b/i,
-    /\b(?:xx|XX|\*\*|••)\s*(\d{4})\b/
+    /\b(?:xx|XX|\*\*|••)\s*(\d{4})\b/,
+    /\b(?:a\/c|ac|acc|account|card)\b\s*(?:no\.?|number|num)?\s*[:#]?\s*(\d{6,})\b/i
   ].freeze
 
   REFERENCE_PATTERNS = [
@@ -285,9 +286,13 @@ class BankAlert::Parser
         end
       end
       return nil if candidates.empty?
-      return candidates.first.first if candidates.one?
 
-      nearest_candidate(candidates, direction_position(direction))
+      value = if candidates.one?
+        candidates.first.first
+      else
+        nearest_candidate(candidates, direction_position(direction))
+      end
+      value.to_s[-4..]
     end
 
     def detect_reference

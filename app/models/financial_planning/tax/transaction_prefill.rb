@@ -54,7 +54,7 @@ module FinancialPlanning
         def entries
           Entry.joins(:account)
                .where(accounts: { id: user.accessible_accounts.select(:id) })
-               .where(date: period)
+               .where(date: period, excluded: false, parent_entry_id: nil)
                .where(entryable_type: "Transaction")
                .includes(entryable: [ :category, :tags ])
         end

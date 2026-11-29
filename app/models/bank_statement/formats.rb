@@ -67,6 +67,14 @@ module BankStatement
     class GenericIndianBank < Base
       class << self
         def display_name = "Indian bank"
+
+        # The common layout is a fallback, not a bank-brand detector: accept
+        # any text whose table has date and description headings. If the rows
+        # cannot be read the caller still falls back to the AI path.
+        def detect(sender:, subject:, text:)
+          haystack = [ sender, subject, text ].compact.join("\n")
+          haystack.match?(/\bdate\b/i) && haystack.match?(/particular|narration|description|details|remarks/i)
+        end
       end
     end
 

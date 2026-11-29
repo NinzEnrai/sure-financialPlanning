@@ -23,6 +23,8 @@ class TaxProfile < ApplicationRecord
     employer_nps other_deductions section_80tta
   ].freeze
 
+  NUMERIC_CALCULATOR_FIELDS = CALCULATOR_FIELDS - %i[financial_year age_band resident metro]
+
   has_one_attached :salary_slip, dependent: :purge_later
 
   belongs_to :family
@@ -33,6 +35,7 @@ class TaxProfile < ApplicationRecord
   validates :age_band, inclusion: { in: %w[below_60 age_60_79 age_80_plus] }, allow_blank: true
   validates(*DEDUCTION_ATTRIBUTES, numericality: { greater_than_or_equal_to: 0 })
   validate :user_belongs_to_family
+  validate :calculator_numbers_are_non_negative
 
   # The form submits empty select/input values as "", and a decimal column casts
   # that to nil. Without normalising, clearing the regime would fail the
@@ -90,6 +93,18 @@ class TaxProfile < ApplicationRecord
   end
 
   private
+    def calculator_numbers_are_non_negative
+      NUMERIC_CALCULATOR_FIELDS.each do |field|
+        raw = public_send(field)
+        next if raw.blank?
+
+        number = BigDecimal(raw.to_s.delete(","))
+        errors.add(field, "must be a non-negative number") unless number.finite? && !number.negative?
+      rescue ArgumentError
+        errors.add(field, "must be a non-negative number")
+      end
+    end
+
     def normalize_optional_fields
       self.regime = regime.presence
       self.calculator_inputs = {} if calculator_inputs.blank?

@@ -71,7 +71,8 @@ class FinancialPlanning::PortfolioAllocationTest < ActiveSupport::TestCase
     assert_in_delta 60.0, allocation.risk_target_equity_percent, 0.05
     assert_in_delta 20.0, allocation.equity_drift_percent, 0.05
     assert_equal :trim_equity, allocation.rebalance_direction
-    assert_in_delta 100.0, allocation.rebalance_amount, 0.01
+    # 20% of the whole portfolio value (equity plus cash), not just equity.
+    assert_in_delta 200.0, allocation.rebalance_amount, 0.01
     assert allocation.rebalance_plan?
   end
 

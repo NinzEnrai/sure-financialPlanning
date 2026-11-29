@@ -42,6 +42,15 @@ class TaxCalculatorControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Old regime"
   end
 
+  test "rejects a negative calculator amount" do
+    patch tax_calculator_url, params: {
+      tax_profile: { financial_year: "2026-27", gross_salary: "-100000" }
+    }
+
+    assert_response :unprocessable_entity
+    assert_match(/non-negative/, response.body)
+  end
+
   test "accepts a salary-slip PDF and enqueues extraction" do
     assert_enqueued_with(job: TaxSalarySlipExtractionJob) do
       post salary_slip_tax_calculator_url, params: {

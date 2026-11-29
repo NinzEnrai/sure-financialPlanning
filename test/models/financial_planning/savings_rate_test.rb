@@ -88,6 +88,19 @@ class FinancialPlanning::SavingsRateTest < ActiveSupport::TestCase
     assert_equal 100.0, rate.total_percent
   end
 
+  test "does not double-count contributions when they are not treated as spending" do
+    @family.update!(investment_contributions_as_spending: false)
+    create_transaction(amount: -4000, date: Date.current) # income
+    create_transaction(amount: -1000, date: Date.current, kind: :investment_contribution)
+    create_transaction(amount: 500, date: Date.current) # actual spending
+
+    rate = FinancialPlanning::SavingsRate.new(@family, period: @period, user: @user)
+
+    assert_equal 500, rate.expenses
+    assert_equal 3500, rate.savings
+    assert_equal 87.5, rate.total_percent
+  end
+
   test "spending in a savings-bucket category is invested, not consumption" do
     setting = @family.planning_setting || @family.create_planning_setting
     setting.update!(

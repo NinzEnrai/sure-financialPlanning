@@ -75,8 +75,16 @@ module FinancialPlanning
             headroom_for(health_limit_keys, @profile.deductions_80d),
             headroom_for(:section_80ccd_1b, @profile.deductions_nps),
             headroom_for(:section_24b_self_occupied, @profile.home_loan_interest),
-            headroom_for(:section_80tta, @profile.section_80tta)
+            headroom_for(savings_limit_key, @profile.section_80tta)
           ].sum
+        end
+
+        def savings_limit_key
+          if %w[age_60_79 age_80_plus].include?(@profile.age_band.to_s)
+            :section_80ttb
+          else
+            :section_80tta
+          end
         end
 
         def health_limit_keys
