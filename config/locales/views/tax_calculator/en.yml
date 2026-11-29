@@ -7,6 +7,7 @@ en:
     open_from_plan: Open the tax calculator
     form:
       title: Your numbers
+      invalid_title: Check these fields
       intro: Enter what you know. Fields you leave blank count as zero; existing tax-profile deductions are filled in already.
       yes: "Yes"
       no: "No"

@@ -11,6 +11,13 @@
 
   <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-6 items-start">
     <%= render DS::Card.new(data: { testid: "tax-calculator-form" }, class: "gap-4") do %>
+      <% if @profile.errors.any? %>
+        <%= render DS::Alert.new(
+              variant: :error,
+              title: t("tax_calculator.form.invalid_title"),
+              message: @profile.errors.full_messages.to_sentence
+            ) %>
+      <% end %>
       <div>
         <h2 class="text-lg font-medium text-primary"><%= t("tax_calculator.form.title") %></h2>
         <p class="text-xs text-secondary mt-1"><%= t("tax_calculator.form.intro") %></p>

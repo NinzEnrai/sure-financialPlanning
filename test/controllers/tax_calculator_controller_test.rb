@@ -105,6 +105,13 @@ class TaxCalculatorControllerTest < ActionDispatch::IntegrationTest
     refute profile.reload.tax_checklist_done?("collect_80c")
   end
 
+  test "rejects an unknown financial year with a visible error" do
+    patch tax_calculator_url, params: { tax_profile: { financial_year: "2030-31" } }
+
+    assert_response :unprocessable_entity
+    assert_match(/Financial year/, response.body)
+  end
+
   test "redirects users without preview access" do
     @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => false))
 

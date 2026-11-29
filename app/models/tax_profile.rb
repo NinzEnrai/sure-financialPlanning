@@ -29,6 +29,8 @@ class TaxProfile < ApplicationRecord
   belongs_to :user
 
   validates :regime, inclusion: { in: REGIMES }, allow_nil: true
+  validates :financial_year, inclusion: { in: FinancialPlanning::Tax::YearConfig.available_years }, allow_blank: true
+  validates :age_band, inclusion: { in: %w[below_60 age_60_79 age_80_plus] }, allow_blank: true
   validates(*DEDUCTION_ATTRIBUTES, numericality: { greater_than_or_equal_to: 0 })
   validate :user_belongs_to_family
 

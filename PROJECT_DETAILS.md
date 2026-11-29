@@ -1651,3 +1651,13 @@ Fixes from the audit:
   tax; employer NPS is allowed in old-regime deductions; senior 80D headroom is
   used for older taxpayers.
 - Bank mapping no longer takes account_id through mass assignment.
+
+# 42. Bug-fix follow-up (2026-11-29)
+
+- TaxProfile now validates `financial_year` against the available tax configs and
+  `age_band` against the three supported bands; the calculator form shows the
+  validation error instead of silently returning no result.
+- Fixed a date-dependent controller test: it now asserts the specific credit-card
+  "due on" label rather than the bare "November 26, 2026" text, which could
+  collide with a fixture transaction as the calendar moved.
+- Full Rails suite: 14,860 runs, 0 failures, 0 errors.

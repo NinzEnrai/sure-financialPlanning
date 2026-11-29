@@ -1102,7 +1102,7 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
 
       assert_response :success
       assert_match I18n.t("credit_cards.tabs.overview.credit_toward_next"), response.body
-      assert_no_match I18n.l(Date.new(2026, 11, 26), format: :long), response.body
+      assert_no_match I18n.t("credit_cards.tabs.overview.due_on", date: I18n.l(Date.new(2026, 11, 26), format: :long)), response.body
     end
   end
 
