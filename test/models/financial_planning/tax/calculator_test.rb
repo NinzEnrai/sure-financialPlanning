@@ -35,6 +35,15 @@ class FinancialPlanning::Tax::CalculatorTest < ActiveSupport::TestCase
     assert_equal 26_000, calculate(gross_salary: 13_00_000)[:new][:total_tax].to_i
   end
 
+  test "surcharge marginal relief includes tax on special-rate gains" do
+    result = calculate(gross_salary: 48_00_000, ltcg_equity: 5_00_000)
+
+    # At the 50 lakh threshold the tax includes the LTCG tax; leaving it out
+    # understated the tax on the threshold and over-relieved the surcharge.
+    assert_equal 70_000, result[:new][:surcharge].to_i
+    assert_equal 1_158_950, result[:new][:total_tax].to_i
+  end
+
   test "surcharge worked examples at 50 and 50.75 lakh" do
     assert_equal 1_099_800, calculate(gross_salary: 50_00_000)[:new][:total_tax].to_i
     assert_equal 1_123_200, calculate(gross_salary: 50_75_000)[:new][:total_tax].to_i

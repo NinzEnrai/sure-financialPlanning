@@ -67,8 +67,11 @@ module BankStatement
 
       def build_transaction(row, columns, date)
         description = cell_for(row, columns[:description])
-        debit = parse_amount(cell_for(row, columns[:debit]))
-        credit = parse_amount(cell_for(row, columns[:credit]))
+        # Debit/credit columns state the side of the entry, so their magnitude
+        # is what matters. A balance can genuinely be negative (overdraft), so
+        # its sign is kept.
+        debit = parse_amount(cell_for(row, columns[:debit])).abs
+        credit = parse_amount(cell_for(row, columns[:credit])).abs
         amount = credit - debit
         balance = parse_amount(cell_for(row, columns[:balance]))
         reference = cell_for(row, columns[:reference])
@@ -115,8 +118,9 @@ module BankStatement
         return 0.to_d if value.blank?
 
         text = value.to_s.gsub(/[^\d.,\-()]/, "")
-        negative = text.start_with?("(") && text.end_with?(")")
-        text = text.delete("()").delete(",")
+        negative = (text.start_with?("(") && text.end_with?(")")) ||
+                   text.start_with?("-") || text.end_with?("-")
+        text = text.delete("()").delete(",").delete("-")
         amount = text.to_d.abs
         negative ? -amount : amount
       end

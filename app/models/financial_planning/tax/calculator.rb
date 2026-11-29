@@ -122,11 +122,17 @@ module FinancialPlanning
             effective_rate: total_income.positive? ? (total / total_income * 100).round(2) : 0.to_d,
             marginal_rate: marginal_rate_for(normal_income, regime),
             slab_breakdown: slab[:breakdown],
-            special_breakdown: [
-              { label: "STCG (listed equity) @ 20%", amount: stcg, rate: 20.to_d, tax: (stcg * 0.20.to_d).round(2) },
-              { label: "LTCG (listed equity) @ 12.5%", amount: ltcg_taxable, rate: 12.5.to_d, tax: (ltcg_taxable * 0.125.to_d).round(2) }
-            ].reject { |line| line[:amount].zero? }
+            special_breakdown: special_breakdown(stcg, ltcg_taxable)
           }
+        end
+
+        def special_breakdown(stcg, ltcg_taxable)
+          stcg_rate = config.capital_gains(:listed_equity)["stcg"].to_d
+          ltcg_rate = config.capital_gains(:listed_equity)["ltcg"].to_d
+          [
+            { label: "STCG (listed equity) @ #{(stcg_rate * 100).to_i}%", amount: stcg, rate: stcg_rate, tax: (stcg * stcg_rate).round(2) },
+            { label: "LTCG (listed equity) @ #{(ltcg_rate * 100).to_i}%", amount: ltcg_taxable, rate: ltcg_rate, tax: (ltcg_taxable * ltcg_rate).round(2) }
+          ].reject { |line| line[:amount].zero? }
         end
 
         def business_income
@@ -259,11 +265,16 @@ module FinancialPlanning
           hra = regime == :old ? hra_result[:exemption] : 0.to_d
           salary = [ input[:gross_salary] - std - hra, 0 ].max
           deductions = regime == :old ? old_deductions[:total] : new_deductions[:total]
-          normal = [ [ threshold, input[:gross_salary] + business_income + input[:other_income] ].min - deductions, 0 ].max
-          normal = [ normal, threshold ].min
+          actual_normal = [ salary + business_income + input[:other_income] - deductions, 0 ].max
+          stcg = input[:stcg_equity]
+          ltcg_taxable = [ input[:ltcg_equity] - config.capital_gains(:listed_equity)["exemption"].to_d, 0 ].max
+          special_income = stcg + ltcg_taxable
+          special_tax = (stcg * config.capital_gains(:listed_equity)["stcg"].to_d) +
+                        (ltcg_taxable * config.capital_gains(:listed_equity)["ltcg"].to_d)
+          normal = [ actual_normal, [ threshold - special_income, 0 ].max ].min
           slab = slab_tax(normal, regime)[:tax]
           rebate = rebate_for(regime, threshold, slab)
-          [ slab - rebate, 0 ].max
+          [ [ slab - rebate, 0 ].max + special_tax, 0 ].max
         end
 
         def break_even(new_result, old_result)

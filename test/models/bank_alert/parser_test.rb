@@ -20,6 +20,15 @@ class BankAlert::ParserTest < ActiveSupport::TestCase
     assert_equal "INR", parsed.currency
   end
 
+  test "keeps an overdraft balance negative" do
+    parsed = parse(
+      "Rs. 1,250.00 has been debited from your A/c XX1234 on 28-11-26 to swiggy@ybl. Avl Bal: Rs. -2,48,750.00",
+      sender: "AD-HDFCBK"
+    )
+
+    assert_equal BigDecimal("-248750"), parsed.balance_after
+  end
+
   test "parses an ICICI salary credit" do
     parsed = parse(
       "Your A/c XX5678 has been credited with INR 50,000.00 on 28-11-26 from ACME PAYROLL. Available Balance: INR 3,00,000.00",

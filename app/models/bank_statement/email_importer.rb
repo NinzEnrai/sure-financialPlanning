@@ -112,7 +112,8 @@ class BankStatement::EmailImporter
       mappings = mailbox.family.bank_alert_account_mappings.where(bank_key: parsed[:bank_key])
 
       if parsed[:account_last4].present?
-        return mappings.find_by(account_last4: parsed[:account_last4])&.account
+        mapped = mappings.find_by(account_last4: parsed[:account_last4])
+        return mapped.account if mapped
       end
 
       # AU masks the account number to three digits in the PDF body. Narrow an

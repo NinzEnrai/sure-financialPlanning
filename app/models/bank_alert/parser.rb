@@ -61,7 +61,7 @@ class BankAlert::Parser
 
   AMOUNT = /(?:Rs\.?|INR|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i
   PLAIN_AMOUNT = /\b([0-9]{1,3}(?:,[0-9]{2,3})+(?:\.[0-9]{1,2})?|[0-9]+\.[0-9]{2})\b/
-  BALANCE = /(?:Avl(?:\.|able)?\s*Bal(?:ance)?|Available\s+Balance|Bal(?:ance)?)\s*[:\-]?\s*(?:Rs\.?|INR|₹)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i
+  BALANCE = /(?:Avl(?:\.|able)?\s*Bal(?:ance)?|Available\s+Balance|Bal(?:ance)?)\s*[:\-]?\s*(?:Rs\.?|INR|₹)?\s*(-?[0-9][0-9,]*(?:\.[0-9]{1,2})?)/i
 
   DATE_DMY = /\b(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})\b/
   DATE_D_MON_Y = /\b(\d{1,2})[-\s](Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[-\s,]+(\d{2,4})\b/i
@@ -207,11 +207,14 @@ class BankAlert::Parser
       candidates.min_by { |_, offset| (offset - position).abs }.first
     end
 
-    def parse_decimal(raw)
-      value = BigDecimal(raw.to_s.delete(","))
-      return nil if value <= 0 || value > 100_000_000_000
+    def parse_decimal(raw, allow_negative: false)
+      text = raw.to_s.delete(",")
+      negative = text.start_with?("-")
+      value = BigDecimal(text.delete("-"))
+      return nil if value > 100_000_000_000
+      return nil if value.zero? || (!allow_negative && negative)
 
-      value
+      (negative ? -value : value)
     rescue ArgumentError
       nil
     end
@@ -330,7 +333,7 @@ class BankAlert::Parser
 
     def detect_balance
       match = text.match(BALANCE)
-      parse_decimal(match[1]) if match
+      parse_decimal(match[1], allow_negative: true) if match
     end
 
     def detect_currency

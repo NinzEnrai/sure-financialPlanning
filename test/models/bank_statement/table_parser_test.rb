@@ -34,6 +34,18 @@ class BankStatement::TableParserTest < ActiveSupport::TestCase
     assert_equal Date.new(2026, 11, 5), transactions.first.date
   end
 
+  test "keeps a negative balance but treats debit and credit amounts as magnitudes" do
+    rows = [
+      row(100, [ [ 10, "Date" ], [ 100, "Particulars" ], [ 300, "Withdrawal" ], [ 400, "Deposit" ], [ 500, "Balance" ] ]),
+      row(90, [ [ 10, "05-11-2026" ], [ 100, "OVERDRAFT FEE" ], [ 300, "-1,250.00" ], [ 500, "-24,500.75" ] ])
+    ]
+
+    transaction = BankStatement::TableParser.new(rows, format: Format).transactions.first
+
+    assert_equal BigDecimal("-1250"), transaction.amount
+    assert_equal BigDecimal("-24500.75"), transaction.balance
+  end
+
   test "appends a continuation line to the previous transaction" do
     rows = [
       row(100, [ [ 10, "Date" ], [ 100, "Particulars" ], [ 300, "Withdrawal" ], [ 400, "Deposit" ], [ 500, "Balance" ] ]),
