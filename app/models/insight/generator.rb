@@ -33,8 +33,12 @@ class Insight::Generator
     end
   end
 
-  def initialize(family)
+  # Statements are optional so the registry can build one set for all
+  # generators instead of each generator querying the same ledger again.
+  def initialize(family, income_statement: nil, balance_sheet: nil)
     @family = family
+    @income_statement = income_statement
+    @balance_sheet = balance_sheet
   end
 
   def generate

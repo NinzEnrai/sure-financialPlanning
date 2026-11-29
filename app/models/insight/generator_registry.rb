@@ -24,9 +24,15 @@ class Insight::GeneratorRegistry
   def generate_all
     insights = []
     succeeded_types = []
+    # One statement set for the whole nightly run. Each generator previously
+    # built its own IncomeStatement/BalanceSheet, repeating the same aggregates.
+    income_statement = IncomeStatement.new(family)
+    balance_sheet = BalanceSheet.new(family)
 
     GENERATORS.each do |generator_class|
-      insights.concat(generator_class.new(family).generate)
+      insights.concat(
+        generator_class.new(family, income_statement: income_statement, balance_sheet: balance_sheet).generate
+      )
       succeeded_types.concat(generator_class.produced_types)
     rescue => e
       DebugLogEntry.capture(

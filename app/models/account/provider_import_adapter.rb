@@ -247,7 +247,7 @@ class Account::ProviderImportAdapter
         auto_kind = "funds_movement"
       elsif detected_label == "Contribution"
         auto_kind = "investment_contribution"
-        auto_category = account.family.investment_contributions_category
+        auto_category = investment_contributions_category
       elsif account.accountable_type == "Loan" && entry.amount.negative?
         auto_kind = "loan_payment"
       end
@@ -348,6 +348,12 @@ class Account::ProviderImportAdapter
 
       entry
     end
+  end
+
+  # The family's contribution category is stable across one sync batch; looking
+  # it up once per adapter saves a query per investment contribution row.
+  def investment_contributions_category
+    @investment_contributions_category ||= account.family.investment_contributions_category
   end
 
   # Finds or creates a merchant from provider data

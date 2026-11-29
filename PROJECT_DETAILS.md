@@ -1671,3 +1671,14 @@ Fixes from the audit:
 - The earlier onboarding failure did not reproduce in the sequential complete
   run; it was a parallel-run flake, not an application failure.
 - Full Rails suite remains green from the same working tree: 14,860 runs.
+
+# 44. Optimisation pass (2026-11-29)
+
+- Nightly insight generation now builds one IncomeStatement and one BalanceSheet
+  per family and passes them to every generator. Measured on the local demo
+  family: 59 SQL queries for the old per-generator behaviour vs 45 now (about
+  24% fewer), with the same insights.
+- Provider imports memoize the family's investment-contribution category once
+  per adapter instead of resolving it for every qualifying row.
+- No query semantics or displayed figures changed. Full Rails suite: 14,860
+  runs, 0 failures.
