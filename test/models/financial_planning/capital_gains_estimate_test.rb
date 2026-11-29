@@ -55,6 +55,27 @@ class FinancialPlanning::CapitalGainsEstimateTest < ActiveSupport::TestCase
     assert_in_delta 0, estimate.total_taxable, 0.01
   end
 
+  test "keeps owner tax lots separate even when a family-wide engine is supplied" do
+    @family.update!(country: "IN")
+    trade(account: @admin_account, qty: 10, price: 100, date: 2.years.ago.to_date)
+    trade(account: @admin_account, qty: -10, price: 200, date: 1.month.ago.to_date)
+    trade(account: @member_account, qty: 10, price: 100, date: 2.years.ago.to_date)
+    trade(account: @member_account, qty: -10, price: 150, date: 1.month.ago.to_date)
+
+    family_engine = Portfolio::TaxLots.new(
+      account_ids: [ @admin_account.id, @member_account.id ], as_of: Date.current
+    )
+    estimate = FinancialPlanning::CapitalGainsEstimate.new(
+      @family, user: @admin, tax_lots: family_engine
+    )
+
+    admin = estimate.estimates.find { |person| person.owner == @admin }
+    member = estimate.estimates.find { |person| person.owner == @member }
+
+    assert_in_delta 1000, admin.long_term, 0.01
+    assert_in_delta 500, member.long_term, 0.01
+  end
+
   test "caps the exemption and leaves the excess taxable" do
     @family.update!(country: "IN")
     trade(account: @admin_account, qty: 100, price: 1000, date: 2.years.ago.to_date)
