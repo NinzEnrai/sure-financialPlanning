@@ -123,6 +123,7 @@ class TradesTest < ApplicationSystemTestCase
     end
 
     assert_eventually { trade.reload.fee.to_d == 2.5.to_d }
+    assert_equal 2.5.to_d, trade.reload.fee.to_d
   end
 
   private

@@ -1661,3 +1661,13 @@ Fixes from the audit:
   "due on" label rather than the bare "November 26, 2026" text, which could
   collide with a fixture transaction as the calendar moved.
 - Full Rails suite: 14,860 runs, 0 failures, 0 errors.
+
+# 43. Complete system-test run (2026-11-29)
+
+- `bin/rails test:system` with one worker completed every system test: **330
+  runs, 1,743 assertions, 0 failures, 0 errors, 0 skips**.
+- One warning, "test is missing assertions" for the existing-trade auto-save
+  case, was fixed by asserting the saved fee after the eventually block.
+- The earlier onboarding failure did not reproduce in the sequential complete
+  run; it was a parallel-run flake, not an application failure.
+- Full Rails suite remains green from the same working tree: 14,860 runs.
