@@ -80,11 +80,14 @@ class FinancialPlanningController < ApplicationController
 
     @budget_analyzer = FinancialPlanning::BudgetAnalyzer.new(family, period: @period, user: user, income_statement: income_statement)
 
-    @fire_progress = FinancialPlanning::FireProgress.new(family, user: user, income_statement: income_statement, balance_sheet: balance_sheet)
     # Built here rather than inside the card so the FIRE form edits the persisted
     # record instead of writing to an unsaved copy that would silently vanish.
     @planning_setting = family.planning_setting || family.build_planning_setting
     @projector = FinancialPlanning::WealthProjector.new(family, user: user, savings_rate: @savings_rate, balance_sheet: balance_sheet)
+    @fire_progress = FinancialPlanning::FireProgress.new(
+      family, user: user, income_statement: income_statement, balance_sheet: balance_sheet,
+      savings_rate: @savings_rate, projector: @projector
+    )
 
     # Cash-only buffer: deliberately separate from FIRE, which is the whole net
     # worth against the same spending figure.
@@ -111,16 +114,25 @@ class FinancialPlanningController < ApplicationController
       family, user: user, emergency_fund: @emergency_fund, debt_summary: @debt_summary,
       allocation: @portfolio_allocation, income_statement: income_statement
     )
-    @realised_gains = FinancialPlanning::RealisedGains.new(family, user: user, tax_lots: tax_lots)
-    @capital_gains = FinancialPlanning::CapitalGainsEstimate.new(family, user: user)
-    @tax_harvesting = FinancialPlanning::TaxHarvesting.new(family, user: user, tax_lots: tax_lots)
+    @data_confidence = FinancialPlanning::DataConfidence.new(family, user: user)
+    @tax_readiness = FinancialPlanning::TaxReadiness.new(family, user: user, data_confidence: @data_confidence)
+    @realised_gains = FinancialPlanning::RealisedGains.new(
+      family, user: user, tax_lots: tax_lots, tax_readiness: @tax_readiness
+    )
+    @capital_gains = FinancialPlanning::CapitalGainsEstimate.new(
+      family, user: user, tax_readiness: @tax_readiness, tax_lots: tax_lots
+    )
+    @tax_harvesting = FinancialPlanning::TaxHarvesting.new(
+      family, user: user, tax_lots: tax_lots, capital_gains: @capital_gains
+    )
     @retirement_stress = FinancialPlanning::RetirementStressTest.new(
       family, user: user, fire_progress: @fire_progress, savings_rate: @savings_rate, balance_sheet: balance_sheet
     )
-    @tax_users = family.users.order(:created_at)
-    @tax_profiles = @tax_users.index_with { |tax_user| family.tax_profiles.find_or_initialize_by(user: tax_user) }
-    @data_confidence = FinancialPlanning::DataConfidence.new(family, user: user)
-    @tax_readiness = FinancialPlanning::TaxReadiness.new(family, user: user, data_confidence: @data_confidence)
+    @tax_users = family.users.order(:created_at).to_a
+    profiles_by_user_id = family.tax_profiles.index_by(&:user_id)
+    @tax_profiles = @tax_users.index_with do |tax_user|
+      profiles_by_user_id[tax_user.id] || family.tax_profiles.build(user: tax_user)
+    end
     @tradebook_accounts = family.accounts.visible
       .accessible_by(user)
       .where(accountable_type: %w[Investment Crypto])

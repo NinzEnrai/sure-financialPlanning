@@ -6,8 +6,15 @@ class ExchangeRateTest < ActiveSupport::TestCase
 
   setup do
     @provider = mock
+    Current.exchange_rates = {}
+    Current.exchange_rate_batches = {}
 
     ExchangeRate.stubs(:provider).returns(@provider)
+  end
+
+  teardown do
+    Current.exchange_rates = nil
+    Current.exchange_rate_batches = nil
   end
 
   test "finds rate in DB" do
@@ -20,6 +27,36 @@ class ExchangeRateTest < ActiveSupport::TestCase
                                               to: existing_rate.to_currency,
                                               date: existing_rate.date
                                             )
+  end
+
+  test "reuses a rate within the same request" do
+    rate = exchange_rates(:one)
+    ExchangeRate.expects(:find_or_fetch_rate_uncached).once.returns(rate)
+
+    2.times do
+      assert_equal rate, ExchangeRate.find_or_fetch_rate(
+        from: rate.from_currency, to: rate.to_currency, date: rate.date
+      )
+    end
+  end
+
+  test "reuses a batch of rates within the same request" do
+    ExchangeRate.expects(:rates_for_uncached).once.returns({ "EUR" => 1.2 })
+
+    2.times do
+      assert_equal({ "EUR" => 1.2 }, ExchangeRate.rates_for([ "EUR" ], to: "USD", date: Date.current))
+    end
+  end
+
+  test "does not use the request cache when cache is false" do
+    rate = exchange_rates(:one)
+    ExchangeRate.expects(:find_or_fetch_rate_uncached).twice.returns(rate)
+
+    2.times do
+      assert_equal rate, ExchangeRate.find_or_fetch_rate(
+        from: rate.from_currency, to: rate.to_currency, date: rate.date, cache: false
+      )
+    end
   end
 
   test "fetches rate from provider without cache" do

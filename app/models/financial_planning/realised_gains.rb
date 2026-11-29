@@ -40,12 +40,13 @@ class FinancialPlanning::RealisedGains
 
   # `account_ids:` scopes the engine to one owner's accounts; nil means every
   # visible account in the family (the family-wide view).
-  def initialize(family, user: nil, as_of: Date.current, account_ids: nil, tax_lots: nil)
+  def initialize(family, user: nil, as_of: Date.current, account_ids: nil, tax_lots: nil, tax_readiness: nil)
     @family = family
     @user = user || Current.user
     @as_of = as_of.to_date
     @account_ids_override = account_ids
     @tax_lots = tax_lots
+    @tax_readiness = tax_readiness
   end
 
   def rows
@@ -178,7 +179,7 @@ class FinancialPlanning::RealisedGains
     end
 
     def readiness
-      @readiness ||= FinancialPlanning::TaxReadiness.new(family, user: user)
+      @readiness ||= @tax_readiness || FinancialPlanning::TaxReadiness.new(family, user: user)
     end
 
     def engine

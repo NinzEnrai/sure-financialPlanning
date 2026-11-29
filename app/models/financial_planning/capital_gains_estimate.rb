@@ -33,10 +33,12 @@ class FinancialPlanning::CapitalGainsEstimate
 
   attr_reader :family, :user, :as_of
 
-  def initialize(family, user: nil, as_of: Date.current)
+  def initialize(family, user: nil, as_of: Date.current, tax_readiness: nil, tax_lots: nil)
     @family = family
     @user = user || Current.user
     @as_of = as_of.to_date
+    @tax_readiness = tax_readiness
+    @tax_lots = tax_lots
   end
 
   def estimates
@@ -74,7 +76,8 @@ class FinancialPlanning::CapitalGainsEstimate
   private
     def build_estimate(owner_id, account_ids)
       gains = FinancialPlanning::RealisedGains.new(
-        family, user: user, as_of: as_of, account_ids: account_ids
+        family, user: user, as_of: as_of, account_ids: account_ids,
+        tax_lots: shared_tax_lots_for(account_ids), tax_readiness: readiness
       )
       short = gains.short_term_gain.to_d
       long = gains.long_term_gain.to_d
@@ -118,6 +121,17 @@ class FinancialPlanning::CapitalGainsEstimate
       visible_accounts.group_by(&:owner_id).transform_values { |accounts| accounts.map(&:id) }
     end
 
+    # The controller already builds a family-wide FIFO engine for the other
+    # tax cards. Reuse it when the owner's accounts are exactly that same set;
+    # with two owners each needs its own scope, so this stays a no-op then.
+    def shared_tax_lots_for(account_ids)
+      return nil unless @tax_lots
+
+      owner_ids = account_ids.map(&:to_s).sort
+      engine_ids = @tax_lots.account_ids.map(&:to_s).sort
+      owner_ids == engine_ids ? @tax_lots : nil
+    end
+
     def owners
       @owners ||= User.where(id: visible_accounts.distinct.pluck(:owner_id).compact).index_by(&:id)
     end
@@ -129,6 +143,6 @@ class FinancialPlanning::CapitalGainsEstimate
     end
 
     def readiness
-      @readiness ||= FinancialPlanning::TaxReadiness.new(family, user: user)
+      @readiness ||= @tax_readiness || FinancialPlanning::TaxReadiness.new(family, user: user)
     end
 end

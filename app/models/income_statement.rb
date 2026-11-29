@@ -150,11 +150,19 @@ class IncomeStatement
     daily_expense_by_category(period).map(&:category_id).uniq
   end
 
+  # Shared cards often ask for the same period repeatedly (month, year to date,
+  # 12-month trailing window). Memoise by period and account set so one request
+  # builds each aggregate once; the statement object is already shared by the
+  # planning controller.
   def totals_for(period, account_ids: nil)
+    key = [ period.start_date, period.end_date, account_ids&.map(&:to_s)&.sort ]
+    @totals_for_by_period ||= {}
+    return @totals_for_by_period[key] if @totals_for_by_period.key?(key)
+
     scope = family.transactions.visible.excluding_pending.in_period(period)
     scope = scope.where(entries: { account_id: account_ids }) if account_ids.present?
 
-    totals(transactions_scope: scope, date_range: period.date_range)
+    @totals_for_by_period[key] = totals(transactions_scope: scope, date_range: period.date_range)
   end
 
   # Cash invested (SIPs, transfers into brokerage/crypto accounts, round-ups)

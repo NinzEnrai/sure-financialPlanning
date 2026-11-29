@@ -27,11 +27,12 @@ class FinancialPlanning::TaxHarvesting
 
   attr_reader :family, :user, :as_of
 
-  def initialize(family, user: nil, as_of: Date.current, tax_lots: nil)
+  def initialize(family, user: nil, as_of: Date.current, tax_lots: nil, capital_gains: nil)
     @family = family
     @user = user || Current.user
     @as_of = as_of.to_date
     @tax_lots = tax_lots
+    @capital_gains = capital_gains
   end
 
   def candidates
@@ -108,7 +109,7 @@ class FinancialPlanning::TaxHarvesting
     end
 
     def estimate
-      @estimate ||= FinancialPlanning::CapitalGainsEstimate.new(family, user: user, as_of: as_of)
+      @estimate ||= @capital_gains || FinancialPlanning::CapitalGainsEstimate.new(family, user: user, as_of: as_of)
     end
 
     def build_candidate(security, security_lots)

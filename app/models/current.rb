@@ -3,6 +3,8 @@ class Current < ActiveSupport::CurrentAttributes
 
   attribute :session
   attribute :latest_sync_by_syncable, :latest_completed_sync_by_syncable, :syncing_by_syncable
+  attribute :exchange_rates
+  attribute :exchange_rate_batches
 
   delegate :family, to: :user, allow_nil: true
 

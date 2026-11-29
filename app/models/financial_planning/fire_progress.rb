@@ -9,11 +9,13 @@ class FinancialPlanning::FireProgress
 
   attr_reader :family, :user
 
-  def initialize(family, user: nil, income_statement: nil, balance_sheet: nil)
+  def initialize(family, user: nil, income_statement: nil, balance_sheet: nil, savings_rate: nil, projector: nil)
     @family = family
     @user = user || Current.user
     @income_statement = income_statement
     @balance_sheet = balance_sheet
+    @savings_rate = savings_rate
+    @projector = projector
   end
 
   def current_net_worth
@@ -162,9 +164,10 @@ class FinancialPlanning::FireProgress
     # income, so a month that spent more than it earned doesn't silently
     # inflate the contribution used for the projection.
     def monthly_contribution
-      @monthly_contribution ||= FinancialPlanning::SavingsRate.new(
-        family, period: current_month_period, user: user
-      ).average_monthly_savings
+      @monthly_contribution ||= @savings_rate&.average_monthly_savings ||
+        FinancialPlanning::SavingsRate.new(
+          family, period: current_month_period, user: user
+        ).average_monthly_savings
     end
 
     def current_month_period
@@ -184,7 +187,7 @@ class FinancialPlanning::FireProgress
     end
 
     def simulator
-      @simulator ||= FinancialPlanning::WealthProjector.new(
+      @simulator ||= @projector || FinancialPlanning::WealthProjector.new(
         family,
         user: user,
         opening_balance: current_net_worth,

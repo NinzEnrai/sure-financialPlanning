@@ -1,6 +1,7 @@
 require "test_helper"
 
 class IncomeStatementTest < ActiveSupport::TestCase
+  include SqlQueryCapture
   include EntriesTestHelper
 
   setup do
@@ -18,6 +19,16 @@ class IncomeStatementTest < ActiveSupport::TestCase
     create_transaction(account: @checking_account, amount: 200, category: @groceries_category)
     create_transaction(account: @credit_card_account, amount: 300, category: @groceries_category)
     create_transaction(account: @credit_card_account, amount: 400, category: @groceries_category)
+  end
+
+  test "reuses totals for the same period and account scope" do
+    statement = families(:dylan_family).income_statement
+    period = Period.current_month
+
+    statement.totals_for(period)
+    queries = capture_sql_queries { statement.totals_for(period) }
+
+    assert_empty queries
   end
 
   test "a new statement invalidates daily series when the family currency changes" do

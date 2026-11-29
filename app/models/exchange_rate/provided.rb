@@ -11,7 +11,20 @@ module ExchangeRate::Provided
     # Maximum number of days to look back for a cached rate before calling the provider.
     NEAREST_RATE_LOOKBACK_DAYS = 5
 
+    # Request-scoped memo on top of the database/nearest/provider lookup. The
+    # planning page asks for the same pair/date from many cards; the query cache
+    # dedupes identical SQL, but not the method work and provider fallback.
     def find_or_fetch_rate(from:, to:, date: Date.current, cache: true)
+      return find_or_fetch_rate_uncached(from: from, to: to, date: date, cache: cache) unless cache
+
+      memo = Current.exchange_rates ||= {}
+      key = [ from, to, date ]
+      return memo[key] if memo.key?(key)
+
+      memo[key] = find_or_fetch_rate_uncached(from: from, to: to, date: date, cache: cache)
+    end
+
+    def find_or_fetch_rate_uncached(from:, to:, date: Date.current, cache: true)
       rate = find_by(from_currency: from, to_currency: to, date: date)
       return rate if rate.present?
 
@@ -61,6 +74,14 @@ module ExchangeRate::Provided
       unique_currencies = currencies.uniq
       return {} if unique_currencies.empty?
 
+      memo = Current.exchange_rate_batches ||= {}
+      key = [ unique_currencies.map(&:to_s).sort, to.to_s, date.to_s ]
+      return memo[key] if memo.key?(key)
+
+      memo[key] = rates_for_uncached(unique_currencies, to: to, date: date)
+    end
+
+    def rates_for_uncached(unique_currencies, to:, date:)
       # Batch-load exact-date matches in a single query
       exact_rates = where(from_currency: unique_currencies, to_currency: to, date: date)
                       .index_by(&:from_currency)

@@ -1682,3 +1682,17 @@ Fixes from the audit:
   per adapter instead of resolving it for every qualifying row.
 - No query semantics or displayed figures changed. Full Rails suite: 14,860
   runs, 0 failures.
+
+# 45. Wealth page consolidation and exchange-rate memoisation (2026-11-29)
+
+- Request-scoped memoisation for single and batch exchange-rate lookups; writes
+  clear the memo so a corrected rate is never stale within the same request.
+- IncomeStatement totals are remembered per period and account scope for the
+  length of a request.
+- FIRE reuses the page's SavingsRate and WealthProjector; tax cards share tax
+  readiness, the capital-gains estimate, preloaded tax profiles, and the
+  family-wide FIFO tax-lot engine when the owner's account set matches exactly.
+- Wealth page in the test environment measured 158 SQL queries after the work.
+- Full Rails suite: 14,864 runs, 94,493 assertions, 0 failures.
+- Wealth page screenshot: `tmp/wealth-page.png` (temporary artifact, not committed).
+- Changes not pushed until this consolidation is reviewed.
