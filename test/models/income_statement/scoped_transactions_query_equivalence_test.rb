@@ -40,7 +40,8 @@ class IncomeStatement::ScopedTransactionsQueryEquivalenceTest < ActiveSupport::T
 
     ExchangeRate.create! from_currency: "EUR", to_currency: "USD", date: 5.days.ago.to_date, rate: 2
     create_transaction(account: @eur, amount: 40, currency: "EUR", date: 5.days.ago.to_date)
-    create_transaction(account: @eur, amount: 10, currency: "EUR", date: 10.days.ago.to_date) # no rate row, falls back to 1
+    # No rate on this date; the nearest recorded EUR rate (5 days ago) applies.
+    create_transaction(account: @eur, amount: 10, currency: "EUR", date: 10.days.ago.to_date)
 
     create_transaction(account: @retirement, amount: 300, date: 5.days.ago.to_date) # tax-advantaged, excluded
     create_transaction(account: @unreported, amount: 45, date: 5.days.ago.to_date) # exclude_from_reports, excluded

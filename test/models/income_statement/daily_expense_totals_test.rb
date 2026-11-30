@@ -67,6 +67,24 @@ class IncomeStatement::DailyExpenseTotalsTest < ActiveSupport::TestCase
     assert_equal 100, daily_series.first.total
   end
 
+  test "converts at the nearest earlier rate when the day has no rate" do
+    eur_account = @family.accounts.create! name: "EUR Checking", currency: "EUR", balance: 1000, accountable: Depository.new
+    ExchangeRate.create! from_currency: "EUR", to_currency: @family.currency, date: 3.days.ago.to_date, rate: 2
+
+    create_transaction(account: eur_account, amount: 100, currency: "EUR", date: Date.current)
+
+    assert_equal 200, daily_series.first.total
+  end
+
+  test "converts at the next later rate when the entry predates every recorded rate" do
+    eur_account = @family.accounts.create! name: "EUR Checking", currency: "EUR", balance: 1000, accountable: Depository.new
+    ExchangeRate.create! from_currency: "EUR", to_currency: @family.currency, date: Date.current, rate: 2
+
+    create_transaction(account: eur_account, amount: 100, currency: "EUR", date: 5.days.ago.to_date)
+
+    assert_equal 200, daily_series.first.total
+  end
+
   test "returns days in chronological order" do
     create_transaction(account: @checking, amount: 10, date: Date.current)
     create_transaction(account: @checking, amount: 20, date: 3.days.ago.to_date)

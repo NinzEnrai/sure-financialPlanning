@@ -35,13 +35,33 @@ module IncomeStatement::ScopedTransactionsQuery
       "JOIN accounts a ON a.id = ae.account_id"
     end
 
+    # The nearest recorded rate, preferring one on or before the entry date and
+    # falling back to the next later rate (weekends, holidays and providers that
+    # publish only trading days have no exact-date row). This mirrors the
+    # balance-sheet series query, so a report total and the chart behind it use
+    # the same rate. A pair with no recorded rate at all still falls back to 1
+    # in converted_amount_sql; ExchangeRate::Importer backfills gaps with the
+    # last known rate, so that case means the pair was never synced.
     def exchange_rates_join_sql
       <<~SQL.chomp
-        LEFT JOIN exchange_rates er ON (
-          er.date = ae.date AND
-          er.from_currency = ae.currency AND
-          er.to_currency = :target_currency
-        )
+        LEFT JOIN LATERAL (
+          SELECT COALESCE(
+            (SELECT rate.rate
+             FROM exchange_rates rate
+             WHERE rate.from_currency = ae.currency
+               AND rate.to_currency = :target_currency
+               AND rate.date <= ae.date
+             ORDER BY rate.date DESC
+             LIMIT 1),
+            (SELECT rate.rate
+             FROM exchange_rates rate
+             WHERE rate.from_currency = ae.currency
+               AND rate.to_currency = :target_currency
+               AND rate.date > ae.date
+             ORDER BY rate.date ASC
+             LIMIT 1)
+          ) AS rate
+        ) er ON TRUE
       SQL
     end
 

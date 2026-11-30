@@ -1,6 +1,7 @@
-# Verbatim copy of IncomeStatement::Totals as it existed on main before the
-# IncomeStatement::ScopedTransactionsQuery refactor (base commit 947fe832),
-# renamed so both implementations can run side by side.
+# Mirror of IncomeStatement::Totals kept as an independent SQL reference for
+# the IncomeStatement::ScopedTransactionsQuery refactor (base commit 947fe832),
+# with the later audit fixes to report scoping and exchange-rate selection
+# backported so both implementations can run side by side.
 # ScopedTransactionsQueryEquivalenceTest runs each refactored class and its
 # legacy counterpart over the same data and option matrix and asserts
 # identical results. Delete once the refactor is merged and trusted.
@@ -74,11 +75,24 @@ class LegacyIncomeStatementTotals
         JOIN entries ae ON ae.entryable_id = at.id AND ae.entryable_type = 'Transaction'
         JOIN accounts a ON a.id = ae.account_id
         LEFT JOIN categories c ON c.id = at.category_id
-        LEFT JOIN exchange_rates er ON (
-          er.date = ae.date AND
-          er.from_currency = ae.currency AND
-          er.to_currency = :target_currency
-        )
+        LEFT JOIN LATERAL (
+          SELECT COALESCE(
+            (SELECT rate.rate
+             FROM exchange_rates rate
+             WHERE rate.from_currency = ae.currency
+               AND rate.to_currency = :target_currency
+               AND rate.date <= ae.date
+             ORDER BY rate.date DESC
+             LIMIT 1),
+            (SELECT rate.rate
+             FROM exchange_rates rate
+             WHERE rate.from_currency = ae.currency
+               AND rate.to_currency = :target_currency
+               AND rate.date > ae.date
+             ORDER BY rate.date ASC
+             LIMIT 1)
+          ) AS rate
+        ) er ON TRUE
         WHERE at.kind NOT IN (#{budget_excluded_kinds_sql})
           AND ae.excluded = false
           AND a.family_id = :family_id
@@ -103,11 +117,24 @@ class LegacyIncomeStatementTotals
         JOIN entries ae ON ae.entryable_id = at.id AND ae.entryable_type = 'Transaction'
         JOIN accounts a ON a.id = ae.account_id
         LEFT JOIN categories c ON c.id = at.category_id
-        LEFT JOIN exchange_rates er ON (
-          er.date = ae.date AND
-          er.from_currency = ae.currency AND
-          er.to_currency = :target_currency
-        )
+        LEFT JOIN LATERAL (
+          SELECT COALESCE(
+            (SELECT rate.rate
+             FROM exchange_rates rate
+             WHERE rate.from_currency = ae.currency
+               AND rate.to_currency = :target_currency
+               AND rate.date <= ae.date
+             ORDER BY rate.date DESC
+             LIMIT 1),
+            (SELECT rate.rate
+             FROM exchange_rates rate
+             WHERE rate.from_currency = ae.currency
+               AND rate.to_currency = :target_currency
+               AND rate.date > ae.date
+             ORDER BY rate.date ASC
+             LIMIT 1)
+          ) AS rate
+        ) er ON TRUE
         WHERE at.kind NOT IN (#{budget_excluded_kinds_sql})
           AND (
             at.investment_activity_label IS NULL
