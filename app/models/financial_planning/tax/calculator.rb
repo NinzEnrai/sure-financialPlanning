@@ -160,7 +160,10 @@ module FinancialPlanning
           # 44ADA is only available up to 75 lakh of receipts. Above that the
           # 50% deemed rate cannot be assumed; without expense records the
           # conservative estimate uses the full receipts and warns the owner.
-          receipts <= 75_00_000.to_d ? receipts * 0.5.to_d : receipts
+          deemed = receipts <= 75_00_000.to_d ? receipts * 0.5.to_d : receipts
+          # Other business income is separate from the presumptive profession's
+          # deemed income; replacing it would silently drop the entered amount.
+          input[:business_income] + deemed
         end
 
         def old_deductions

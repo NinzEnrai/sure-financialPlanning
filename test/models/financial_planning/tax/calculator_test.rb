@@ -172,6 +172,13 @@ class FinancialPlanning::Tax::CalculatorTest < ActiveSupport::TestCase
     assert_includes result[:warnings], "presumptive_cap"
   end
 
+  test "44ADA deemed income is added to other business income" do
+    result = calculate(professional_receipts: 10_00_000, business_income: 3_00_000)
+
+    # 10,00,000 deemed at 50% plus the 3,00,000 entered separately.
+    assert_equal 8_00_000.to_d, result[:new][:business_income]
+  end
+
   test "44ADA at the 75 lakh cap still gets the 50% deemed rate" do
     result = calculate(professional_receipts: 75_00_000)
 
