@@ -42,6 +42,7 @@ module FinancialPlanning
             dearness_allowance: dec(values[:dearness_allowance]),
             hra_received: dec(values[:hra_received]),
             rent_paid: dec(values[:rent_paid]),
+            declared_hra_exemption: dec(values[:declared_hra_exemption]),
             metro: truthy?(values[:metro]),
             age_band: normalize_age_band(values[:age_band]),
             resident: values.key?(:resident) ? truthy?(values[:resident]) : true,
@@ -190,7 +191,23 @@ module FinancialPlanning
             percent = input[:metro] ? 50.to_d : 40.to_d
 
             if basic_da.zero? || hra.zero? || rent.zero?
-              { exemption: 0.to_d, limiting_factor: nil, basic_da: basic_da }
+              # Without the salary and rent inputs there is no statutory HRA
+              # calculation to do. The tax profile can still carry the
+              # exemption the household actually claimed; using it here stops
+              # the estimate from reporting zero and understating the
+              # old-regime benefit the profile card already shows.
+              declared = input[:declared_hra_exemption]
+              # The declared figure is what the household actually claimed, but
+              # an exemption can never exceed the HRA it exempts or the rent it
+              # covers, so cap it by whichever of those limbs were entered.
+              declared = [ declared, hra ].min if hra.positive?
+              declared = [ declared, rent ].min if rent.positive?
+
+              if declared.positive?
+                { exemption: declared, limiting_factor: :declared, basic_da: basic_da }
+              else
+                { exemption: 0.to_d, limiting_factor: nil, basic_da: basic_da }
+              end
             else
               rent_limb = [ rent - (basic_da * 0.10.to_d), 0.to_d ].max
               salary_limb = basic_da * percent / 100

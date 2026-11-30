@@ -64,6 +64,43 @@ class FinancialPlanning::Tax::CalculatorTest < ActiveSupport::TestCase
     assert_equal :rent_minus_10_percent, result[:hra][:limiting_factor]
   end
 
+  test "uses the declared HRA exemption when there are no salary and rent inputs" do
+    result = calculate(gross_salary: 18_00_000, declared_hra_exemption: 2_00_000)
+
+    assert_equal 200_000.to_d, result[:hra][:exemption]
+    assert_equal :declared, result[:hra][:limiting_factor]
+    assert_equal 200_000.to_d, result[:old][:hra_exemption]
+    assert_equal 0.to_d, result[:new][:hra_exemption]
+  end
+
+  test "a declared HRA exemption is capped by the limbs the user did enter" do
+    result = calculate(
+      gross_salary: 18_00_000,
+      hra_received: 3_60_000,
+      rent_paid: 4_20_000,
+      declared_hra_exemption: 5_00_000
+    )
+
+    # Basic + DA is missing so the statutory calculation cannot run, but the
+    # exemption can never exceed the HRA actually received.
+    assert_equal 360_000.to_d, result[:hra][:exemption]
+    assert_equal :declared, result[:hra][:limiting_factor]
+  end
+
+  test "the statutory HRA calculation wins over the declared figure" do
+    result = calculate(
+      gross_salary: 18_00_000,
+      basic_salary: 9_00_000,
+      hra_received: 3_60_000,
+      rent_paid: 4_20_000,
+      metro: true,
+      declared_hra_exemption: 5_00_000
+    )
+
+    assert_equal 330_000.to_d, result[:hra][:exemption]
+    assert_equal :rent_minus_10_percent, result[:hra][:limiting_factor]
+  end
+
   test "section 44ADA treats half of professional receipts as income" do
     result = calculate(professional_receipts: 20_00_000)
 

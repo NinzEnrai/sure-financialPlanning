@@ -150,6 +150,7 @@ en:
       none: Add Basic + DA, HRA received and rent paid to see the HRA exemption.
       exemption: Exempt HRA
       basic_da: Basic + DA
+      declared_note: From the HRA exemption declared on your tax profile, because the calculator has no HRA received / rent paid inputs.
       limiting_factor: Limited by
       factors:
         actual_hra: Actual HRA received

@@ -152,6 +152,7 @@ class TaxCalculatorController < ApplicationController
         dearness_allowance: @profile.dearness_allowance,
         hra_received: @profile.hra_received,
         rent_paid: @profile.rent_paid,
+        declared_hra_exemption: @profile.hra_exemption,
         metro: @profile.metro,
         age_band: @profile.age_band,
         resident: @profile.resident,

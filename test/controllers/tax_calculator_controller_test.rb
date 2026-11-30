@@ -42,6 +42,24 @@ class TaxCalculatorControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Old regime"
   end
 
+  test "uses the HRA exemption declared on the profile when rent inputs are empty" do
+    patch tax_calculator_url, params: {
+      tax_profile: {
+        financial_year: "2026-27",
+        age_band: "below_60",
+        resident: "1",
+        gross_salary: "1800000",
+        hra_exemption: "200000"
+      }
+    }
+
+    assert_redirected_to tax_calculator_url
+    follow_redirect!
+
+    assert_response :success
+    assert_includes response.body, I18n.t("tax_calculator.hra.declared_note")
+  end
+
   test "rejects a negative calculator amount" do
     patch tax_calculator_url, params: {
       tax_profile: { financial_year: "2026-27", gross_salary: "-100000" }

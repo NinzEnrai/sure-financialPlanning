@@ -245,8 +245,12 @@
             <% hra = @result[:hra] %>
             <% if hra[:exemption].positive? %>
               <p class="text-2xl font-semibold text-primary tabular-nums"><%= tax_money(hra[:exemption]) %></p>
-              <p class="text-xs text-secondary"><%= t("tax_calculator.hra.basic_da") %>: <%= tax_money(hra[:basic_da]) %></p>
-              <% if hra[:limiting_factor] %>
+              <% if hra[:basic_da].positive? %>
+                <p class="text-xs text-secondary"><%= t("tax_calculator.hra.basic_da") %>: <%= tax_money(hra[:basic_da]) %></p>
+              <% end %>
+              <% if hra[:limiting_factor] == :declared %>
+                <p class="text-xs text-secondary"><%= t("tax_calculator.hra.declared_note") %></p>
+              <% elsif hra[:limiting_factor] %>
                 <p class="text-xs text-secondary"><%= t("tax_calculator.hra.limiting_factor") %>: <%= tax_hra_limiting_factor(hra[:limiting_factor]) %></p>
               <% end %>
             <% else %>
