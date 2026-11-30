@@ -37,6 +37,37 @@ class Portfolio::MoneyWeightedReturnTest < ActiveSupport::TestCase
     assert_equal 3, subject.flows.size
   end
 
+  test "a foreign-currency trade converts at the nearest recorded rate" do
+    traded_on = 10.days.ago.to_date
+    ExchangeRate.create!(
+      from_currency: "EUR",
+      to_currency: "USD",
+      date: traded_on - 2.days,
+      rate: 2
+    )
+
+    # A provider can write a EUR entry on a USD portfolio; it must convert at a
+    # real rate rather than silently at 1:1.
+    @brokerage.entries.create!(
+      name: "EUR buy",
+      date: traded_on,
+      amount: 500,
+      currency: "EUR",
+      entryable: Trade.new(
+        qty: 5,
+        price: 100,
+        fee: 0,
+        currency: "EUR",
+        security: create_portfolio_security,
+        investment_activity_label: "Buy"
+      )
+    )
+
+    subject = money_weighted_return(closing_value: 2000, as_of: Date.current)
+
+    assert_equal -1000.to_d, subject.flows.first[1]
+  end
+
   test "the rate is the rate Xirr gives for the same series" do
     create_portfolio_trade(account: @brokerage, qty: 10, price: 100, date: 2.years.ago.to_date)
     create_portfolio_trade(account: @brokerage, qty: -5, price: 150, date: 1.year.ago.to_date)

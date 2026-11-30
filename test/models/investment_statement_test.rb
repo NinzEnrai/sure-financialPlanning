@@ -597,6 +597,58 @@ class InvestmentStatementTest < ActiveSupport::TestCase
     assert_equal Money.new(110, "USD"), totals.dividends
   end
 
+  test "totals use the nearest recorded rate when the entry's day has none" do
+    period = Period.custom(start_date: Date.current.beginning_of_month, end_date: Date.current.end_of_month)
+    account = create_investment_account(balance: 500, currency: "EUR")
+
+    ExchangeRate.create!(
+      from_currency: "EUR",
+      to_currency: "USD",
+      date: period.start_date - 3.days,
+      rate: 2
+    )
+    create_income_trade(account: account, label: "Dividend", amount: 100, date: period.start_date)
+
+    totals = @statement.totals(period: period)
+
+    # EUR 100 at the nearest rate, not the old 1:1 fallback.
+    assert_equal Money.new(200, "USD"), totals.dividends
+  end
+
+  test "period_return_trend converts balances at the nearest recorded rate" do
+    account = create_investment_account(balance: 10_500, currency: "EUR")
+    period = Period.custom(start_date: Date.current.beginning_of_month, end_date: Date.current)
+
+    ExchangeRate.create!(
+      from_currency: "EUR",
+      to_currency: "USD",
+      date: period.date_range.begin - 3.days,
+      rate: 2
+    )
+    # Only balance rows: the statement has no trades to derive the account from.
+    account.balances.create!(
+      date: period.date_range.begin - 1.day,
+      balance: 5_000,
+      currency: "EUR",
+      start_non_cash_balance: 5_000,
+      net_market_flows: 0
+    )
+    account.balances.create!(
+      date: period.date_range.begin,
+      balance: 5_000,
+      currency: "EUR",
+      start_non_cash_balance: 5_000,
+      net_market_flows: 500
+    )
+
+    trend = @statement.period_return_trend(period: period)
+
+    assert_not_nil trend
+    # 500 EUR of market flow at the nearest 2.0 rate = 1000 USD over a 10,000 USD start.
+    assert_in_delta 1_000, trend.value.amount, 1
+    assert_in_delta 10.0, trend.percent, 0.1
+  end
+
   test "total_dividends and total_interest expose all-time income" do
     account = create_investment_account(balance: 500)
 

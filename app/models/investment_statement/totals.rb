@@ -62,7 +62,9 @@ class InvestmentStatement::Totals
     # relying on qty: 0 to keep the buckets disjoint. Without this guard such
     # a row would be counted twice: once by direction and once as income.
     #
-    # Missing FX rates preserve InvestmentStatement's existing 1:1 fallback.
+    # FX converts at the nearest recorded rate (see
+    # ExchangeRate.nearest_rate_join_sql); only a pair with no recorded rate at
+    # all falls back to 1:1, as it does elsewhere in the app.
     #
     # account_ids is already scoped to the family's visible (draft/active)
     # investment accounts, so the query trusts that input and skips a join back
@@ -83,11 +85,11 @@ class InvestmentStatement::Totals
         FROM entries
         LEFT JOIN trades ON trades.id = entries.entryable_id AND entries.entryable_type = 'Trade'
         LEFT JOIN transactions ON transactions.id = entries.entryable_id AND entries.entryable_type = 'Transaction'
-        LEFT JOIN exchange_rates er ON (
-          er.date = entries.date AND
-          er.from_currency = entries.currency AND
-          er.to_currency = :target_currency
-        )
+        #{ExchangeRate.nearest_rate_join_sql(
+          on_date: "entries.date",
+          from_currency: "entries.currency",
+          to_currency: ":target_currency"
+        )}
         WHERE entries.account_id IN (:account_ids)
           AND entries.date BETWEEN :start_date AND :end_date
           AND entries.excluded = false

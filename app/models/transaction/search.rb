@@ -236,8 +236,12 @@ class Transaction::Search
                   )
                   .joins(
                     ActiveRecord::Base.sanitize_sql_array([
-                      "LEFT JOIN exchange_rates er ON (er.date = entries.date AND er.from_currency = entries.currency AND er.to_currency = ?)",
-                      family.currency
+                      ExchangeRate.nearest_rate_join_sql(
+                        on_date: "entries.date",
+                        from_currency: "entries.currency",
+                        to_currency: ":currency"
+                      ),
+                      { currency: family.currency }
                     ])
                   )
                   .take

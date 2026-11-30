@@ -24,6 +24,36 @@ class ExchangeRate < ApplicationRecord
     false
   end
 
+  # SQL fragment for report queries: joins the nearest recorded rate for a
+  # currency pair, preferring the most recent rate on or before `on_date` and
+  # falling back to the next later one (weekends, holidays and providers that
+  # only publish trading days have no exact-date row). The joined table exposes
+  # one column, `rate`; callers pair it with COALESCE(site.rate, 1) where only
+  # the app's last-resort fallback applies (a pair with no recorded rate at all).
+  #
+  # The three column arguments are SQL expressions supplied by the caller —
+  # column references, literals or named bind parameters such as ":currency" —
+  # never user input. The method exists so every report converts foreign money
+  # the same way instead of drifting between exact-date and nearest-rate rules.
+  def self.nearest_rate_join_sql(on_date:, from_currency:, to_currency:, as: "er")
+    <<~SQL.squish
+      LEFT JOIN LATERAL (
+        SELECT COALESCE(
+          (SELECT previous.rate FROM exchange_rates previous
+           WHERE previous.from_currency = #{from_currency}
+             AND previous.to_currency = #{to_currency}
+             AND previous.date <= #{on_date}
+           ORDER BY previous.date DESC LIMIT 1),
+          (SELECT following.rate FROM exchange_rates following
+           WHERE following.from_currency = #{from_currency}
+             AND following.to_currency = #{to_currency}
+             AND following.date > #{on_date}
+           ORDER BY following.date ASC LIMIT 1)
+        ) AS rate
+      ) #{as} ON TRUE
+    SQL
+  end
+
   private
     def clear_request_exchange_rates
       if defined?(Current)

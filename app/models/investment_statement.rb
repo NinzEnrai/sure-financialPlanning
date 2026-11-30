@@ -178,11 +178,11 @@ class InvestmentStatement
           SELECT COALESCE(SUM(b.net_market_flows * COALESCE(er.rate, 1)), 0)
           FROM balances b
           JOIN accounts a ON a.id = b.account_id
-          LEFT JOIN exchange_rates er ON (
-            er.date = b.date
-            AND er.from_currency = b.currency
-            AND er.to_currency = :currency
-          )
+          #{ExchangeRate.nearest_rate_join_sql(
+            on_date: "b.date",
+            from_currency: "b.currency",
+            to_currency: ":currency"
+          )}
           WHERE a.id IN (:account_ids)
             AND a.family_id = :family_id
             AND a.status IN ('draft', 'active')
@@ -203,18 +203,19 @@ class InvestmentStatement
     # Single query for all accounts' most recent pre-period balance (strict < to avoid
     # double-counting the first day's net_market_flows in both the denominator and absolute_return).
     # FX conversion is done in SQL (matching absolute_return) so balance rows whose currency
-    # differs from the account's current currency (e.g. after a currency change) are still picked up.
+    # differs from the account's current currency (e.g. after a currency change) are still picked up;
+    # each snapshot converts at the nearest rate for its own date, like the flows that follow it.
     start_value = ActiveRecord::Base.connection.select_value(
       ActiveRecord::Base.sanitize_sql_array([
         <<~SQL.squish,
           SELECT COALESCE(SUM(b.end_balance * COALESCE(er.rate, 1)), 0)
           FROM accounts a
           INNER JOIN balances b ON b.account_id = a.id
-          LEFT JOIN exchange_rates er ON (
-            er.date = :period_start
-            AND er.from_currency = b.currency
-            AND er.to_currency = :currency
-          )
+          #{ExchangeRate.nearest_rate_join_sql(
+            on_date: "b.date",
+            from_currency: "b.currency",
+            to_currency: ":currency"
+          )}
           INNER JOIN (
             SELECT b2.account_id, MAX(b2.date) AS max_date
             FROM balances b2

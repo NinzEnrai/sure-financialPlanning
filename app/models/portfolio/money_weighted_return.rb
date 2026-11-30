@@ -100,11 +100,11 @@ class Portfolio::MoneyWeightedReturn
       basis == :external ? external_cash_flows : trade_cash_flows
     end
 
-    # One query for the whole series. FX is joined on the entry's own date, the
-    # same way InvestmentStatement::Totals does it, so a EUR trade in a USD
-    # portfolio is converted at the rate for the day it happened rather than
-    # today's. COALESCE(er.rate, 1) matches that reader's existing fallback
-    # rather than introducing a second, stricter policy inside one statement.
+    # One query for the whole series. FX converts at the nearest recorded rate
+    # for the entry's own date — the same rule as InvestmentStatement::Totals —
+    # so a EUR trade in a USD portfolio is converted at the rate for the day it
+    # happened (or the closest day with a rate) rather than today's. The 1:1
+    # fallback only applies when the pair has no recorded rate at all.
     def trade_cash_flows
       rows = ActiveRecord::Base.connection.select_all(
         ActiveRecord::Base.sanitize_sql_array([
@@ -115,11 +115,11 @@ class Portfolio::MoneyWeightedReturn
                    entries.amount * COALESCE(er.rate, 1) AS amount
             FROM entries
             INNER JOIN trades ON trades.id = entries.entryable_id AND entries.entryable_type = 'Trade'
-            LEFT JOIN exchange_rates er ON (
-              er.date = entries.date
-              AND er.from_currency = entries.currency
-              AND er.to_currency = :currency
-            )
+            #{ExchangeRate.nearest_rate_join_sql(
+              on_date: "entries.date",
+              from_currency: "entries.currency",
+              to_currency: ":currency"
+            )}
             WHERE entries.account_id IN (:account_ids)
               AND entries.date <= :as_of
               AND entries.excluded IS NOT TRUE
@@ -152,11 +152,11 @@ class Portfolio::MoneyWeightedReturn
                    entries.date AS entry_date,
                    entries.amount * COALESCE(er.rate, 1) AS amount
             FROM entries
-            LEFT JOIN exchange_rates er ON (
-              er.date = entries.date
-              AND er.from_currency = entries.currency
-              AND er.to_currency = :currency
-            )
+            #{ExchangeRate.nearest_rate_join_sql(
+              on_date: "entries.date",
+              from_currency: "entries.currency",
+              to_currency: ":currency"
+            )}
             WHERE entries.account_id IN (:account_ids)
               AND entries.date <= :as_of
               AND entries.excluded IS NOT TRUE

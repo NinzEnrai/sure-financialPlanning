@@ -434,6 +434,28 @@ class Transaction::SearchTest < ActiveSupport::TestCase
     assert_equal Money.new(0, "USD"), totals.income_money
   end
 
+  test "totals use the nearest recorded rate when the entry's date has none" do
+    ExchangeRate.create!(
+      from_currency: "EUR",
+      to_currency: "USD",
+      date: 3.days.ago.to_date,
+      rate: 2
+    )
+
+    create_transaction(
+      account: @checking_account,
+      amount: 100,
+      currency: "EUR",
+      kind: "standard",
+      date: Date.current
+    )
+
+    totals = Transaction::Search.new(@family).totals
+
+    # EUR 100 at the nearest (3-day-old) rate, not at 1:1.
+    assert_equal Money.new(200, "USD"), totals.expense_money
+  end
+
   test "totals respects category filters" do
     # Create transactions in different categories
     food_entry = create_transaction(

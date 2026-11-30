@@ -43,26 +43,11 @@ module IncomeStatement::ScopedTransactionsQuery
     # in converted_amount_sql; ExchangeRate::Importer backfills gaps with the
     # last known rate, so that case means the pair was never synced.
     def exchange_rates_join_sql
-      <<~SQL.chomp
-        LEFT JOIN LATERAL (
-          SELECT COALESCE(
-            (SELECT rate.rate
-             FROM exchange_rates rate
-             WHERE rate.from_currency = ae.currency
-               AND rate.to_currency = :target_currency
-               AND rate.date <= ae.date
-             ORDER BY rate.date DESC
-             LIMIT 1),
-            (SELECT rate.rate
-             FROM exchange_rates rate
-             WHERE rate.from_currency = ae.currency
-               AND rate.to_currency = :target_currency
-               AND rate.date > ae.date
-             ORDER BY rate.date ASC
-             LIMIT 1)
-          ) AS rate
-        ) er ON TRUE
-      SQL
+      ExchangeRate.nearest_rate_join_sql(
+        on_date: "ae.date",
+        from_currency: "ae.currency",
+        to_currency: ":target_currency"
+      )
     end
 
     # Investment activity rows that move money within a portfolio
