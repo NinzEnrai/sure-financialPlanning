@@ -24,7 +24,8 @@ class FinancialPlanning::CapitalGainsEstimate
 
   OwnerEstimate = Data.define(
     :owner, :realised_gains, :short_term, :long_term, :slab_gain, :exemption_used,
-    :short_term_taxable, :long_term_taxable, :slab_taxable, :carried_forward_loss, :unknown_count
+    :short_term_taxable, :long_term_taxable, :slab_taxable, :carried_forward_loss,
+    :unknown_count, :unconverted_count
   ) do
     def sales_count
       realised_gains.rows.size
@@ -73,6 +74,12 @@ class FinancialPlanning::CapitalGainsEstimate
     Money.new(total_taxable, family.currency)
   end
 
+  # Sales the RealisedGains engine could not convert to the family currency.
+  # They are excluded from the taxable figures, so the card has to say so.
+  def unconverted_count
+    estimates.sum(&:unconverted_count)
+  end
+
   private
     def build_estimate(owner_id, account_ids)
       gains = FinancialPlanning::RealisedGains.new(
@@ -119,7 +126,8 @@ class FinancialPlanning::CapitalGainsEstimate
         long_term_taxable: long_term_taxable,
         slab_taxable: slab_taxable,
         carried_forward_loss: short_loss_left + long_loss + slab_loss,
-        unknown_count: gains.unknown_count
+        unknown_count: gains.unknown_count,
+        unconverted_count: gains.unconverted_count
       )
     end
 

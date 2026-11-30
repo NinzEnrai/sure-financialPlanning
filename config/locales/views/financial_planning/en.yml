@@ -391,6 +391,9 @@ en:
       unknown:
         one: "%{count} sale has no purchase date and is excluded."
         other: "%{count} sales have no purchase date and are excluded."
+      unconverted:
+        one: "%{count} sale could not be converted to your currency and is excluded."
+        other: "%{count} sales could not be converted to your currency and are excluded."
       unassigned: Unassigned accounts
       footnote: An estimate for review by a chartered accountant — not a tax return. Domestic listed equity turns long-term after 365 days, foreign and unlisted shares after 730, and debt funds are slab-taxed; the Indian long-term exemption applies only to Indian households. Rates, surcharge, cess and filing deadlines are not computed.
     realised_gains:

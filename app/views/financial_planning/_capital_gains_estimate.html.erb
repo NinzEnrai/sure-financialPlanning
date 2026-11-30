@@ -23,6 +23,10 @@
       <p class="text-xs text-secondary"><%= t(".taxable_hint") %></p>
     </div>
 
+    <% if estimate.unconverted_count.positive? %>
+      <p class="text-xs text-warning"><%= t(".unconverted", count: estimate.unconverted_count) %></p>
+    <% end %>
+
     <ul class="divide-y divide-subdued">
       <% estimate.estimates.each do |person| %>
         <% next unless person.sales_count.positive? || person.unknown_count.positive? %>

@@ -155,6 +155,23 @@ class FinancialPlanning::CapitalGainsEstimateTest < ActiveSupport::TestCase
     assert_not build_estimate.any?
   end
 
+  test "reports sales it could not convert instead of hiding them" do
+    ExchangeRate.stubs(:find_or_fetch_rate).returns(nil)
+
+    eur_account = create_portfolio_account(@family, balance: 0, currency: "EUR")
+    eur_account.update!(owner: @admin)
+    trade(account: eur_account, qty: 10, price: 100, date: 2.years.ago.to_date)
+    trade(account: eur_account, qty: -10, price: 200, date: 1.month.ago.to_date)
+
+    estimate = build_estimate
+    admin = estimate.estimates.find { |person| person.owner == @admin }
+
+    assert_equal 1, admin.unconverted_count
+    assert_equal 1, estimate.unconverted_count
+    assert estimate.any?, "an unconverted sale means the year had sales"
+    assert_in_delta 0, estimate.total_taxable, 0.01
+  end
+
   private
     def build_estimate
       FinancialPlanning::CapitalGainsEstimate.new(@family, user: @admin)

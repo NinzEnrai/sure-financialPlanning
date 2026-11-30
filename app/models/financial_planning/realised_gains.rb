@@ -138,8 +138,11 @@ class FinancialPlanning::RealisedGains
       .sum { |row| row.gain }.round(2)
   end
 
+  # A card with nothing convertible is not empty: the sale happened, it just
+  # could not be expressed in the family currency. Hiding it would understate
+  # the year's realised activity without any warning.
   def empty?
-    rows.empty? && unknown_count.zero?
+    rows.empty? && unknown_count.zero? && unconverted_count.zero?
   end
 
   def financial_year_label
