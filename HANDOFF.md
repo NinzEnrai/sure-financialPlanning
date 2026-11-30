@@ -6,16 +6,17 @@ Last updated: 2026-11-30 (Asia/Kolkata)
 
 - Repository: `/root/Sure-FinancialPlanning`
 - Branch: `main`
-- Working tree: clean
-- Latest code commit: `fa2e8847f` (this handoff update is the commit after it)
-- Full Rails suite at this commit: **14,912 runs, 94,609 assertions, 0 failures, 0 errors**
-- System tests at this commit: **330 runs, 1,744 assertions, 0 failures, 0 errors**
-- Brakeman: 0 warnings. RuboCop: every changed file clean.
-- `bin/rubocop` still reports 4 pre-existing offenses in `config/routes.rb`,
-  `test/controllers/depositories_controller_test.rb` and `test/models/tax_profile_test.rb`
-  (final-newline / class-body nits, not from these batches).
-- ERB lint still reports only the pre-existing missing trailing newline in
-  `app/views/tax_calculator/show.html.erb`.
+- Latest code commit: `e639c4409` (this handoff update is the commit after it)
+- Full Rails suite at this commit: **14,926 runs, 94,653 assertions, 0 failures, 0 errors, 38 skips**
+- System tests at this commit: **330 runs, 1,743 assertions, 1 flaky error** —
+  `PropertiesEditTest#test_can_persist_property_subtype` could not find the "Edit" button in the
+  full run but passed when rerun alone (1 run, 8 assertions, 0 failures). The previous clean run
+  at `fa2e8847f` was 330 runs / 1,744 assertions / 0 failures. Treat that test as flaky, not a
+  regression.
+- Brakeman: 0 warnings. RuboCop: every changed file clean; the suite still reports 3 pre-existing
+  offenses in `config/routes.rb` (1) and `test/controllers/depositories_controller_test.rb` (2).
+- ERB lint on the changed view: 0 errors. The pre-existing missing trailing newline in
+  `app/views/tax_calculator/show.html.erb` remains.
 - **Do not run the unit suite and the system suite concurrently** in this environment: six
   unit workers plus Chromium produce false failures (timing/DB pressure). Run them one after
   the other.
@@ -55,12 +56,51 @@ Bank alerts were importing with inverted signs. In this app:
 | `ce6028002` | Statement parsing takes the document's **first** "Account Number" (the statement's own, usually in the header) instead of the last match, which could be a beneficiary account and map the statement to the wrong Sure account. |
 | `fa2e8847f` | Investment-flow totals report contribution reversals with the right direction (negate the signed sum instead of ABS), so a period that only reverses a contribution shows money going back out. |
 
+## Fixes landed: third audit round (Hy4-preview reviewer, unlimited read-only)
+
+| Commit | Fix |
+| --- | --- |
+| `721156c53` | **High, regression from `4af33e087`.** Per-message failures now have their own rescue inside the mailbox loop. Because a failed check no longer advances the cursor, one unreadable message used to abort the batch and re-raise on every run, freezing the window and silently stopping all later bank alerts. Blank non-statement mail is skipped (promo/image-only inbox mail is not an error). |
+| `ef37a826e` | The transactions-page totals and the investment-statement totals caches now include `ExchangeRate.maximum(:updated_at)` and their version strings are bumped (`transaction_search_totals/v4`, `investments totals_query/v3`). Without this, figures converted before the nearest-rate deploy (or before a new rate landed) kept being served. |
+| `007960e76` | `TaxProfile#total_declared_deductions` now includes the parents' 80D bucket (stored in `calculator_inputs`), so the planning card and the calculator agree instead of showing 25,000 beside a 75,000 deduction. |
+| `518fdee3f` | `TaxReadiness` accepts `financial_year:` and the capital-gains prefill passes the profile's selected year. It previously always used the current FY, writing 2026-27 gains into a 2025-26 calculation. |
+| `eabddfaa8` | `BankStatement::OfflineParser.account_last3` now takes the **first** masked account reference, matching `account_last4` (the bug fixed in `ce6028002` had only fixed last4). |
+
+## Feature: duplicate detection when importing CSV transactions
+
+`e639c4409` adds it. When a CSV "Import transactions" is published, each row is compared with
+entries already in the target account:
+
+- same **account**, exact **signed amount** and **currency**, date within **±2 days** (a bank
+  export's posting date can differ from a provider's), and an **equivalent name** — case,
+  punctuation and repeated whitespace are ignored (`ProviderImportAdapter.normalized_import_name`);
+- provider-synced entries are included in the comparison, and a row that matches one is **skipped**
+  instead of creating a second copy. The provider row is left untouched (no import lock, no rewrite);
+- a row that matches an entry already owned by an **earlier import** is also skipped, so uploading
+  the same file twice imports nothing new;
+- a row that matches a plain **manual** entry still updates that entry as before (category, tags,
+  notes, import link);
+- the number skipped is stored in `imports.skipped_duplicates_count` and shown on the completed
+  import screen ("N duplicate transactions were already in your ledger").
+
+Deliberately unchanged:
+
+- identical rows **within one CSV** still all import. Two identical vending-machine purchases on
+  the same day are legitimate and existing tests enshrine that behaviour; collapsing them would
+  delete real transactions.
+- **no automatic deletion of pre-existing duplicate ledger rows.** Removing historical entries is
+  destructive and needs a product decision (a preview-and-confirm cleanup could be built later).
+- statement/PDF imports already reconcile against existing entries (3-day window, provider entries
+  included) and were not changed.
+
+Deploy note: this adds one column, `imports.skipped_duplicates_count` (default 0). Run migrations.
+
 ## Remaining audit findings: status
 
-1. **IMAP skip — FIXED** (`edacc45c0`, plus `4af33e087` for failed fetches). Follow-up worth
-   doing: no UID high-water mark, so a first sync or one after a long outage re-reads the whole
-   window and marks fetched mail `\Seen`. A cursor column (last UID + UIDVALIDITY) and marking
-   only imported messages as seen would bound the work.
+1. **IMAP skip — FIXED** (`edacc45c0`, plus `4af33e087`, plus the per-message rescue in `721156c53`).
+   Follow-up worth doing: no UID high-water mark, so a first sync or one after a long outage
+   re-reads the whole window and marks fetched mail `\Seen`. A cursor column (last UID +
+   UIDVALIDITY) and marking only imported messages as seen would bound the work.
 2. **Missing FX silently becomes rate 1 — REPORT PATHS FIXED** (`d858aca99`, `e4bb7ac1e`).
    All report SQL now uses the nearest recorded rate. A pair with *no* recorded rate anywhere
    still converts at 1:1, and `ExchangeRate.rates_for` deliberately returns 1 with a log line
@@ -83,6 +123,20 @@ Bank alerts were importing with inverted signs. In this app:
    rows.
 10. **Annual review sparse history — FIXED** (`fb999fb10`).
 
+## Third-round findings investigated and deliberately NOT changed
+
+- **`Trade#converted_to_basis_currency` uses an exact-date rate** — NOT a bug. The method
+  carries an explicit comment defending exact-date matching (no parity fallback, no nearest-rate
+  lookback, absent/zero rate means "no figure"); the reviewer missed it. Keep as is.
+- **Lateral FX joins cost two index probes per row** — correctness verified, performance not
+  measured. Deferred until an `EXPLAIN ANALYZE` on a large family shows a problem; the cheapest
+  mitigation is bounding the backward look or pre-aggregating rates per date.
+- **`InvestmentStatement#period_return_trend` with no pre-period balance row** — flagged as
+  needing a fixture; not proven, left alone.
+- **`Budget::RolloverCalculator` household scoping** — flagged as unverified; needs a test that
+  shows the stored carry depends on the viewer before changing anything.
+- No IDOR / missing family scoping found; every controller sampled scopes through `Current.family`.
+
 ## Second-round findings investigated and deliberately NOT changed
 
 - **Emergency fund / debt summary / portfolio value convert a missing rate at 1** — this is
@@ -97,8 +151,6 @@ Bank alerts were importing with inverted signs. In this app:
 - **`RealisedGains` treats a listed debt ETF (fixed income, not `is_mutual_fund?`) as "other"
   rather than slab-taxed debt** — cannot be fixed from the current security metadata alone
   without misclassifying bonds; revisit with a proper asset-class rule.
-- **`TaxProfile#total_declared_deductions` shows the uncapped declared sum** while the
-  calculator caps each section — the card is labelled as declared inputs, not a tax figure.
 - **ABS on signed period totals in family/category stats** — only wrong if a whole
   classification's net total flips sign in a period; no fixture proves it.
 
@@ -114,30 +166,38 @@ bin/brakeman --no-pager --quiet
 ```
 
 The app uses Minitest, Mocha, VCR, Capybara/Selenium and Tailwind. Do not start a long-lived
-Rails server for normal work.
+Rails server for normal work. A single system test can be re-run directly with
+`RAILS_ENV=test bin/rails test test/system/<file>.rb`.
 
 ## Starting an audit model in this session
 
-`opencode-go/glm-5.3-flash` and `opencode-go/claude-haiku-5-5` are both listed by
-`list_subagent_models` and both worked via `subagent` this session. Spawn a read-only
-reviewer (no writes, no test runs) with a prompt that names `HANDOFF.md`, asks for
-severity / file:line / evidence / concrete fix / confidence, and requires findings to be
-verified against the current source. Both reviewers this session had at least one
-overstated finding, so verify before changing anything. An unlimited Haiku pass (no finding
-cap) was useful: it surfaced the 80D parents cap, the tax-harvesting FX-date error, the
-IMAP cursor-on-failure path and the statement account-number ordering.
+`opencode-go/claude-haiku-5-5`, `opencode-go/glm-5.3-flash` and `opencode-go/hy4-preview`
+work via `subagent` in this session. The opencode-go subscription catalogue exposes many more
+models (MiniMax-M3, DeepSeek V4 Pro, Kimi K2.7 Code, ...) but the profile's subagent model
+allow-list only admits those three, so other routes are rejected with "not allowed for this
+Session" unless the profile allow-list is extended and a new top-level session is started.
+
+Spawn a read-only reviewer (no writes, no test runs) with a prompt that names `HANDOFF.md`,
+asks for severity / file:line / evidence / concrete fix / confidence, and requires findings to
+be verified against the current source. All three reviewers this session had at least one
+overstated finding, so verify before changing anything. Hy4 preview (reasoning: high) caught the
+mailbox wedge regression introduced by our own cursor fix — a strong audit of the recent fix
+batch is worth the token cost.
 
 Worth a second look next time:
 
 - the "no rate at all" policy across planning cards and charts;
 - statement-email routing (finding 7) and the single signed Amount column (finding 9);
 - debt-ETF classification in realised gains once security metadata is reliable;
-- UID high-water mark for the IMAP poller.
+- UID high-water mark for the IMAP poller;
+- lateral FX join performance on a large family;
+- period-return trend / budget rollover scoping (both need a proof fixture first).
 
 ## Cautions
 
 - Do not trust reviewer findings blindly; earlier reviews contained at least one incorrect
-  surcharge claim and one incorrect import-protection claim.
+  surcharge claim, one incorrect import-protection claim and one incorrect "Trade exact-date rate
+  is a bug" claim (the comment defending it was already there).
 - Keep financial figures unchanged unless the bug is proven by a test/fixture.
 - Preserve family tenancy and account-sharing boundaries.
 - Do not include unrelated feature work in bug-fix commits.
