@@ -44,6 +44,7 @@ module FinancialPlanning
             rent_paid: dec(values[:rent_paid]),
             declared_hra_exemption: dec(values[:declared_hra_exemption]),
             metro: truthy?(values[:metro]),
+            parents_senior: truthy?(values[:parents_senior]),
             age_band: normalize_age_band(values[:age_band]),
             resident: values.key?(:resident) ? truthy?(values[:resident]) : true,
             other_income: dec(values[:other_income]),
@@ -56,6 +57,7 @@ module FinancialPlanning
             deductions: {
               section_80c: dec(values[:section_80c]),
               section_80d: dec(values[:section_80d]),
+              section_80d_parents: dec(values[:section_80d_parents]),
               section_nps: dec(values[:section_nps]),
               home_loan_interest: dec(values[:home_loan_interest]),
               section_80tta: dec(values[:section_80tta]),
@@ -164,7 +166,18 @@ module FinancialPlanning
         def old_deductions
           eighty_c = [ input[:deductions][:section_80c], config.deduction_limit(:section_80c_total) ].min
           nps = [ input[:deductions][:section_nps], config.deduction_limit(:section_80ccd_1b) ].min
-          health = [ input[:deductions][:section_80d], senior? ? config.deduction_limit(:section_80d, :self_senior) : config.deduction_limit(:section_80d, :self_below_60) ].min
+          # 80D has separate self/family and parents buckets with their own
+          # age-based caps (see the tax-rules doc), so one combined amount
+          # would silently drop the parents' premiums past the self cap.
+          self_health = [
+            input[:deductions][:section_80d],
+            config.deduction_limit(:section_80d, senior? ? :self_senior : :self_below_60)
+          ].min
+          parents_health = [
+            input[:deductions][:section_80d_parents],
+            config.deduction_limit(:section_80d, input[:parents_senior] ? :parents_senior : :parents_below_60)
+          ].min
+          health = self_health + parents_health
           home = [ input[:deductions][:home_loan_interest], config.deduction_limit(:section_24b_self_occupied) ].min
           savings_interest = [ input[:deductions][:section_80tta], senior? ? config.deduction_limit(:section_80ttb) : config.deduction_limit(:section_80tta) ].min
           other = input[:deductions][:other]
@@ -172,7 +185,7 @@ module FinancialPlanning
           employer_nps = [ input[:deductions][:employer_nps], basic_da * 0.10.to_d ].min
           total = eighty_c + nps + health + home + savings_interest + other + employer_nps
 
-          { detail: { section_80c: eighty_c, section_80d: health, section_nps: nps, home_loan_interest: home, section_80tta: savings_interest, employer_nps: employer_nps, other: other }, total: total }
+          { detail: { section_80c: eighty_c, section_80d: self_health, section_80d_parents: parents_health, section_nps: nps, home_loan_interest: home, section_80tta: savings_interest, employer_nps: employer_nps, other: other }, total: total }
         end
 
         def new_deductions

@@ -72,7 +72,8 @@ module FinancialPlanning
         def remaining_headroom
           [
             headroom_for(:section_80c_total, @profile.deductions_80c),
-            headroom_for(health_limit_keys, @profile.deductions_80d),
+            headroom_for(self_health_limit_keys, @profile.deductions_80d),
+            headroom_for(parents_health_limit_keys, @profile.deductions_80d_parents),
             headroom_for(:section_80ccd_1b, @profile.deductions_nps),
             headroom_for(:section_24b_self_occupied, @profile.home_loan_interest),
             headroom_for(savings_limit_key, @profile.section_80tta)
@@ -87,11 +88,19 @@ module FinancialPlanning
           end
         end
 
-        def health_limit_keys
+        def self_health_limit_keys
           if %w[age_60_79 age_80_plus].include?(@profile.age_band.to_s)
             [ :section_80d, :self_senior ]
           else
             [ :section_80d, :self_below_60 ]
+          end
+        end
+
+        def parents_health_limit_keys
+          if ActiveModel::Type::Boolean.new.cast(@profile.parents_senior)
+            [ :section_80d, :parents_senior ]
+          else
+            [ :section_80d, :parents_below_60 ]
           end
         end
 

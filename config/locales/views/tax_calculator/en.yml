@@ -35,7 +35,9 @@ en:
       ltcg_equity: Long-term listed-equity gain
       deductions_section: Old-regime deductions
       deductions_80c: 80C
-      deductions_80d: 80D
+      deductions_80d: 80D (self, spouse and children)
+      deductions_80d_parents: 80D (parents)
+      parents_senior: Parents are 60 or older
       deductions_nps: 80CCD(1B) NPS
       home_loan_interest: Home-loan interest (24b)
       section_80tta: 80TTA savings interest

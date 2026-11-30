@@ -107,6 +107,37 @@ class FinancialPlanning::Tax::CalculatorTest < ActiveSupport::TestCase
     assert_equal :rent_minus_10_percent, result[:hra][:limiting_factor]
   end
 
+  test "80D keeps the self and parents buckets separate" do
+    result = calculate(gross_salary: 12_00_000, section_80d: 25_000, section_80d_parents: 25_000)
+
+    detail = result[:old][:deductions][:detail]
+    assert_equal 25_000.to_d, detail[:section_80d]
+    assert_equal 25_000.to_d, detail[:section_80d_parents]
+    assert_equal 50_000.to_d, result[:old][:deductions][:total]
+  end
+
+  test "80D caps each bucket at its own age-based limit" do
+    result = calculate(
+      gross_salary: 12_00_000,
+      age_band: "age_60_79",
+      section_80d: 60_000,
+      parents_senior: true,
+      section_80d_parents: 60_000
+    )
+
+    detail = result[:old][:deductions][:detail]
+    assert_equal 50_000.to_d, detail[:section_80d]
+    assert_equal 50_000.to_d, detail[:section_80d_parents]
+  end
+
+  test "80D below-60 caps are 25,000 each" do
+    result = calculate(gross_salary: 12_00_000, section_80d: 60_000, section_80d_parents: 60_000)
+
+    detail = result[:old][:deductions][:detail]
+    assert_equal 25_000.to_d, detail[:section_80d]
+    assert_equal 25_000.to_d, detail[:section_80d_parents]
+  end
+
   test "section 44ADA treats half of professional receipts as income" do
     result = calculate(professional_receipts: 20_00_000)
 

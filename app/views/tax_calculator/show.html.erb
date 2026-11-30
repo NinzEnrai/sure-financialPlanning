@@ -80,6 +80,10 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <%= form.number_field :deductions_80c, label: t("tax_calculator.form.deductions_80c"), min: 0, step: "0.01" %>
             <%= form.number_field :deductions_80d, label: t("tax_calculator.form.deductions_80d"), min: 0, step: "0.01" %>
+            <%= form.number_field :deductions_80d_parents, label: t("tax_calculator.form.deductions_80d_parents"), min: 0, step: "0.01" %>
+            <%= form.select :parents_senior,
+                options_for_select([ [ t("tax_calculator.form.no"), "0" ], [ t("tax_calculator.form.yes"), "1" ] ], ActiveModel::Type::Boolean.new.cast(@profile.parents_senior) ? "1" : "0"),
+                label: t("tax_calculator.form.parents_senior") %>
             <%= form.number_field :deductions_nps, label: t("tax_calculator.form.deductions_nps"), min: 0, step: "0.01" %>
             <%= form.number_field :home_loan_interest, label: t("tax_calculator.form.home_loan_interest"), min: 0, step: "0.01" %>
             <%= form.number_field :section_80tta, label: t("tax_calculator.form.section_80tta"), min: 0, step: "0.01" %>

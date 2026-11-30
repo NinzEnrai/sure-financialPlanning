@@ -42,6 +42,29 @@ class TaxCalculatorControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Old regime"
   end
 
+  test "saves the 80D parents inputs and shows them on the calculator" do
+    patch tax_calculator_url, params: {
+      tax_profile: {
+        financial_year: "2026-27",
+        age_band: "below_60",
+        resident: "1",
+        gross_salary: "1200000",
+        deductions_80d: "25000",
+        deductions_80d_parents: "25000",
+        parents_senior: "0"
+      }
+    }
+
+    assert_redirected_to tax_calculator_url
+    follow_redirect!
+
+    assert_response :success
+    profile = TaxProfile.find_by!(user: @user)
+    assert_equal "25000", profile.deductions_80d_parents
+    assert_equal "0", profile.parents_senior
+    assert_includes response.body, I18n.t("tax_calculator.form.deductions_80d_parents")
+  end
+
   test "uses the HRA exemption declared on the profile when rent inputs are empty" do
     patch tax_calculator_url, params: {
       tax_profile: {

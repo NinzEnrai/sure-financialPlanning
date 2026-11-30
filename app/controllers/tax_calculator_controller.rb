@@ -165,6 +165,8 @@ class TaxCalculatorController < ApplicationController
         advance_tax_paid: @profile.advance_tax_paid,
         section_80c: @profile.deductions_80c,
         section_80d: @profile.deductions_80d,
+        section_80d_parents: @profile.deductions_80d_parents,
+        parents_senior: @profile.parents_senior,
         section_nps: @profile.deductions_nps,
         home_loan_interest: @profile.home_loan_interest,
         section_80tta: @profile.section_80tta,

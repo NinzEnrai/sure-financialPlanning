@@ -20,10 +20,10 @@ class TaxProfile < ApplicationRecord
     financial_year gross_salary basic_salary dearness_allowance hra_received
     rent_paid metro age_band resident other_income business_income
     professional_receipts stcg_equity ltcg_equity tds_paid advance_tax_paid
-    employer_nps other_deductions section_80tta
+    employer_nps other_deductions section_80tta deductions_80d_parents parents_senior
   ].freeze
 
-  NUMERIC_CALCULATOR_FIELDS = CALCULATOR_FIELDS - %i[financial_year age_band resident metro]
+  NUMERIC_CALCULATOR_FIELDS = CALCULATOR_FIELDS - %i[financial_year age_band resident metro parents_senior]
 
   has_one_attached :salary_slip, dependent: :purge_later
 
