@@ -72,6 +72,15 @@ class BankAlert::ImapClient
       message
     rescue => error
       Rails.logger.warn("Bank alert email #{uid} skipped: #{error.class}: #{error.message}")
+      DebugLogEntry.capture(
+        category: "bank_alerts",
+        level: "warn",
+        message: "Bank alert email #{uid} could not be read: #{error.message}",
+        source: "BankAlert::ImapClient",
+        family: mailbox.family,
+        provider_key: "bank_alert",
+        metadata: { mailbox_id: mailbox.id, uid: uid, error_class: error.class.name }
+      )
       nil
     end
 

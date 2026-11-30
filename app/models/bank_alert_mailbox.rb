@@ -34,4 +34,11 @@ class BankAlertMailbox < ApplicationRecord
     attributes[:last_alert_at] = alert_received_at if alert_received_at.present?
     update_columns(attributes)
   end
+
+  # A failed check must not move the cursor: last_checked_at is the next
+  # window's lower bound, so advancing it after a failed fetch would step the
+  # window past mail that was never read.
+  def record_failure!(error:)
+    update_columns(last_error: error.to_s.presence)
+  end
 end

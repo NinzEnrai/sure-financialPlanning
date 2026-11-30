@@ -80,7 +80,9 @@ class BankAlert::MailboxSync
 
     def record_error(error)
       message = "#{error.class}: #{error.message}".truncate(500)
-      mailbox.record_checked!(error: message)
+      # Do not advance last_checked_at: a failed fetch leaves the whole window
+      # unread, and the next run must retry it rather than skip past it.
+      mailbox.record_failure!(error: message)
       DebugLogEntry.capture(
         category: "bank_alerts",
         level: "error",

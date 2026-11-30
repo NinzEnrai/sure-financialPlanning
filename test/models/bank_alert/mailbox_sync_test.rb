@@ -64,6 +64,18 @@ class BankAlert::MailboxSyncTest < ActiveSupport::TestCase
     assert DebugLogEntry.where(family: @family, category: "bank_alerts").exists?
   end
 
+  test "a failed check does not advance the cursor past unread mail" do
+    @mailbox.update_columns(last_checked_at: 3.days.ago, last_error: nil)
+    sync = BankAlert::MailboxSync.new(@mailbox, client: FakeClient.new([], IOError.new("connection refused")))
+
+    sync.call
+
+    # Moving the cursor here would make the next window start after messages the
+    # failed fetch never read.
+    assert_in_delta 3.days.ago.to_time.to_f, @mailbox.reload.last_checked_at.to_f, 1
+    assert_match(/connection refused/, @mailbox.last_error)
+  end
+
   test "routes a PDF attachment to the statement importer instead of the alert parser" do
     content = file_fixture("imports/sample_bank_statement.pdf").binread
     statement_message = sample_message
