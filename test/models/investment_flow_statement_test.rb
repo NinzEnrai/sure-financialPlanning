@@ -41,6 +41,17 @@ class InvestmentFlowStatementTest < ActiveSupport::TestCase
     assert_includes aggregate_queries.first, '"entries"."account_id" IN (SELECT DISTINCT "accounts"."id"'
   end
 
+  test "a period that only reverses a contribution reports money going back out" do
+    period = Period.custom(start_date: Date.current.beginning_of_month, end_date: Date.current.end_of_month)
+    # A reversal is written as a positive "Contribution" entry.
+    create_flow(label: "Contribution", amount: 25, date: period.start_date)
+
+    totals = InvestmentFlowStatement.new(@family, user: @user).period_totals(period: period)
+
+    assert_equal Money.new(-25, "USD"), totals.contributions
+    assert_equal Money.new(-25, "USD"), totals.net_flow
+  end
+
   test "a matched provider contribution still counts once after resync" do
     family = families(:dylan_family)
     brokerage = Account::ProviderImportAdapter.new(accounts(:investment))

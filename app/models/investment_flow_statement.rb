@@ -1,13 +1,18 @@
 class InvestmentFlowStatement
   include Monetizable
 
+  # Contributions enter the investment account as negative entries, so negate
+  # the sum to report money in. A period that only reverses contributions sums
+  # positive and must report money going back out rather than ABS() hiding the
+  # direction.
   CONTRIBUTIONS_TOTAL_SQL = Arel.sql(
-    "COALESCE(ABS(SUM(CASE WHEN transactions.investment_activity_label = 'Contribution' " \
-    "THEN entries.amount ELSE 0 END)), 0)"
+    "COALESCE(-SUM(CASE WHEN transactions.investment_activity_label = 'Contribution' " \
+    "THEN entries.amount ELSE 0 END), 0)"
   )
+  # Withdrawals leave as positive entries; the sign already reads correctly.
   WITHDRAWALS_TOTAL_SQL = Arel.sql(
-    "COALESCE(ABS(SUM(CASE WHEN transactions.investment_activity_label = 'Withdrawal' " \
-    "THEN entries.amount ELSE 0 END)), 0)"
+    "COALESCE(SUM(CASE WHEN transactions.investment_activity_label = 'Withdrawal' " \
+    "THEN entries.amount ELSE 0 END), 0)"
   )
   INVESTMENT_ACCOUNT_TYPES = %w[Investment Crypto].freeze
   private_constant :CONTRIBUTIONS_TOTAL_SQL, :WITHDRAWALS_TOTAL_SQL, :INVESTMENT_ACCOUNT_TYPES
