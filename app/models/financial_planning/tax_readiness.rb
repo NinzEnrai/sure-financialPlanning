@@ -142,6 +142,9 @@ class FinancialPlanning::TaxReadiness
 
     def financial_start_year
       return @financial_year.to_s[0, 4].to_i if @financial_year.present?
+      # Only India runs April-March. Elsewhere the window is the calendar year,
+      # including January-March (the "current" year has already started).
+      return Date.current.year unless indian?
 
       Date.current.month >= 4 ? Date.current.year : Date.current.year - 1
     end

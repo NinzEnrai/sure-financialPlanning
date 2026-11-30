@@ -2,6 +2,7 @@ require "test_helper"
 
 class FinancialPlanning::TaxReadinessTest < ActiveSupport::TestCase
   include EntriesTestHelper
+  include ActiveSupport::Testing::TimeHelpers
 
   setup do
     @family = families(:dylan_family)
@@ -97,6 +98,19 @@ class FinancialPlanning::TaxReadinessTest < ActiveSupport::TestCase
 
     assert_equal Date.current.beginning_of_year, readiness.start_date
     assert_equal Date.current.year.to_s, readiness.financial_year_label
+  end
+
+  test "a non-Indian family keeps the calendar year in January-March" do
+    @family.update!(country: "US")
+
+    travel_to Time.zone.local(2026, 2, 15) do
+      readiness = build_readiness
+
+      # Before this fix the April-March rule made Jan-Feb look like last year.
+      assert_equal Date.new(2026, 1, 1), readiness.start_date
+      assert_equal Date.new(2026, 12, 31), readiness.end_date
+      assert_equal "2026", readiness.financial_year_label
+    end
   end
 
   private
