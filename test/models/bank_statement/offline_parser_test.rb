@@ -25,6 +25,20 @@ class BankStatement::OfflineParserTest < ActiveSupport::TestCase
     assert_equal BigDecimal("5000"), credit["amount"].to_d
   end
 
+  test "the statement's own account number wins over a later beneficiary account" do
+    content = synthetic_au_statement(extra_line: "Beneficiary A/c No: 999988887777")
+
+    parsed = BankStatement::OfflineParser.parse(
+      content,
+      password: nil,
+      sender: "estatements@aubank.in",
+      subject: "AU Small Finance Bank Account Statement"
+    )
+
+    assert_not_nil parsed
+    assert_equal "9012", parsed[:account_last4]
+  end
+
   test "parses the same statement when it is password-protected" do
     content = synthetic_au_statement(password: "secret")
 
@@ -48,7 +62,7 @@ class BankStatement::OfflineParserTest < ActiveSupport::TestCase
   end
 
   private
-    def synthetic_au_statement(password: nil)
+    def synthetic_au_statement(password: nil, extra_line: nil)
       document = HexaPDF::Document.new
       page = document.pages.add
       canvas = page.canvas
@@ -73,6 +87,7 @@ class BankStatement::OfflineParserTest < ActiveSupport::TestCase
       canvas.text("SALARY", at: [ 100, 680 ])
       canvas.text("5,000.00", at: [ 470, 680 ])
       canvas.text("29,500.75", at: [ 540, 680 ])
+      canvas.text(extra_line, at: [ 40, 650 ]) if extra_line
 
       if password
         document.encrypt(

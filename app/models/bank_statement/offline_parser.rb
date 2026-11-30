@@ -37,11 +37,12 @@ module BankStatement
     end
 
     # AU-style statements print the full account number on the first page, often
-    # as "Account Number: ...". Taking the last four lets the existing mailbox
-    # last-4 mapping choose the right Sure account automatically.
+    # as "Account Number: ...". Taking the first one (document order) keeps the
+    # statement's own account ahead of any later "Beneficiary A/c No" line, so
+    # the existing mailbox last-4 mapping chooses the right Sure account.
     def self.account_last4(text)
       matches = text.scan(/(?:account\s*(?:number|no\.?)|a\/c\s*(?:number|no\.?))[^\n]{0,40}?(\d{4,})/i).flatten
-      matches.filter_map { |number| number[-4..] }.last
+      matches.filter_map { |number| number[-4..] }.first
     end
 
     # AU masks all but the last three digits in the statement body, for example
