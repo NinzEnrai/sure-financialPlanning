@@ -496,6 +496,25 @@ class InvestmentStatementTest < ActiveSupport::TestCase
     assert_no_match(/JOIN accounts/, aggregate_queries.first)
   end
 
+  test "totals cache invalidates when the conversion rate changes" do
+    Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
+
+    period = Period.custom(start_date: Date.current.beginning_of_month, end_date: Date.current.end_of_month)
+    account = create_investment_account(balance: 500, currency: "EUR")
+    create_trade(account: account, qty: 2, amount: 100, date: period.start_date)
+    rate = ExchangeRate.create!(
+      from_currency: "EUR", to_currency: "USD", date: period.start_date, rate: 2
+    )
+
+    assert_equal Money.new(200, "USD"),
+                 InvestmentStatement.new(@family, user: nil).totals(period: period).contributions
+
+    rate.update_columns(rate: 3, updated_at: 2.minutes.from_now)
+
+    assert_equal Money.new(300, "USD"),
+                 InvestmentStatement.new(@family.reload, user: nil).totals(period: period).contributions
+  end
+
   test "totals aggregate dividend and interest income from income trades" do
     period = Period.custom(start_date: Date.current.beginning_of_month, end_date: Date.current.end_of_month)
     account = create_investment_account(balance: 500)

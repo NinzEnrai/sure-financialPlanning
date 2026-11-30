@@ -202,12 +202,12 @@ class Transaction::Search
   # Compute totals for the specific search, excluding tax-advantaged accounts
   def totals
     @totals ||= begin
-      # v3: bumped because the Uncategorized filter's exclusion set changed
-      # (see #2592) -- without a version bump, a totals entry cached under
-      # the old logic would keep being served (same cache_key_base) after
-      # deploy, disagreeing with the (uncached) transactions_scope list
-      # until entries_cache_version next changes for that family.
-      Rails.cache.fetch("transaction_search_totals/v3/#{cache_key_base}") do
+      # v4: bumped because totals now convert at the nearest recorded rate, and
+      # the key includes ExchangeRate.maximum(:updated_at) -- without both, a
+      # totals entry cached under the old exact-date/1:1 logic would keep being
+      # served after a deploy or a new rate, disagreeing with the (uncached)
+      # transactions_scope list until entries_cache_version next changes.
+      Rails.cache.fetch("transaction_search_totals/v4/#{cache_key_base}") do
         scope = transactions_scope
 
         # Exclude tax-advantaged accounts from totals calculation
@@ -264,6 +264,7 @@ class Transaction::Search
       family.currency,
       Digest::SHA256.hexdigest(attributes.sort.to_h.to_json), # cached by filters
       family.entries_cache_version,
+      ExchangeRate.maximum(:updated_at)&.to_i, # totals convert at the nearest recorded rate
       Digest::SHA256.hexdigest(family.tax_advantaged_account_ids.sort.to_json), # stable across processes
       accessible_account_ids ? Digest::SHA256.hexdigest(accessible_account_ids.sort.to_json) : "all"
     ].join("/")

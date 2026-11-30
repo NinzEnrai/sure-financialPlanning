@@ -456,6 +456,32 @@ class Transaction::SearchTest < ActiveSupport::TestCase
     assert_equal Money.new(200, "USD"), totals.expense_money
   end
 
+  test "totals cache invalidates when the nearest exchange rate changes" do
+    Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
+
+    create_transaction(
+      account: @checking_account,
+      amount: 100,
+      currency: "EUR",
+      kind: "standard",
+      date: Date.current
+    )
+    rate = ExchangeRate.create!(
+      from_currency: "EUR",
+      to_currency: "USD",
+      date: 3.days.ago.to_date,
+      rate: 2
+    )
+
+    assert_equal Money.new(200, "USD"), Transaction::Search.new(@family).totals.expense_money
+
+    # Cache keys must include rate-table freshness: a rate change has to
+    # invalidate the totals, not keep serving the old conversion.
+    rate.update_columns(rate: 3, updated_at: 2.minutes.from_now)
+
+    assert_equal Money.new(300, "USD"), Transaction::Search.new(@family.reload).totals.expense_money
+  end
+
   test "totals respects category filters" do
     # Create transactions in different categories
     food_entry = create_transaction(
@@ -516,7 +542,7 @@ class Transaction::SearchTest < ActiveSupport::TestCase
     key2 = search2.cache_key_base
 
     assert_equal key1, key2
-    assert_not_nil cache.read("transaction_search_totals/v3/#{key2}")
+    assert_not_nil cache.read("transaction_search_totals/v4/#{key2}")
     assert_equal result1, search2.totals
   end
 
