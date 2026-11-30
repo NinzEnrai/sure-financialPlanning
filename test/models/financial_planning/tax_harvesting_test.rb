@@ -51,6 +51,29 @@ class FinancialPlanning::TaxHarvestingTest < ActiveSupport::TestCase
     assert_equal 1, build_harvesting.unpriced_count
   end
 
+  test "converts each lot's cost at its purchase date, not the price date" do
+    eur_account = create_portfolio_account(@family, balance: 0, currency: "EUR")
+    eur_account.update!(owner: @user)
+    security = create_portfolio_security(ticker: "EURFX#{SecureRandom.hex(4)}")
+    bought_on = 2.months.ago.to_date
+
+    # Cost 2,000 EUR at 2.0 = 4,000 USD; the position is now worth 1,500 EUR at
+    # 3.0 = 4,500 USD. That is a 500 USD gain, so it must not appear as a loss
+    # candidate. Converting cost at today's 3.0 rate would fabricate a loss.
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: bought_on, rate: 2)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.current, rate: 3)
+    create_portfolio_trade(account: eur_account, security: security, qty: 10, price: 200, date: bought_on)
+    Security::Price.create!(security: security, date: Date.current, price: 150, currency: "EUR")
+
+    harvesting = build_harvesting
+
+    # Only the setup's genuine USD loser is a candidate; the EUR position is a
+    # 500 USD gain once cost converts at its purchase-date rate.
+    assert_equal 1, harvesting.candidates.size
+    assert_equal @loser, harvesting.candidates.first.security
+    assert_in_delta 500, harvesting.total_loss_amount, 0.01
+  end
+
   test "is empty when nothing is at a loss" do
     Security::Price.where(security: @loser).update_all(price: 300)
 

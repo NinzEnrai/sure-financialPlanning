@@ -123,10 +123,9 @@ class FinancialPlanning::TaxHarvesting
       end
 
       qty = security_lots.sum { |lot| lot.qty.to_d }
-      cost = security_lots.sum { |lot| lot.qty.to_d * lot.cost_per_unit.to_d }.round(2)
       value = (qty * price_record.price.to_d).round(2)
 
-      converted_cost = convert(cost, security_lots.first.currency, price_record.date)
+      converted_cost = converted_cost_basis(security_lots)
       converted_value = convert(value, security_lots.first.currency, price_record.date)
       if converted_cost.nil? || converted_value.nil?
         @unconverted_count += 1
@@ -143,6 +142,20 @@ class FinancialPlanning::TaxHarvesting
         price_date: price_record.date,
         stale: price_record.date < STALE_PRICE_DAYS.days.ago.to_date
       )
+    end
+
+    # Each lot's cost converts at its own acquisition date, the same rule
+    # RealisedGains uses: translating a foreign purchase at the price date's
+    # rate would fold the currency move into the tax figure (and can turn a
+    # real gain into a phantom harvesting loss). A lot with no rate makes the
+    # candidate unconvertible rather than understating its cost.
+    def converted_cost_basis(security_lots)
+      security_lots.sum do |lot|
+        converted = convert(lot.total_cost, lot.currency, lot.acquired_on)
+        return nil if converted.nil?
+
+        converted
+      end.round(2)
     end
 
     def latest_price(security, lot_currency)
