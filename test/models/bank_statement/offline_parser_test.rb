@@ -39,6 +39,12 @@ class BankStatement::OfflineParserTest < ActiveSupport::TestCase
     assert_equal "9012", parsed[:account_last4]
   end
 
+  test "masked account digits use the first reference, like the full account number" do
+    text = "Account: (XXXXXXXXXXXXX123)\nBeneficiary A/c No: (XXXXXXXXXXXXX996)"
+
+    assert_equal "123", BankStatement::OfflineParser.account_last3(text)
+  end
+
   test "parses the same statement when it is password-protected" do
     content = synthetic_au_statement(password: "secret")
 

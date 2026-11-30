@@ -50,7 +50,7 @@ module BankStatement
     # last-four mapping, never to invent one.
     def self.account_last3(text)
       matches = text.scan(/\(X{5,}(\d{3,4})\)/i).flatten
-      matches.last
+      matches.first
     end
   end
 end
