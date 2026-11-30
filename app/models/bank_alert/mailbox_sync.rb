@@ -23,7 +23,13 @@ class BankAlert::MailboxSync
     end
 
     ApplyRulesJob.perform_later(mailbox.family) if result.imported.positive?
-    mailbox.record_checked!(alert_received_at: messages.filter_map(&:received_at).max)
+    failure_summary = "#{result.failed} bank alert message(s) could not be imported" if result.failed.positive?
+    # A run that skipped messages is not a clean check: surface it on the
+    # mailbox instead of setting last_error to nil and looking healthy.
+    mailbox.record_checked!(
+      alert_received_at: messages.compact.filter_map(&:received_at).max,
+      error: failure_summary
+    )
     result
   rescue => error
     record_error(error)
@@ -79,7 +85,7 @@ class BankAlert::MailboxSync
         source: "BankAlert::MailboxSync",
         family: mailbox.family,
         provider_key: "bank_alert",
-        metadata: { mailbox_id: mailbox.id, message_id: message.message_id, error_class: error.class.name }
+        metadata: { mailbox_id: mailbox.id, message_id: message&.message_id, error_class: error.class.name }
       )
     rescue => nested
       Rails.logger.error("Bank alert message failure could not be recorded: #{nested.class}: #{nested.message}")

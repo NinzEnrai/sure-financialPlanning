@@ -78,6 +78,8 @@ class BankAlert::MailboxSyncTest < ActiveSupport::TestCase
     # The cursor must still move: a failed check deliberately leaves it alone,
     # so a re-raising message would otherwise freeze the window forever.
     assert @mailbox.reload.last_checked_at.present?
+    # Skipped messages must not make the mailbox look healthy.
+    assert_includes @mailbox.last_error.to_s, "2 bank alert message(s) could not be imported"
     assert DebugLogEntry.where(family: @family, category: "bank_alerts").exists?
   end
 
