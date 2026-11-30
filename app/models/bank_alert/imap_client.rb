@@ -21,10 +21,17 @@ class BankAlert::ImapClient
   # "recent" search is used for both alerts and statements rather than UNSEEN.
   # A 90-day window covers a monthly statement even if the worker was down for a
   # while; imports are idempotent by message id / attachment checksum.
+  #
+  # Every message in the window is read, in batches of the limit argument.
+  # Stopping at the newest limit (as this used to) silently dropped the older
+  # ones once MailboxSync advanced last_checked_at past them, so a busy mailbox
+  # or a long outage permanently lost alerts.
   def fetch_recent(limit: 50, since: 90.days.ago)
     imap = connect
-    uids = imap.uid_search([ "SINCE", since.strftime("%d-%b-%Y") ]).last(limit)
-    uids.filter_map { |uid| fetch_message(imap, uid) }
+    uids = imap.uid_search([ "SINCE", since.strftime("%d-%b-%Y") ])
+    uids.each_slice([ limit.to_i, 1 ].max).flat_map do |batch|
+      batch.filter_map { |uid| fetch_message(imap, uid) }
+    end
   ensure
     disconnect(imap)
   end
@@ -72,7 +79,7 @@ class BankAlert::ImapClient
     # email signature are ignored rather than saved as documents.
     def extract_attachments(mail)
       mail.attachments.filter_map do |attachment|
-        next unless attachment.mime_type == "application/pdf"
+        next unless pdf_attachment?(attachment)
 
         body = attachment.body.decoded.to_s
         next if body.blank? || body.bytesize > MAX_PDF_BYTES
@@ -83,6 +90,16 @@ class BankAlert::ImapClient
           body: body
         )
       end
+    end
+
+    # Most banks send the e-statement as application/pdf, but some label it
+    # application/octet-stream; the filename is then the only signal. Other
+    # types (signature images, receipts) are ignored rather than saved.
+    def pdf_attachment?(attachment)
+      return true if attachment.mime_type == "application/pdf"
+
+      attachment.mime_type == "application/octet-stream" &&
+        attachment.filename.to_s.match?(/\.pdf\z/i)
     end
 
     def extract_body(mail)
