@@ -49,6 +49,14 @@ class TaxProfileTest < ActiveSupport::TestCase
     assert_in_delta 425_000, @profile.total_declared_deductions, 0.01
   end
 
+  test "includes the parents' 80D bucket in the declared total" do
+    @profile.update!(deductions_80d: 25_000)
+    @profile.update_calculator_inputs!("deductions_80d_parents" => "50000")
+
+    # The card and the calculator must agree: 25,000 self + 50,000 parents.
+    assert_in_delta 75_000, @profile.reload.total_declared_deductions, 0.01
+  end
+
   test "stores calculator inputs together without losing earlier fields" do
     @profile.gross_salary = "1200000"
     @profile.basic_salary = "600000"

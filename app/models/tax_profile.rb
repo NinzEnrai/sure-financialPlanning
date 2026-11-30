@@ -85,7 +85,11 @@ class TaxProfile < ApplicationRecord
   end
 
   def total_declared_deductions
-    DEDUCTION_ATTRIBUTES.sum { |attribute| public_send(attribute).to_d }.round(2)
+    # Parent/80D-premium bucket lives in calculator_inputs (no column), so it
+    # has to be added explicitly or this card disagrees with the calculator,
+    # which does deduct it.
+    declared = DEDUCTION_ATTRIBUTES.sum { |attribute| public_send(attribute).to_d }
+    (declared + deductions_80d_parents.to_d).round(2)
   end
 
   def total_declared_deductions_money
