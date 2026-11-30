@@ -83,6 +83,28 @@ class TaxCalculatorControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, I18n.t("tax_calculator.hra.declared_note")
   end
 
+  test "capital gains prefill uses the selected financial year" do
+    patch tax_calculator_url, params: { tax_profile: { financial_year: "2025-26" } }
+    assert_redirected_to tax_calculator_url
+
+    estimate = mock("capital gains estimate")
+    estimate.stubs(:estimates).returns([])
+    readiness = stub("readiness")
+
+    # Without the year, the estimate silently uses the current FY and writes
+    # this year's gains into the selected year's fields.
+    FinancialPlanning::TaxReadiness.expects(:new)
+      .with(@user.family, user: @user, financial_year: "2025-26")
+      .returns(readiness)
+    FinancialPlanning::CapitalGainsEstimate.expects(:new)
+      .with(@user.family, user: @user, tax_readiness: readiness)
+      .returns(estimate)
+
+    post capital_gains_tax_calculator_url
+
+    assert_redirected_to tax_calculator_url
+  end
+
   test "rejects a negative calculator amount" do
     patch tax_calculator_url, params: {
       tax_profile: { financial_year: "2026-27", gross_salary: "-100000" }

@@ -66,7 +66,13 @@ class TaxCalculatorController < ApplicationController
   def prefill_capital_gains
     prepare_profile
     apply_profile_defaults
-    estimate = FinancialPlanning::CapitalGainsEstimate.new(Current.family, user: Current.user)
+    estimate = FinancialPlanning::CapitalGainsEstimate.new(
+      Current.family,
+      user: Current.user,
+      tax_readiness: FinancialPlanning::TaxReadiness.new(
+        Current.family, user: Current.user, financial_year: @profile.financial_year
+      )
+    )
     person = estimate.estimates.find { |entry| entry.owner == Current.user }
     # The calculator applies the 1.25 lakh exemption itself, so prefill the
     # gross long-term gain after set-off, not the already-exempt slice.

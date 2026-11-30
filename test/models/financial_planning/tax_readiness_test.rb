@@ -82,6 +82,16 @@ class FinancialPlanning::TaxReadinessTest < ActiveSupport::TestCase
     assert_match(/FY \d{4}-\d{2}/, readiness.financial_year_label)
   end
 
+  test "the requested financial year drives the window" do
+    @family.update!(country: "IN")
+
+    readiness = FinancialPlanning::TaxReadiness.new(@family, user: @user, financial_year: "2025-26")
+
+    assert_equal Date.new(2025, 4, 1), readiness.start_date
+    assert_equal Date.new(2026, 3, 31), readiness.end_date
+    assert_equal "FY 2025-26", readiness.financial_year_label
+  end
+
   test "uses the calendar year elsewhere" do
     readiness = build_readiness
 

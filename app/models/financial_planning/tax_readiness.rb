@@ -12,10 +12,13 @@ class FinancialPlanning::TaxReadiness
 
   attr_reader :family, :user
 
-  def initialize(family, user: nil, data_confidence: nil)
+  def initialize(family, user: nil, data_confidence: nil, financial_year: nil)
     @family = family
     @user = user || Current.user
     @data_confidence = data_confidence
+    # The calculator can show a year other than the current one; the window has
+    # to follow that choice or a prefill writes this year's gains into it.
+    @financial_year = financial_year.presence
   end
 
   def checks
@@ -44,16 +47,11 @@ class FinancialPlanning::TaxReadiness
   end
 
   def start_date
-    @start_date ||= if indian?
-      year = Date.current.month >= 4 ? Date.current.year : Date.current.year - 1
-      Date.new(year, 4, 1)
-    else
-      Date.current.beginning_of_year
-    end
+    @start_date ||= Date.new(financial_start_year, indian? ? 4 : 1, 1)
   end
 
   def end_date
-    @end_date ||= indian? ? start_date + 1.year - 1.day : Date.current.end_of_year
+    @end_date ||= indian? ? start_date + 1.year - 1.day : start_date.end_of_year
   end
 
   private
@@ -140,6 +138,12 @@ class FinancialPlanning::TaxReadiness
         Holding.maximum(:updated_at)&.to_i,
         ExchangeRate.maximum(:updated_at)&.to_i
       ]
+    end
+
+    def financial_start_year
+      return @financial_year.to_s[0, 4].to_i if @financial_year.present?
+
+      Date.current.month >= 4 ? Date.current.year : Date.current.year - 1
     end
 
     def indian?
