@@ -29,6 +29,26 @@ class FinancialPlanning::Tax::TransactionPrefillTest < ActiveSupport::TestCase
     assert_equal 50_000.to_d, matches.fetch("deductions_nps").amount
   end
 
+  test "converts foreign-currency spending into the family currency" do
+    category = Category.create!(name: "80C Foreign", family: @family, color: "#555555")
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: @date, rate: 2)
+    Entry.create!(
+      account: @account,
+      entryable: Transaction.create!(category: category),
+      date: @date,
+      name: "Foreign ELSS",
+      amount: 500,
+      currency: "EUR"
+    )
+
+    matches = FinancialPlanning::Tax::TransactionPrefill.new(
+      family: @family, user: @user, financial_year: "2026-27"
+    ).scan
+
+    # EUR 500 at 2.0 is USD 1,000, not USD 500.
+    assert_equal 1_000.to_d, matches.fetch("deductions_80c").amount
+  end
+
   test "ignores transactions outside the financial year" do
     rent = Category.create!(name: "Rent outside year", family: @family, color: "#444444")
     create_entry(rent, 10_000, date: Date.new(2025, 5, 1))

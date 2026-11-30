@@ -34,11 +34,14 @@ module FinancialPlanning
           labels = [ transaction.category&.name, *transaction.tags.map(&:name) ].compact
           next if labels.empty?
 
+          amount = amount_in_family_currency(entry)
+          next if amount.nil?
+
           RULES.each do |field, pattern|
             matched = labels.select { |label| label.match?(pattern) }
             next if matched.empty?
 
-            totals[field][:amount] += entry.amount.to_d
+            totals[field][:amount] += amount
             totals[field][:count] += 1
             totals[field][:labels].merge(matched)
           end
@@ -50,6 +53,28 @@ module FinancialPlanning
 
       private
         attr_reader :family, :user, :financial_year
+
+        # A ledger entry can be in another currency; summing the raw amount
+        # would add, say, 500 USD as 500 rupees. Convert at the entry date and
+        # skip (with a support log) only when no rate exists at all.
+        def amount_in_family_currency(entry)
+          return entry.amount.to_d if entry.currency == family.currency
+
+          rate = ExchangeRate.find_or_fetch_rate(
+            from: entry.currency, to: family.currency, date: entry.date
+          )&.rate
+          return entry.amount.to_d * rate.to_d if rate.to_d.positive?
+
+          DebugLogEntry.capture(
+            category: "tax",
+            level: "warn",
+            message: "Tax prefill skipped an entry with no FX rate",
+            source: "FinancialPlanning::Tax::TransactionPrefill",
+            family: family,
+            metadata: { entry_id: entry.id, currency: entry.currency, family_currency: family.currency }
+          )
+          nil
+        end
 
         def entries
           Entry.joins(:account)
