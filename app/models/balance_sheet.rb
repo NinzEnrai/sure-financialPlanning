@@ -42,6 +42,12 @@ class BalanceSheet
     net_worth_series_builder.net_worth_series(period: period)
   end
 
+  # First date in the period for which a balance snapshot exists, or nil when
+  # the family has no recorded balances in that window.
+  def net_worth_tracked_from(period: Period.last_30_days)
+    net_worth_series_builder.first_recorded_date(period: period)
+  end
+
   def currency
     family.currency
   end

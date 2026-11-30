@@ -1,6 +1,8 @@
 require "test_helper"
 
 class FinancialPlanning::AnnualReviewTest < ActiveSupport::TestCase
+  include BalanceTestHelper
+
   setup do
     @family = families(:dylan_family)
     @user = users(:family_admin)
@@ -30,6 +32,30 @@ class FinancialPlanning::AnnualReviewTest < ActiveSupport::TestCase
 
     assert_in_delta review.net_worth_now, review.net_worth_start + review.net_worth_change, 0.01
     assert_equal review.net_worth_now, review.net_worth_now_money.amount
+  end
+
+  test "net worth change starts from the first tracked balance, not a synthesised zero" do
+    family = families(:empty)
+    user = User.create!(
+      family: family,
+      email: "annual-review-#{SecureRandom.hex(4)}@example.com",
+      password: "password123",
+      role: :admin
+    )
+    account = family.accounts.create!(
+      name: "Checking", currency: "USD", balance: 1600, accountable: Depository.new, owner: user
+    )
+    create_balance(account: account, date: 2.months.ago.to_date, balance: 1000)
+    create_balance(account: account, date: Date.current, balance: 1600)
+
+    review = FinancialPlanning::AnnualReview.new(family, user: user)
+
+    # Eleven months of the window predate this household's records; claiming
+    # that the whole current net worth arrived during the year would be wrong.
+    assert_equal 2.months.ago.to_date, family.balance_sheet.net_worth_tracked_from(period: review.period)
+    assert_in_delta 1000, review.net_worth_start, 0.01
+    assert_in_delta 600, review.net_worth_change, 0.01
+    assert_in_delta 60.0, review.net_worth_change_percent, 0.01
   end
 
   test "carries the planning page's own figures" do

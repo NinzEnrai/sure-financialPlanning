@@ -46,7 +46,7 @@ class FinancialPlanning::AnnualReview
   def net_worth_start
     return @net_worth_start if defined?(@net_worth_start)
 
-    first = net_worth_series.values.first
+    first = first_tracked_point
     @net_worth_start = first ? first.value.amount : net_worth_now
   end
 
@@ -148,6 +148,18 @@ class FinancialPlanning::AnnualReview
 
     def net_worth_series
       @net_worth_series ||= balance_sheet.net_worth_series(period: period)
+    end
+
+    # The series is gap-filled from the start of the review window, so its first
+    # value is not an opening net worth for a household that started tracking
+    # part-way through the year. Measure from the first date with a recorded
+    # balance instead, which is where the yearly change actually begins.
+    def first_tracked_point
+      values = net_worth_series.values
+      tracked_from = balance_sheet.net_worth_tracked_from(period: period)
+      return values.first if tracked_from.nil?
+
+      values.find { |value| value.date >= tracked_from } || values.last
     end
 
     def investment_statement

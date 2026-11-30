@@ -4,6 +4,16 @@ class BalanceSheet::NetWorthSeriesBuilder
     @user = user
   end
 
+  # First date in the period with a recorded balance snapshot. The series is
+  # gap-filled from period.start_date with zero for dates before any snapshot,
+  # so a caller measuring a change needs to know where real data begins.
+  def first_recorded_date(period:)
+    ids = historical_account_ids
+    return nil if ids.empty?
+
+    Balance.where(account_id: ids, date: period.date_range).minimum(:date)
+  end
+
   def net_worth_series(period: Period.last_30_days)
     Rails.cache.fetch(cache_key(period)) do
       builder = Balance::ChartSeriesBuilder.new(
