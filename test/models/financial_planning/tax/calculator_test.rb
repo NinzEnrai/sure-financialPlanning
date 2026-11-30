@@ -87,6 +87,12 @@ class FinancialPlanning::Tax::CalculatorTest < ActiveSupport::TestCase
     assert_equal :declared, result[:hra][:limiting_factor]
   end
 
+  test "no HRA-needs-basic warning when the declared exemption is used" do
+    result = calculate(gross_salary: 18_00_000, hra_received: 3_60_000, declared_hra_exemption: 2_00_000)
+
+    assert_not_includes result[:warnings], "hra_needs_basic"
+  end
+
   test "the statutory HRA calculation wins over the declared figure" do
     result = calculate(
       gross_salary: 18_00_000,

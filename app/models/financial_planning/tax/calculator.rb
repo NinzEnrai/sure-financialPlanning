@@ -344,7 +344,7 @@ module FinancialPlanning
           list = []
           list << "old_cliff" if input[:resident] && old_result[:total_income] > 5_00_000.to_d && old_result[:total_income] < 6_00_000.to_d
           list << "new_marginal" if input[:resident] && new_result[:total_income] > 12_00_000.to_d && new_result[:total_income] < 13_00_000.to_d
-          list << "hra_needs_basic" if input[:hra_received].positive? && input[:basic_salary].zero?
+          list << "hra_needs_basic" if input[:hra_received].positive? && input[:basic_salary].zero? && hra_result[:limiting_factor] != :declared
           list << "only_listed_equity" if input[:stcg_equity].positive? || input[:ltcg_equity].positive?
           list << "presumptive_cap" if input[:professional_receipts] > 75_00_000.to_d
           list
