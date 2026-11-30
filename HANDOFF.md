@@ -6,13 +6,9 @@ Last updated: 2026-11-30 (Asia/Kolkata)
 
 - Repository: `/root/Sure-FinancialPlanning`
 - Branch: `main`
-- Latest code commit: `e639c4409` (this handoff update is the commit after it)
-- Full Rails suite at this commit: **14,926 runs, 94,653 assertions, 0 failures, 0 errors, 38 skips**
-- System tests at this commit: **330 runs, 1,743 assertions, 1 flaky error** —
-  `PropertiesEditTest#test_can_persist_property_subtype` could not find the "Edit" button in the
-  full run but passed when rerun alone (1 run, 8 assertions, 0 failures). The previous clean run
-  at `fa2e8847f` was 330 runs / 1,744 assertions / 0 failures. Treat that test as flaky, not a
-  regression.
+- Latest code commit: `4e7164fcf` (this handoff update is the commit after it)
+- Full Rails suite at this commit: **14,935 runs, 94,677 assertions, 0 failures, 0 errors, 38 skips**
+- System tests at this commit: **330 runs, 1,744 assertions, 0 failures, 0 errors, 0 skips**
 - Brakeman: 0 warnings. RuboCop: every changed file clean; the suite still reports 3 pre-existing
   offenses in `config/routes.rb` (1) and `test/controllers/depositories_controller_test.rb` (2).
 - ERB lint on the changed view: 0 errors. The pre-existing missing trailing newline in
@@ -65,6 +61,21 @@ Bank alerts were importing with inverted signs. In this app:
 | `007960e76` | `TaxProfile#total_declared_deductions` now includes the parents' 80D bucket (stored in `calculator_inputs`), so the planning card and the calculator agree instead of showing 25,000 beside a 75,000 deduction. |
 | `518fdee3f` | `TaxReadiness` accepts `financial_year:` and the capital-gains prefill passes the profile's selected year. It previously always used the current FY, writing 2026-27 gains into a 2025-26 calculation. |
 | `eabddfaa8` | `BankStatement::OfflineParser.account_last3` now takes the **first** masked account reference, matching `account_last4` (the bug fixed in `ce6028002` had only fixed last4). |
+
+## Fixes landed: fourth audit round (Haiku reviewer; Hy4 second pass cancelled)
+
+The user asked for two reviewers (Hy4 and Haiku) but cancelled the review before completion, so
+only Haiku's completed report was actioned. Its verified findings were fixed:
+
+| Commit | Fix |
+| --- | --- |
+| `a38ef3388` | Bank-alert parser no longer turns a refund/cashback **credit** that mentions the original purchase into a debit. A reward credit only keeps debit direction when the same message has a real money-out verb (debited/withdrawn/paid/spent/sent/transferred). Adds refund and cashback credit tests. |
+| `a286b2d51` | 44ADA professional income now **adds** "Other business income" to the deemed 50% amount instead of replacing it (the entered amount was silently dropped whenever receipts were positive). |
+| `780913bbb` | "Use recorded capital gains" now prefills only **listed-equity** 111A/112A gains. Gold, property, foreign/unlisted shares and debt funds are no longer taxed at the listed-equity rates. If only non-listed-equity gains exist it reports that instead of writing them into the equity fields; if both exist it warns that the other gains must be entered separately. |
+| `148d42c31` | Tax transaction prefill converts each foreign-currency entry to the family currency at the entry date (previously, e.g., USD 500 was added as 500 rupees). Rows with no rate are skipped and logged. |
+| `dd812a3c2` | CSV duplicate detection edge cases: a **nameless** row is no longer matched on amount+date alone (so a different purchase is not silently skipped), and the ±2-day window is now an exact-date-first fallback that only claims entries from a provider sync or an earlier import — not a manual entry a couple of days earlier. |
+| `cdaa167b5` | `TaxReadiness` keeps the **calendar year** for non-Indian families in January-March (the April-March rule had made Jan-Feb report last year's window). |
+| `4e7164fcf` | A mailbox run that skipped unreadable messages now records a **failed check** (last_error shows how many messages could not be imported) instead of looking like a clean run. A nil fetch-level message is also handled safely. |
 
 ## Feature: duplicate detection when importing CSV transactions
 
@@ -123,6 +134,25 @@ Deploy note: this adds one column, `imports.skipped_duplicates_count` (default 0
    rows.
 10. **Annual review sparse history — FIXED** (`fb999fb10`).
 
+## Fourth-round findings investigated and deliberately NOT changed
+
+- **Old-regime employer NPS (80CCD(2)) is hard-coded at 10% of Basic+DA** — the configs carry
+  `old_government: 0.14` for government employees, but nothing reads it. Fixing it needs an
+  employer-type input in the calculator UI (product/UI decision), so it is documented rather than
+  guessed.
+- **Transaction prefill is not capped at the statutory deduction limits** — it writes declared
+  amounts ("what I spent/claimed"), and the calculator applies the caps; capping the declared card
+  would change what the declared total means. Product decision.
+- **Marginal relief may also cap tax on special-rate gains (111A/112A)** — the reviewer was unsure
+  and it needs a chartered-accountant check, not a code change.
+- **Pensioner/family-pension deduction config is unused** — feature gap, not a bug.
+- **Comma-formatted numbers in calculator inputs** — the form uses `type=number` and the browser
+  rejects commas; reachable only through direct API input, so no change.
+- **TransactionPrefill includes transactions from disabled/excluded accounts** — intent unclear;
+  needs a product decision before changing the scan.
+- Blank-body non-statement mail is still skipped silently by the mailbox poller (no DebugLogEntry).
+  Nothing is lost from the ledger (there is no alert text to import), but it is not reported.
+
 ## Third-round findings investigated and deliberately NOT changed
 
 - **`Trade#converted_to_basis_currency` uses an exact-date rate** — NOT a bug. The method
@@ -179,7 +209,8 @@ Session" unless the profile allow-list is extended and a new top-level session i
 
 Spawn a read-only reviewer (no writes, no test runs) with a prompt that names `HANDOFF.md`,
 asks for severity / file:line / evidence / concrete fix / confidence, and requires findings to
-be verified against the current source. All three reviewers this session had at least one
+be verified against the current source. A reviewer that is stopped mid-run leaves no report;
+only complete reports should be actioned. All three reviewers this session had at least one
 overstated finding, so verify before changing anything. Hy4 preview (reasoning: high) caught the
 mailbox wedge regression introduced by our own cursor fix — a strong audit of the recent fix
 batch is worth the token cost.
@@ -191,7 +222,11 @@ Worth a second look next time:
 - debt-ETF classification in realised gains once security metadata is reliable;
 - UID high-water mark for the IMAP poller;
 - lateral FX join performance on a large family;
-- period-return trend / budget rollover scoping (both need a proof fixture first).
+- period-return trend / budget rollover scoping (both need a proof fixture first);
+- employer-type input for the 80CCD(2) old-regime government rate;
+- whether the tax-prefill dict should be capped at statutory limits;
+- marginal relief on 111A/112A special-rate tax (needs a CA check);
+- TransactionPrefill account-status filter.
 
 ## Cautions
 
