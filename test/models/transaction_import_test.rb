@@ -444,6 +444,134 @@ class TransactionImportTest < ActiveSupport::TestCase
     assert_equal 1, credit_card.entries.where(import: @import).count
   end
 
+  test "does not import a row that duplicates a provider-synced transaction" do
+    account = accounts(:depository)
+    provider_entry = account.entries.create!(
+      date: Date.new(2024, 5, 10),
+      amount: 42.50,
+      currency: "USD",
+      name: "Coffee Shop",
+      external_id: "plaid-duplicate-1",
+      source: "plaid",
+      entryable: Transaction.new
+    )
+
+    configure_csv_import(account, <<~CSV)
+      date,name,amount
+      05/10/2024,COFFEE SHOP,42.50
+    CSV
+    @import.generate_rows_from_csv
+
+    assert_no_difference -> { Entry.count } do
+      @import.publish
+    end
+
+    assert_equal 1, @import.reload.skipped_duplicates_count
+    assert_nil provider_entry.reload.import_id
+    assert_equal 1, account.entries.where(date: Date.new(2024, 5, 10), amount: 42.50).count
+  end
+
+  test "re-uploading the same file skips rows already imported" do
+    account = accounts(:depository)
+    csv = <<~CSV
+      date,name,amount
+      06/01/2024,Unique Merchant,77.00
+    CSV
+
+    configure_csv_import(account, csv)
+    @import.generate_rows_from_csv
+    assert_difference -> { Entry.count } => 1 do
+      @import.publish
+    end
+
+    second_import = @import.family.imports.create!(
+      type: "TransactionImport",
+      account: account,
+      raw_file_str: csv,
+      date_col_label: "date",
+      amount_col_label: "amount",
+      name_col_label: "name",
+      date_format: "%m/%d/%Y",
+      amount_type_strategy: "signed_amount",
+      signage_convention: "inflows_negative"
+    )
+    second_import.generate_rows_from_csv
+
+    assert_no_difference -> { Entry.count } do
+      second_import.publish
+    end
+
+    assert_equal 1, second_import.reload.skipped_duplicates_count
+  end
+
+  test "matches an existing entry when casing and punctuation differ" do
+    account = accounts(:depository)
+    existing_entry = account.entries.create!(
+      date: Date.new(2024, 6, 2),
+      amount: 19.99,
+      currency: "USD",
+      name: "Corner Cafe",
+      entryable: Transaction.new
+    )
+
+    configure_csv_import(account, <<~CSV)
+      date,name,amount
+      06/02/2024,CORNER CAFE!!,19.99
+    CSV
+    @import.generate_rows_from_csv
+
+    assert_no_difference -> { Entry.count } do
+      @import.publish
+    end
+
+    assert_equal @import.id, existing_entry.reload.import_id
+    assert_equal 0, @import.reload.skipped_duplicates_count
+  end
+
+  test "matches an existing entry within the posting-date window" do
+    account = accounts(:depository)
+    existing_entry = account.entries.create!(
+      date: Date.new(2024, 6, 3),
+      amount: 31.00,
+      currency: "USD",
+      name: "Pharmacy",
+      entryable: Transaction.new
+    )
+
+    configure_csv_import(account, <<~CSV)
+      date,name,amount
+      06/05/2024,Pharmacy,31.00
+    CSV
+    @import.generate_rows_from_csv
+
+    assert_no_difference -> { Entry.count } do
+      @import.publish
+    end
+
+    assert_equal @import.id, existing_entry.reload.import_id
+  end
+
+  test "does not match an entry outside the posting-date window" do
+    account = accounts(:depository)
+    account.entries.create!(
+      date: Date.new(2024, 6, 10),
+      amount: 31.00,
+      currency: "USD",
+      name: "Pharmacy",
+      entryable: Transaction.new
+    )
+
+    configure_csv_import(account, <<~CSV)
+      date,name,amount
+      06/20/2024,Pharmacy,31.00
+    CSV
+    @import.generate_rows_from_csv
+
+    assert_difference -> { Entry.count } => 1 do
+      @import.publish
+    end
+  end
+
   test "skips specified number of rows" do
     account = accounts(:depository)
     import_csv = <<~CSV
@@ -478,4 +606,19 @@ class TransactionImportTest < ActiveSupport::TestCase
     assert_equal "Transaction 1", rows.first.name
     assert_equal "100", rows.first.amount
   end
+
+  private
+    # Configures @import as a signed-amount CSV import of the given file.
+    def configure_csv_import(account, csv)
+      @import.update!(
+        account: account,
+        raw_file_str: csv,
+        date_col_label: "date",
+        amount_col_label: "amount",
+        name_col_label: "name",
+        date_format: "%m/%d/%Y",
+        amount_type_strategy: "signed_amount",
+        signage_convention: "inflows_negative"
+      )
+    end
 end

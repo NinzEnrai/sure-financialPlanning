@@ -11,6 +11,13 @@
       <p class="text-sm text-secondary"><%= t(".description") %></p>
     </div>
 
+    <% if import.respond_to?(:skipped_duplicates_count) && import.skipped_duplicates_count.positive? %>
+      <div class="bg-container border border-primary rounded-lg p-4 text-left space-y-1">
+        <p class="text-sm font-medium text-primary"><%= t(".duplicates_skipped.title", count: import.skipped_duplicates_count) %></p>
+        <p class="text-xs text-secondary"><%= t(".duplicates_skipped.description") %></p>
+      </div>
+    <% end %>
+
     <% if import.is_a?(SureImport) %>
       <% verification = import_verification_view(import) %>
 

@@ -1,8 +1,14 @@
 class TransactionImport < Import
+  # A bank export's posting date can differ by a day or two from the date a
+  # provider recorded for the same transaction, so duplicate detection allows
+  # a small window; amount and currency must still match exactly.
+  DUPLICATE_DATE_WINDOW = 2
+
   def import!
     transaction do
       mappings.each(&:create_mappable!)
 
+      @skipped_duplicates_count = 0
       new_transactions = []
       updated_entries = []
       claimed_entry_ids = Set.new # Track entries we've already claimed in this import
@@ -30,27 +36,36 @@ class TransactionImport < Import
         # Use account's currency when no currency column was mapped in CSV, with family currency as fallback
         effective_currency = currency_col_label.present? ? row.currency : (mapped_account.currency.presence || family.currency)
 
-        # Check for duplicate transactions using the adapter's deduplication logic
-        # Pass claimed_entry_ids to exclude entries we've already matched in this import
-        # This ensures identical rows within the CSV are all imported as separate transactions
         adapter = Account::ProviderImportAdapter.new(mapped_account)
         duplicate_entry = adapter.find_duplicate_transaction(
           date: row.date_iso,
           amount: row.signed_amount,
           currency: effective_currency,
           name: row.name,
-          exclude_entry_ids: claimed_entry_ids
+          exclude_entry_ids: claimed_entry_ids,
+          date_window: DUPLICATE_DATE_WINDOW,
+          include_provider_entries: true,
+          match_name: :normalized
         )
 
         if duplicate_entry
-          # Update existing transaction instead of creating a new one
-          duplicate_entry.transaction.category = category if category.present?
-          duplicate_entry.transaction.tags = tags if tags.any?
-          duplicate_entry.notes = row.notes if row.notes.present?
-          duplicate_entry.import = self
-          duplicate_entry.import_locked = true  # Protect from provider sync overwrites
-          updated_entries << duplicate_entry
-          claimed_entry_ids.add(duplicate_entry.id)
+          if already_recorded_elsewhere?(duplicate_entry)
+            # A provider sync or an earlier upload already recorded this
+            # transaction. Do not create a second copy and do not rewrite the
+            # existing row: it may carry a provider id, notes or attachments.
+            @skipped_duplicates_count += 1
+            claimed_entry_ids.add(duplicate_entry.id)
+          else
+            # A plain manual entry: map the upload's data onto it instead of
+            # creating a duplicate beside it (the original behaviour).
+            duplicate_entry.transaction.category = category if category.present?
+            duplicate_entry.transaction.tags = tags if tags.any?
+            duplicate_entry.notes = row.notes if row.notes.present?
+            duplicate_entry.import = self
+            duplicate_entry.import_locked = true  # Protect from provider sync overwrites
+            updated_entries << duplicate_entry
+            claimed_entry_ids.add(duplicate_entry.id)
+          end
         else
           # Create new transaction (no duplicate found)
           # Mark as import_locked to protect from provider sync overwrites
@@ -79,6 +94,8 @@ class TransactionImport < Import
 
       # Bulk import new transactions
       Transaction.import!(new_transactions, recursive: true) if new_transactions.any?
+
+      record_skipped_duplicates!
     end
   end
 
@@ -116,4 +133,27 @@ class TransactionImport < Import
     csv.delete("account") if account.present?
     csv
   end
+
+  private
+    # Provider-synced entries (external_id) and entries another import already
+    # owns are not this upload's to rewrite: they are already in the ledger.
+    def already_recorded_elsewhere?(entry)
+      entry.external_id.present? || (entry.import_id.present? && entry.import_id != id)
+    end
+
+    # Persist the count so the completed-import screen can tell the owner how
+    # many rows were recognised as already recorded, and leave a support trail.
+    def record_skipped_duplicates!
+      return unless @skipped_duplicates_count.to_i.positive?
+
+      update_columns(skipped_duplicates_count: @skipped_duplicates_count)
+      DebugLogEntry.capture(
+        category: "import",
+        level: "info",
+        message: "Transaction import skipped #{@skipped_duplicates_count} duplicate rows",
+        source: "TransactionImport",
+        family: family,
+        metadata: { import_id: id, skipped_duplicates: @skipped_duplicates_count }
+      )
+    end
 end

@@ -329,6 +329,11 @@ en:
       title: Import successful
       description: Your imported data has been successfully added to the app and is now ready for use.
       back_to_dashboard: Back to dashboard
+      duplicates_skipped:
+        title:
+          one: "1 duplicate transaction was already in your ledger"
+          other: "%{count} duplicate transactions were already in your ledger"
+        description: These rows were not imported again. The existing transactions stay exactly as they were.
       verification:
         title: Readback verification
         checked: Checked

@@ -779,6 +779,15 @@ class Account::ProviderImportAdapter
     false
   end
 
+  # Normalises a transaction name for duplicate detection: case, punctuation
+  # and repeated whitespace differ between a bank export, a provider and manual
+  # entry without making it a different transaction.
+  def self.normalized_import_name(name)
+    name.to_s.unicode_normalize(:nfkc).downcase.gsub(/[[:punct:]]+/, " ").squeeze(" ").strip
+  rescue ArgumentError, Encoding::CompatibilityError
+    name.to_s.downcase.strip
+  end
+
   # Finds a potential duplicate transaction from manual entry or CSV import
   # Matches on date, amount, currency, and optionally name
   # Only matches transactions without external_id (manual/CSV imported)
@@ -798,7 +807,11 @@ class Account::ProviderImportAdapter
   #   provider sync: a provider must not claim another provider's entry. A
   #   statement import passes true, because the whole question it is asking is
   #   whether this transaction already arrived via sync.
-  def find_duplicate_transaction(date:, amount:, currency:, name: nil, exclude_entry_ids: nil, date_window: 0, include_provider_entries: false)
+  # @param match_name [:exact, :normalized] :exact (the default) requires the
+  #   name to match byte for byte. Uploads pass :normalized, so "Coffee Shop"
+  #   and "COFFEE SHOP" (or a name with extra punctuation/whitespace) are
+  #   treated as the same transaction instead of importing a duplicate.
+  def find_duplicate_transaction(date:, amount:, currency:, name: nil, exclude_entry_ids: nil, date_window: 0, include_provider_entries: false, match_name: :exact)
     # Convert date to Date object if it's a string
     date = Date.parse(date.to_s) unless date.is_a?(Date)
 
@@ -825,13 +838,25 @@ class Account::ProviderImportAdapter
 
     query = query.where(external_id: nil) unless include_provider_entries
 
-    # Add name filter if provided
-    query = query.where(name: name) if name.present?
+    # Add name filter if provided; normalized matching compares in Ruby because
+    # the same merchant is spelled differently between sources.
+    query = query.where(name: name) if name.present? && match_name != :normalized
 
     # Exclude already claimed entries if provided
     query = query.where.not(id: exclude_entry_ids) if exclude_entry_ids.present?
 
     candidates = query.order(created_at: :asc)
+
+    if match_name == :normalized
+      normalized = name.present? ? self.class.normalized_import_name(name) : nil
+      rows = candidates.to_a
+      rows = rows.select { |entry| self.class.normalized_import_name(entry.name) == normalized } if normalized.present?
+
+      # Exact-date search keeps the original oldest-first behaviour; a windowed
+      # search prefers the closest date (candidate sets are a handful of rows).
+      return rows.first if date_window.to_i.zero?
+      return rows.min_by { |entry| [ (entry.date - date).abs, entry.created_at ] }
+    end
 
     # Exact-date search keeps the original oldest-first behaviour.
     return candidates.first if date_window.to_i.zero?

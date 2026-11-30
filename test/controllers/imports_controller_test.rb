@@ -18,6 +18,18 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a completed import reports the duplicate rows it skipped" do
+    import = imports(:transaction)
+    import.update_columns(status: "complete", skipped_duplicates_count: 2)
+    # A finished import still has to pass the upload/mapping guards on show.
+    TransactionImport.any_instance.stubs(uploaded?: true, publishable?: true)
+
+    get import_url(import)
+
+    assert_response :success
+    assert_includes response.body, I18n.t("imports.success.duplicates_skipped.title", count: 2)
+  end
+
   test "gets new" do
     adapter = mock("vector_store_adapter")
     adapter.stubs(:supported_extensions).returns(%w[.pdf .txt])
