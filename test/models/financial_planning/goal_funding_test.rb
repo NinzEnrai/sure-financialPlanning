@@ -1,6 +1,8 @@
 require "test_helper"
 
 class FinancialPlanning::GoalFundingTest < ActiveSupport::TestCase
+  include EntriesTestHelper
+
   setup do
     @family = families(:dylan_family)
     @user = users(:family_admin)
@@ -64,7 +66,52 @@ class FinancialPlanning::GoalFundingTest < ActiveSupport::TestCase
     assert_equal 0, funding.total_gap
   end
 
+  test "shared-account goals split the account's pace instead of each claiming it" do
+    family = families(:empty)
+    account = family.accounts.create!(
+      name: "Shared savings", currency: "USD", balance: 30_000, accountable: Depository.new
+    )
+    create_transaction(account: account, amount: -30_000, date: 30.days.ago.to_date)
+    create_real_goal(family, "Shared A", account, 15_000)
+    create_real_goal(family, "Shared B", account, 15_000)
+
+    funding = FinancialPlanning::GoalFunding.new(family, goals: Goal.active_prepared_for(family))
+
+    assert_equal 2, funding.rows.size
+    # The account saved 10,000/month; each goal owns half of it, and the
+    # household total must count that saving once rather than twice.
+    assert_in_delta 5_000, funding.rows.first.pace, 0.01
+    assert_in_delta 5_000, funding.rows.second.pace, 0.01
+    assert_in_delta 10_000, funding.total_pace, 0.01
+  end
+
+  test "an unallocated link takes the remainder after the other goal's earmark" do
+    family = families(:empty)
+    account = family.accounts.create!(
+      name: "Shared savings", currency: "USD", balance: 30_000, accountable: Depository.new
+    )
+    create_transaction(account: account, amount: -30_000, date: 30.days.ago.to_date)
+    create_real_goal(family, "Earmarked", account, 10_000)
+    create_real_goal(family, "Whole remainder", account, nil)
+
+    funding = FinancialPlanning::GoalFunding.new(family, goals: Goal.active_prepared_for(family))
+
+    assert_in_delta 10_000, funding.total_pace, 0.01
+    paces = funding.rows.map(&:pace).sort
+    assert_in_delta 3_333.33, paces.first, 0.01
+    assert_in_delta 6_666.67, paces.last, 0.01
+  end
+
   private
+    def create_real_goal(family, name, account, allocated_amount)
+      family.goals.create!(
+        name: name,
+        target_amount: 20_000,
+        currency: "USD",
+        target_date: 4.months.from_now.to_date
+      ) { |goal| goal.goal_accounts.build(account: account, allocated_amount: allocated_amount) }
+    end
+
     def build_funding
       FinancialPlanning::GoalFunding.new(@family, user: @user)
     end
@@ -80,7 +127,7 @@ class FinancialPlanning::GoalFundingTest < ActiveSupport::TestCase
       goal.stubs(:monthly_target_amount).returns(BigDecimal(required.to_s))
       goal.stubs(:inflation_adjusted_monthly_target_amount).returns(BigDecimal(required.to_s))
       goal.stubs(:inflation_pct).returns(nil)
-      goal.stubs(:pace).returns(BigDecimal(pace.to_s))
+      goal.stubs(:earmark_pace).returns(BigDecimal(pace.to_s))
       goal.stubs(:behind_pace?).returns(behind)
       goal.stubs(:paused?).returns(paused)
       goal.stubs(:maintained?).returns(maintained)

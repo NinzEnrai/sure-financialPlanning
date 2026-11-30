@@ -824,6 +824,30 @@ class Goal < ApplicationRecord
     @pace_money ||= Money.new(pace, currency)
   end
 
+  # The 90-day pace attributable to this goal's earmark, rather than the whole
+  # linked account. Goals sharing an account would otherwise each claim that
+  # account's entire inflow, so a household-level roll-up of per-goal pace
+  # double-counts the shared money. Scaling by the same backing share #pace's
+  # accrual uses keeps the shares summing to the account's actual inflow.
+  # Goal#pace itself stays whole-account for the goals page status (see the
+  # note there); this is the funding-overview view of the same money.
+  def earmark_pace
+    return @earmark_pace if defined?(@earmark_pace)
+
+    net = linked_accounts.sum do |account|
+      base = contributions_basis? ? net_contributed_for(account) : account.balance.to_d
+      next 0.to_d unless base.positive?
+
+      share = account_amount_for(account).to_d / base
+      account_net = pooled_pace.fetch(account.id, {}).sum do |entry_currency, amount|
+        convert_money(Money.new(amount, entry_currency.presence || account.currency)).amount
+      end
+      account_net * share
+    end
+
+    @earmark_pace = (-net.to_d / 3).round(2)
+  end
+
   # Months of cash on hand at current pace (open-ended goals).
   def months_of_runway
     return nil if target_date.present?

@@ -5,8 +5,11 @@
 #
 # All per-goal maths comes from Goal itself -- monthly_target_amount, pace,
 # status and behind_pace? -- so the card cannot disagree with the goals page.
-# Goals in another currency are listed but left out of the totals, because
-# adding rupees to dollars is the one arithmetic that is always wrong.
+# Pace is attributed per goal (see Goal#earmark_pace) so two goals sharing one
+# account do not each claim the account's whole inflow; summing the rows is
+# what the household actually saves. Goals in another currency are listed but
+# left out of the totals, because adding rupees to dollars is the one
+# arithmetic that is always wrong.
 class FinancialPlanning::GoalFunding
   Row = Data.define(:goal, :required_monthly, :pace, :gap, :priority, :inflated) do
     def priority_rank
@@ -42,7 +45,7 @@ class FinancialPlanning::GoalFunding
         # A negative pace means money left the linked accounts over the window.
         # That is not a contribution, so the plan treats it as no pace at all
         # rather than subtracting it from the requirement.
-        pace = [ goal.pace.to_d, 0 ].max
+        pace = [ goal.earmark_pace.to_d, 0 ].max
         Row.new(
           goal: goal,
           required_monthly: required,
