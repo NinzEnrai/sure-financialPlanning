@@ -92,6 +92,26 @@ class BankAlert::ParserTest < ActiveSupport::TestCase
     assert_equal BigDecimal("500"), parsed.amount
   end
 
+  test "parses a refund credit that mentions the original purchase" do
+    parsed = parse(
+      "Refund of Rs. 1,250.00 credited to your A/c XX1234 on 28-11-26 for your purchase at Amazon.",
+      sender: "AD-HDFCBK"
+    )
+
+    assert_equal "credit", parsed.direction
+    assert_equal BigDecimal("1250"), parsed.amount
+  end
+
+  test "parses a cashback credit that mentions the original purchase" do
+    parsed = parse(
+      "Cashback of Rs. 25.00 credited to your A/c XX1234 on 28-11-26 for your purchase at BigBasket.",
+      sender: "AD-HDFCBK"
+    )
+
+    assert_equal "credit", parsed.direction
+    assert_equal BigDecimal("25"), parsed.amount
+  end
+
   test "uses the last four digits of a full account number" do
     parsed = parse(
       "Rs. 99.00 debited from A/c 1234567890 on 28-11-26 to chai@ybl",

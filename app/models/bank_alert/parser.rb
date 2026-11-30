@@ -47,6 +47,12 @@ class BankAlert::Parser
   STRONG_DEBIT = /\b(?:debited|debit|withdrawn|withdrawal|paid|spent|purchase|sent|transferred)\b/i
   STRONG_CREDIT = /\b(?:credited|deposited|deposit|received|refund(?:ed)?|cashback)\b|\bcredit\s+of\b/i
 
+  # A refund/cashback credited for an earlier purchase is a credit alert even
+  # though the text mentions the original purchase. Only an actual money-out
+  # verb marks a second, debit-side transaction in the same message.
+  CREDIT_REWARD = /\b(?:cashback|refund(?:ed)?)\b/i
+  DEBIT_ACTION = /\b(?:debited|withdrawn|paid|spent|sent|transferred)\b/i
+
   # Weak indicators only settle a tie; a strong debit/credit word above always
   # wins, so "payment received" stays a credit even though it contains "payment".
   DEBIT_WORDS = [
@@ -117,7 +123,7 @@ class BankAlert::Parser
     if STRONG_DEBIT.match?(text) && STRONG_CREDIT.match?(text)
       # Cashback/refund lines frequently sit beside the real debit. They are
       # not a second transaction; keep the debit and let the importer record it.
-      unless cashback_credit_with_debit?
+      unless cashback_credit_with_debit? || standalone_credit_reward?
         raise UnparseableError, "alert appears to contain more than one transaction"
       end
     end
@@ -165,11 +171,17 @@ class BankAlert::Parser
     end
 
     def cashback_credit_with_debit?
-      STRONG_DEBIT.match?(text) && text.match?(/\b(?:cashback|refund(?:ed)?)\b/i) &&
-        text.match?(/\b(?:debited|paid|spent|purchase|sent|transferred)\b/i)
+      STRONG_DEBIT.match?(text) && CREDIT_REWARD.match?(text) && DEBIT_ACTION.match?(text)
+    end
+
+    # "Refund ... credited ... for your purchase" has a credit verb and only the
+    # original purchase as context: it is a credit, not the debit it resembles.
+    def standalone_credit_reward?
+      CREDIT_REWARD.match?(text) && STRONG_CREDIT.match?(text) && !DEBIT_ACTION.match?(text)
     end
 
     def detect_direction
+      return "credit" if standalone_credit_reward?
       return "debit" if cashback_credit_with_debit?
 
       if STRONG_DEBIT.match?(text) && !STRONG_CREDIT.match?(text)
