@@ -848,12 +848,17 @@ class Account::ProviderImportAdapter
     candidates = query.order(created_at: :asc)
 
     if match_name == :normalized
-      normalized = name.present? ? self.class.normalized_import_name(name) : nil
-      rows = candidates.to_a
-      rows = rows.select { |entry| self.class.normalized_import_name(entry.name) == normalized } if normalized.present?
+      # A row without a usable name cannot be proven to be a duplicate: two
+      # different purchases can share an amount and a date. Report no match
+      # rather than silently dropping the row.
+      return nil if name.blank?
+
+      normalized = self.class.normalized_import_name(name)
+      return nil if normalized.blank?
 
       # Exact-date search keeps the original oldest-first behaviour; a windowed
       # search prefers the closest date (candidate sets are a handful of rows).
+      rows = candidates.to_a.select { |entry| self.class.normalized_import_name(entry.name) == normalized }
       return rows.first if date_window.to_i.zero?
       return rows.min_by { |entry| [ (entry.date - date).abs, entry.created_at ] }
     end

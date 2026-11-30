@@ -528,13 +528,15 @@ class TransactionImportTest < ActiveSupport::TestCase
     assert_equal 0, @import.reload.skipped_duplicates_count
   end
 
-  test "matches an existing entry within the posting-date window" do
+  test "matches a provider entry within the posting-date window" do
     account = accounts(:depository)
-    existing_entry = account.entries.create!(
+    provider_entry = account.entries.create!(
       date: Date.new(2024, 6, 3),
       amount: 31.00,
       currency: "USD",
       name: "Pharmacy",
+      external_id: "plaid-window-1",
+      source: "plaid",
       entryable: Transaction.new
     )
 
@@ -548,7 +550,57 @@ class TransactionImportTest < ActiveSupport::TestCase
       @import.publish
     end
 
-    assert_equal @import.id, existing_entry.reload.import_id
+    assert_equal 1, @import.reload.skipped_duplicates_count
+    assert_nil provider_entry.reload.import_id
+  end
+
+  test "does not skip a manual transaction that is only within the date window" do
+    account = accounts(:depository)
+    existing_entry = account.entries.create!(
+      date: Date.new(2024, 8, 5),
+      amount: 150.00,
+      currency: "USD",
+      name: "Coffee",
+      entryable: Transaction.new
+    )
+
+    configure_csv_import(account, <<~CSV)
+      date,name,amount
+      08/07/2024,Coffee,150.00
+    CSV
+    @import.generate_rows_from_csv
+
+    assert_difference -> { Entry.count } => 1 do
+      @import.publish
+    end
+
+    assert_equal 0, @import.reload.skipped_duplicates_count
+    assert_nil existing_entry.reload.import_id
+  end
+
+  test "does not skip a nameless CSV row against a provider transaction" do
+    account = accounts(:depository)
+    account.entries.create!(
+      date: Date.new(2024, 7, 1),
+      amount: 500.00,
+      currency: "USD",
+      name: "Swiggy",
+      external_id: "plaid-no-name-1",
+      source: "plaid",
+      entryable: Transaction.new
+    )
+
+    configure_csv_import(account, <<~CSV)
+      date,name,amount
+      07/02/2024,,500.00
+    CSV
+    @import.generate_rows_from_csv
+
+    assert_difference -> { Entry.count } => 1 do
+      @import.publish
+    end
+
+    assert_equal 0, @import.reload.skipped_duplicates_count
   end
 
   test "does not match an entry outside the posting-date window" do

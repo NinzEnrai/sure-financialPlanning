@@ -37,16 +37,17 @@ class TransactionImport < Import
         effective_currency = currency_col_label.present? ? row.currency : (mapped_account.currency.presence || family.currency)
 
         adapter = Account::ProviderImportAdapter.new(mapped_account)
-        duplicate_entry = adapter.find_duplicate_transaction(
-          date: row.date_iso,
-          amount: row.signed_amount,
-          currency: effective_currency,
-          name: row.name,
-          exclude_entry_ids: claimed_entry_ids,
-          date_window: DUPLICATE_DATE_WINDOW,
-          include_provider_entries: true,
-          match_name: :normalized
-        )
+        duplicate_entry = find_duplicate_row(adapter, row, effective_currency, date_window: 0, claimed: claimed_entry_ids)
+        if duplicate_entry.nil?
+          # A provider (or an earlier import) may carry a posting date a day or
+          # two off the bank export's date. Only those already-recorded rows
+          # earn the window: a manual entry two days earlier is more likely a
+          # separate purchase, so it must not silently swallow this row.
+          window_match = find_duplicate_row(
+            adapter, row, effective_currency, date_window: DUPLICATE_DATE_WINDOW, claimed: claimed_entry_ids
+          )
+          duplicate_entry = window_match if window_match && already_recorded_elsewhere?(window_match)
+        end
 
         if duplicate_entry
           if already_recorded_elsewhere?(duplicate_entry)
@@ -135,6 +136,19 @@ class TransactionImport < Import
   end
 
   private
+    def find_duplicate_row(adapter, row, effective_currency, date_window:, claimed:)
+      adapter.find_duplicate_transaction(
+        date: row.date_iso,
+        amount: row.signed_amount,
+        currency: effective_currency,
+        name: row.name,
+        exclude_entry_ids: claimed,
+        date_window: date_window,
+        include_provider_entries: true,
+        match_name: :normalized
+      )
+    end
+
     # Provider-synced entries (external_id) and entries another import already
     # owns are not this upload's to rewrite: they are already in the ledger.
     def already_recorded_elsewhere?(entry)
