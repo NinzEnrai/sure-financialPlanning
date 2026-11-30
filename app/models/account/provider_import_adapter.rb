@@ -750,6 +750,14 @@ class Account::ProviderImportAdapter
     end
   end
 
+  # Accountable columns a provider sync may write. Providers only supply
+  # liability metadata; everything else on the accountable (fees, subtype,
+  # user preferences, timestamps) stays user-owned even though the record
+  # responds to those setters.
+  PROVIDER_OWNED_ATTRIBUTES = {
+    "CreditCard" => %w[available_credit minimum_payment apr statement_close_day due_day].freeze
+  }.freeze
+
   # Updates accountable-specific attributes (e.g., credit card details, loan details)
   #
   # @param attributes [Hash] Hash of attributes to update on the accountable
@@ -759,10 +767,8 @@ class Account::ProviderImportAdapter
     return false unless account.accountable.present?
     return false if attributes.blank?
 
-    # Filter out nil values and only update attributes that exist on the accountable
-    valid_attributes = attributes.compact.select do |key, _|
-      account.accountable.respond_to?("#{key}=")
-    end
+    owned = PROVIDER_OWNED_ATTRIBUTES.fetch(account.accountable_type, [])
+    valid_attributes = attributes.stringify_keys.compact.slice(*owned)
 
     return false if valid_attributes.empty?
 

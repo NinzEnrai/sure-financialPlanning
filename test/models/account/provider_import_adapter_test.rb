@@ -2445,6 +2445,57 @@ class Account::ProviderImportAdapterTest < ActiveSupport::TestCase
       "a flag that does not mark the transaction pending is not cleared"
   end
 
+  test "writes every provider-owned credit card attribute" do
+    card = accounts(:credit_card)
+    adapter = Account::ProviderImportAdapter.new(card)
+
+    assert adapter.update_accountable_attributes(
+      attributes: {
+        available_credit: 7500,
+        minimum_payment: 120,
+        apr: 18.5,
+        statement_close_day: 5,
+        due_day: 20
+      },
+      source: "plaid"
+    )
+
+    card.accountable.reload
+    assert_equal 7500, card.accountable.available_credit
+    assert_equal 120, card.accountable.minimum_payment
+    assert_equal 18.5, card.accountable.apr
+    assert_equal 5, card.accountable.statement_close_day
+    assert_equal 20, card.accountable.due_day
+  end
+
+  test "ignores accountable attributes providers do not own" do
+    card = accounts(:credit_card)
+    adapter = Account::ProviderImportAdapter.new(card)
+    original_fee = card.accountable.annual_fee
+
+    assert adapter.update_accountable_attributes(
+      attributes: { available_credit: 7500, annual_fee: 999, subtype: "hacked" },
+      source: "plaid"
+    )
+
+    card.accountable.reload
+    assert_equal 7500, card.accountable.available_credit
+    assert_equal original_fee, card.accountable.annual_fee
+    assert_not_equal "hacked", card.accountable.subtype
+  end
+
+  test "does not touch a provider when every attribute is user-owned" do
+    card = accounts(:credit_card)
+    adapter = Account::ProviderImportAdapter.new(card)
+    original_fee = card.accountable.annual_fee
+
+    assert_not adapter.update_accountable_attributes(
+      attributes: { annual_fee: 999 },
+      source: "plaid"
+    )
+    assert_equal original_fee, card.accountable.reload.annual_fee
+  end
+
   private
 
     def capture_sql_queries
