@@ -19,17 +19,7 @@ class BankAlert::MailboxSync
     result = Result.new(fetched: messages.size, imported: 0, unmatched: 0, failed: 0, statements: 0)
 
     messages.each do |message|
-      if statement_message?(message)
-        result.statements += import_statements(message)
-        next
-      end
-
-      alert = import_message(message)
-      case alert&.status
-      when "imported" then result.imported += 1
-      when "unmatched" then result.unmatched += 1
-      when "failed" then result.failed += 1
-      end
+      process_message(message, result)
     end
 
     ApplyRulesJob.perform_later(mailbox.family) if result.imported.positive?
@@ -54,6 +44,45 @@ class BankAlert::MailboxSync
       else
         client.fetch_unseen(limit: limit)
       end
+    end
+
+    # One unreadable message must not stop the batch. A poison email would
+    # otherwise re-raise on every run, and because a failed check deliberately
+    # does not advance the cursor (see record_failure!), that would freeze the
+    # window and silently stop every later alert from importing.
+    def process_message(message, result)
+      if statement_message?(message)
+        result.statements += import_statements(message)
+        return
+      end
+
+      # A promo or image-only mail in the shared inbox has no alert text; there
+      # is nothing to import, and it is not a failure.
+      return if message.body.blank?
+
+      alert = import_message(message)
+      case alert&.status
+      when "imported" then result.imported += 1
+      when "unmatched" then result.unmatched += 1
+      when "failed" then result.failed += 1
+      end
+    rescue => error
+      result.failed += 1
+      record_message_failure(message, error)
+    end
+
+    def record_message_failure(message, error)
+      DebugLogEntry.capture(
+        category: "bank_alerts",
+        level: "error",
+        message: "Bank alert message skipped: #{error.class}: #{error.message}".truncate(500),
+        source: "BankAlert::MailboxSync",
+        family: mailbox.family,
+        provider_key: "bank_alert",
+        metadata: { mailbox_id: mailbox.id, message_id: message.message_id, error_class: error.class.name }
+      )
+    rescue => nested
+      Rails.logger.error("Bank alert message failure could not be recorded: #{nested.class}: #{nested.message}")
     end
 
     def statement_message?(message)

@@ -64,6 +64,38 @@ class BankAlert::MailboxSyncTest < ActiveSupport::TestCase
     assert DebugLogEntry.where(family: @family, category: "bank_alerts").exists?
   end
 
+  test "one unreadable message does not abort the batch or freeze the cursor" do
+    second = sample_message
+    second.message_id = "message-2"
+    sync = BankAlert::MailboxSync.new(@mailbox, client: FakeClient.new([ sample_message, second ]))
+
+    BankAlert::Ingestor.any_instance.stubs(:call).raises(ArgumentError, "alert text is required")
+
+    result = nil
+    assert_nothing_raised { result = sync.call }
+
+    assert_equal 2, result.failed
+    # The cursor must still move: a failed check deliberately leaves it alone,
+    # so a re-raising message would otherwise freeze the window forever.
+    assert @mailbox.reload.last_checked_at.present?
+    assert DebugLogEntry.where(family: @family, category: "bank_alerts").exists?
+  end
+
+  test "a blank non-statement message is skipped without failing the check" do
+    blank = sample_message
+    blank.message_id = "message-blank"
+    blank.body = ""
+    sync = BankAlert::MailboxSync.new(@mailbox, client: FakeClient.new([ blank ]))
+
+    result = sync.call
+
+    assert_equal 1, result.fetched
+    assert_equal 0, result.failed
+    assert_nil @mailbox.reload.last_error
+    assert @mailbox.last_checked_at.present?
+    assert_equal 0, @family.bank_alerts.where(external_id: "message-blank").count
+  end
+
   test "a failed check does not advance the cursor past unread mail" do
     @mailbox.update_columns(last_checked_at: 3.days.ago, last_error: nil)
     sync = BankAlert::MailboxSync.new(@mailbox, client: FakeClient.new([], IOError.new("connection refused")))
