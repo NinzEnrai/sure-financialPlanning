@@ -131,6 +131,14 @@ class FinancialPlanning::RealisedGains
     Money.new(long_term_gain, currency)
   end
 
+  # Short-term listed-equity gains only (section 111A). Foreign and unlisted
+  # short-term gains are slab-taxed and must not be mixed into the equity
+  # fields on the tax calculator.
+  def listed_equity_short_term_gain
+    rows.select { |row| row.category == :listed_equity && row.short_term? }
+      .sum { |row| row.gain }.round(2)
+  end
+
   # Only domestic listed-equity long-term gains qualify for the 112A
   # exemption. Foreign, unlisted and other long-term gains are taxable.
   def listed_equity_long_term_gain

@@ -74,22 +74,36 @@ class TaxCalculatorController < ApplicationController
       )
     )
     person = estimate.estimates.find { |entry| entry.owner == Current.user }
-    # The calculator applies the 1.25 lakh exemption itself, so prefill the
-    # gross long-term gain after set-off, not the already-exempt slice.
-    long_term_gain = person ? person.long_term_taxable + person.exemption_used : 0.to_d
+    total_taxable_gain = person ? person.short_term_taxable + person.long_term_taxable : 0.to_d
 
-    if person.nil? || (person.short_term_taxable.zero? && long_term_gain.zero?)
+    if person.nil? || total_taxable_gain.zero?
       # Slab-taxed gains exist but the calculator has no STCG/LTCG field for
       # them; say so rather than reporting a successful empty prefill.
       return redirect_to tax_calculator_path, alert: t("tax_calculator.capital_gains_prefill.none"), status: :see_other
     end
 
-    @profile.stcg_equity = person.short_term_taxable.to_s("F")
-    @profile.ltcg_equity = long_term_gain.to_s("F")
+    gains = person.realised_gains
+    # The calculator's fields are section 111A/112A listed-equity amounts. Gold,
+    # property, foreign/unlisted shares and debt funds have different rates, so
+    # only listed-equity gains may be prefilled here.
+    listed_short_term = [ gains.listed_equity_short_term_gain, 0 ].max
+    listed_long_term = [ gains.listed_equity_long_term_gain, 0 ].max
+
+    if listed_short_term.zero? && listed_long_term.zero?
+      return redirect_to tax_calculator_path,
+                         alert: t("tax_calculator.capital_gains_prefill.no_equity_gains"),
+                         status: :see_other
+    end
+
+    @profile.stcg_equity = listed_short_term.to_s("F")
+    @profile.ltcg_equity = listed_long_term.to_s("F")
     @profile.save!
 
+    other_gains = total_taxable_gain + person.exemption_used - listed_short_term - listed_long_term
+    notice_key = other_gains.positive? ? "applied_with_other_gains" : "applied"
+
     redirect_to tax_calculator_path,
-                notice: t("tax_calculator.capital_gains_prefill.applied"),
+                notice: t("tax_calculator.capital_gains_prefill.#{notice_key}"),
                 status: :see_other
   end
 

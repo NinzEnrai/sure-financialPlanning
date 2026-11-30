@@ -54,6 +54,8 @@ en:
       button: Use recorded capital gains
       hint: Pulls this year's taxable listed-equity gains from your recorded trades, after set-off and the ₹1.25 lakh exemption.
       applied: Filled the recorded capital gains. Review the split before updating.
+      applied_with_other_gains: Filled the recorded listed-equity gains. Gains from other assets (gold, property, foreign or unlisted shares, debt funds) are not included — enter them separately if relevant.
+      no_equity_gains: You have taxable capital gains, but none from listed equity, so there is nothing to prefill in the STCG/LTCG equity fields. Enter those gains manually if you need them.
       none: No taxable listed-equity capital gains were found for you this year.
     prefill:
       title: From your transactions

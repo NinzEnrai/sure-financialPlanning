@@ -28,6 +28,20 @@ class FinancialPlanning::RealisedGainsTest < ActiveSupport::TestCase
     assert_not gains.empty?
   end
 
+  test "reports listed-equity short-term gains separately from other assets" do
+    buy(10, 100, 2.months.ago.to_date)
+    sell(10, 150, 1.month.ago.to_date)
+
+    foreign = Security.create!(ticker: "GB#{SecureRandom.hex(4)}", name: "Foreign short", country_code: "GB")
+    buy(10, 100, 2.months.ago.to_date, security: foreign)
+    sell(10, 150, 1.month.ago.to_date, security: foreign)
+
+    gains = build_gains
+
+    assert_in_delta 500, gains.listed_equity_short_term_gain, 0.01
+    assert_in_delta 1_000, gains.short_term_gain, 0.01
+  end
+
   test "does not see another member's unshared account" do
     family = families(:dylan_family)
     admin = users(:family_admin)

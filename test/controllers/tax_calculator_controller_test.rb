@@ -151,8 +151,9 @@ class TaxCalculatorControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "prefills listed-equity gains from recorded trades" do
-    person = Struct.new(:owner, :short_term_taxable, :long_term_taxable, :slab_taxable, :exemption_used).new(
-      @user, 10_000.to_d, 50_000.to_d, 0.to_d, 125_000.to_d
+    person = Struct.new(:owner, :short_term_taxable, :long_term_taxable, :slab_taxable, :exemption_used, :realised_gains).new(
+      @user, 10_000.to_d, 50_000.to_d, 0.to_d, 125_000.to_d,
+      stub(listed_equity_short_term_gain: 10_000.to_d, listed_equity_long_term_gain: 175_000.to_d)
     )
     estimate = stub(estimates: [ person ])
     FinancialPlanning::CapitalGainsEstimate.stubs(:new).returns(estimate)
@@ -162,9 +163,26 @@ class TaxCalculatorControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to tax_calculator_url
     profile = TaxProfile.find_by!(user: @user)
     assert_equal 10_000, profile.stcg_equity.to_i
-    # 50,000 taxable + 1,25,000 already exempt = the gross gain the calculator
-    # must receive; otherwise it deducts the exemption a second time.
+    # Gross listed-equity gain: the calculator applies the 1.25 lakh exemption.
     assert_equal 175_000, profile.ltcg_equity.to_i
+  end
+
+  test "does not prefill non-listed-equity gains into the equity fields" do
+    patch tax_calculator_url, params: { tax_profile: { financial_year: "2026-27" } }
+
+    person = Struct.new(:owner, :short_term_taxable, :long_term_taxable, :slab_taxable, :exemption_used, :realised_gains).new(
+      @user, 10_000.to_d, 0.to_d, 0.to_d, 0.to_d,
+      stub(listed_equity_short_term_gain: 0.to_d, listed_equity_long_term_gain: 0.to_d)
+    )
+    estimate = stub(estimates: [ person ])
+    FinancialPlanning::CapitalGainsEstimate.stubs(:new).returns(estimate)
+
+    post capital_gains_tax_calculator_url
+
+    assert_redirected_to tax_calculator_url
+    profile = TaxProfile.find_by!(user: @user)
+    assert_nil profile.stcg_equity
+    assert_nil profile.ltcg_equity
   end
 
   test "marks and unmarks a checklist item" do
