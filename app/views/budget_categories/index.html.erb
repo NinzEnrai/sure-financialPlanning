@@ -21,7 +21,9 @@
         </div>
       <% else %>
         <div class="max-w-md mx-auto" data-controller="budget-move">
-          <%= render "budget_categories/presets", budget: @budget %>
+          <% unless @budget.user_id.present? %>
+            <%= render "budget_categories/presets", budget: @budget %>
+          <% end %>
           <%= render "budget_categories/allocation_progress", budget: @budget %>
 
           <div class="space-y-4 mb-4">

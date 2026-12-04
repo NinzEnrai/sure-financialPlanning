@@ -115,6 +115,7 @@ en:
       apply: "Apply preset"
       applied: "%{name} applied. Filled %{count} categories."
       invalid: "That preset is not available."
+      personal_budget: "Presets apply to the shared household budget, not a personal budget."
       profiles:
         balanced:
           name: "Balanced"

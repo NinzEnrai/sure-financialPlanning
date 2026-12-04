@@ -75,6 +75,23 @@ class BudgetCategoriesControllerTest < ActionDispatch::IntegrationTest
     assert flash[:notice].present?
   end
 
+  test "does not apply a preset to a personal budget" do
+    @family.update!(personal_budgets: true)
+    personal = Budget.create!(
+      family: @family, user: @family.users.first,
+      start_date: @budget.start_date, end_date: @budget.end_date,
+      budgeted_spending: 1000, expected_income: 2000, currency: "USD"
+    )
+    before = @family.planning_setting&.needs_target_pct
+
+    post apply_preset_budget_budget_categories_path(personal, owner: personal.user_id),
+         params: { preset: "balanced" }
+
+    assert_redirected_to budget_budget_categories_path(personal, owner: personal.user_id)
+    assert flash[:alert].present?
+    assert_equal before, @family.reload.planning_setting&.needs_target_pct
+  end
+
   test "rejects an unknown preset" do
     post apply_preset_budget_budget_categories_path(@budget), params: { preset: "not-a-preset" }
 

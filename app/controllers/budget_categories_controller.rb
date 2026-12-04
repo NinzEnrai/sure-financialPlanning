@@ -60,6 +60,11 @@ class BudgetCategoriesController < ApplicationController
   end
 
   def apply_preset
+    if @budget.user_id.present?
+      return redirect_to budget_budget_categories_path(@budget, **budget_owner_query),
+                         alert: t("budget_categories.presets.personal_budget")
+    end
+
     result = Budget::Preset.new(@budget, key: params[:preset]).apply!
     name = t("budget_categories.presets.profiles.#{result.key}.name")
     notice = t("budget_categories.presets.applied", name: name, count: result.filled_count)
