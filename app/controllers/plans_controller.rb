@@ -12,6 +12,7 @@ class PlansController < ApplicationController
     @editable = @budget.editable_by?(Current.user)
     @switch_options = budget_switch_options(@budget)
     @top_budget_categories = @budget.initialized? ? @budget.top_spending_categories : []
+    @flex_view = @budget.initialized? ? Budget::FlexView.new(@budget, user: Current.user) : nil
 
     @goals = Goal.active_prepared_for(Current.family)
     @goals_summary = Goal.summary_for(@goals, currency: Current.family.primary_currency_code)

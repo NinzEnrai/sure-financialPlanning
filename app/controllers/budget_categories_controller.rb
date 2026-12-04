@@ -2,7 +2,7 @@ class BudgetCategoriesController < ApplicationController
   include BudgetOwnership
 
   before_action :set_budget
-  before_action :ensure_budget_editable!, only: %i[index update move]
+  before_action :ensure_budget_editable!, only: %i[index update move apply_preset]
 
   def index
     @budget_categories = @budget.budget_categories.includes(:category)
@@ -57,6 +57,17 @@ class BudgetCategoriesController < ApplicationController
     end
   rescue ActiveRecord::RecordInvalid
     render :index, status: :unprocessable_entity
+  end
+
+  def apply_preset
+    result = Budget::Preset.new(@budget, key: params[:preset]).apply!
+    name = t("budget_categories.presets.profiles.#{result.key}.name")
+    notice = t("budget_categories.presets.applied", name: name, count: result.filled_count)
+
+    redirect_to budget_budget_categories_path(@budget, **budget_owner_query), notice: notice
+  rescue Budget::Preset::InvalidPreset
+    redirect_to budget_budget_categories_path(@budget, **budget_owner_query),
+                alert: t("budget_categories.presets.invalid")
   end
 
   # Shifts allocation from one envelope to another in one gesture. The

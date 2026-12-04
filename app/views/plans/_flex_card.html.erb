@@ -1,0 +1,41 @@
+<%# locals: (flex_view:, budget:) %>
+<%= render DS::Card.new(class: "gap-4") do %>
+  <div class="flex items-center gap-2">
+    <span class="w-7 h-7 rounded-lg bg-surface-inset text-secondary flex items-center justify-center shrink-0">
+      <%= icon("layout-grid", size: "sm") %>
+    </span>
+    <h2 class="text-sm font-medium text-primary"><%= t(".title") %></h2>
+    <span class="ml-auto text-xs text-subdued privacy-sensitive">
+      <%= t(".spent_of", spent: format_money(Money.new(flex_view.spent, budget.currency)),
+                          budgeted: format_money(Money.new(flex_view.budgeted, budget.currency))) %>
+    </span>
+  </div>
+
+  <div>
+    <p class="text-xs text-secondary"><%= t(".left_to_spend") %></p>
+    <p class="text-3xl font-medium privacy-sensitive <%= flex_view.left_to_spend.negative? ? "text-destructive" : "text-primary" %>">
+      <%= format_money(Money.new(flex_view.left_to_spend, budget.currency)) %>
+    </p>
+  </div>
+
+  <div class="space-y-2">
+    <% flex_view.groups.each do |group| %>
+      <div class="flex items-center justify-between gap-3 text-sm">
+        <span class="text-secondary"><%= t(".groups.#{group.key}") %></span>
+        <span class="font-medium privacy-sensitive <%= group.remaining.negative? ? "text-destructive" : "text-primary" %>">
+          <%= format_money(Money.new(group.remaining, budget.currency)) %>
+        </span>
+      </div>
+    <% end %>
+  </div>
+
+  <%= render DS::Link.new(
+    text: t(".open"),
+    variant: "secondary",
+    href: flex_budget_path(budget, **budget_owner_query),
+    icon: "chevron-right",
+    icon_position: :right,
+    full_width: true,
+    class: "mt-1"
+  ) %>
+<% end %>

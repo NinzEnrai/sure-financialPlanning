@@ -64,6 +64,24 @@ class BudgetCategoriesControllerTest < ActionDispatch::IntegrationTest
     assert_select "#{uncategorized_form_selector} p.text-secondary.privacy-sensitive", text: /\/m avg/
   end
 
+  test "applies a preset's targets and redirects back to setup" do
+    post apply_preset_budget_budget_categories_path(@budget), params: { preset: "balanced" }
+
+    assert_redirected_to budget_budget_categories_path(@budget)
+    setting = @family.reload.planning_setting
+    assert_equal 50, setting.needs_target_pct
+    assert_equal 30, setting.wants_target_pct
+    assert_equal 20, setting.savings_target_pct
+    assert flash[:notice].present?
+  end
+
+  test "rejects an unknown preset" do
+    post apply_preset_budget_budget_categories_path(@budget), params: { preset: "not-a-preset" }
+
+    assert_redirected_to budget_budget_categories_path(@budget)
+    assert flash[:alert].present?
+  end
+
   test "show localizes the abbreviated budget month and recent transaction dates" do
     ensure_tailwind_build
     users(:family_admin).update!(locale: "de")

@@ -551,6 +551,7 @@ Rails.application.routes.draw do
 
     resources :budget_categories, only: %i[index show update] do
       post :move, on: :collection
+      post :apply_preset, on: :collection
     end
   end
 

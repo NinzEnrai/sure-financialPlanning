@@ -16,6 +16,15 @@ en:
       view_budget: View full budget
       empty_body: Set a monthly spending target and per-category limits to see how this month is tracking.
       set_up: Set up this month's budget
+    flex_card:
+      title: Flex view
+      left_to_spend: Left to spend
+      spent_of: "%{spent} of %{budgeted}"
+      open: Open flex view
+      groups:
+        fixed: Fixed
+        flexible: Flexible
+        non_monthly: Non-monthly
     goals_card:
       title: Your goals
       currency_warning:

@@ -1,0 +1,39 @@
+<%# Starting points for the category setup screen. Applying one sets the
+    household's Needs/Wants/Savings targets and fills only categories that
+    still have a zero limit. Existing limits and rollovers are untouched. %>
+<div class="space-y-3 mb-5">
+  <div>
+    <h2 class="text-base font-medium text-primary"><%= t(".title") %></h2>
+    <p class="text-xs text-secondary mt-1"><%= t(".description") %></p>
+  </div>
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+    <% Budget::Preset::PRESETS.each do |key, preset| %>
+      <% profile = t(".profiles.#{key}") %>
+      <%= render DS::Card.new(class: "gap-2 p-4") do %>
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="text-sm font-medium text-primary"><%= profile[:name] %></p>
+            <p class="text-[11px] text-secondary mt-1"><%= profile[:description] %></p>
+          </div>
+          <span class="text-[11px] text-secondary tabular-nums whitespace-nowrap">
+            <%= t(".split", needs: preset[:needs], wants: preset[:wants], savings: preset[:savings]) %>
+          </span>
+        </div>
+
+        <%= form_with url: apply_preset_budget_budget_categories_path(@budget),
+                      method: :post,
+                      class: "mt-1" do |form| %>
+          <%= hidden_field_tag :preset, key %>
+          <%= render DS::Button.new(
+                text: t(".apply"),
+                variant: :outline,
+                size: :sm,
+                type: :submit,
+                class: "w-full"
+              ) %>
+        <% end %>
+      <% end %>
+    <% end %>
+  </div>
+</div>

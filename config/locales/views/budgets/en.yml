@@ -108,6 +108,26 @@ en:
       no_source: "No previous budget found to copy from"
       already_initialized: "This budget has already been set up"
   budget_categories:
+    presets:
+      title: "Start from a preset"
+      description: "We set the Needs/Wants/Savings targets and fill categories that still have a zero limit. Your existing limits and rollovers stay untouched."
+      split: "%{needs}/%{wants}/%{savings}"
+      apply: "Apply preset"
+      applied: "%{name} applied. Filled %{count} categories."
+      invalid: "That preset is not available."
+      profiles:
+        balanced:
+          name: "Balanced"
+          description: "A steady split for everyday life."
+        wealth_builder:
+          name: "Wealth Builder"
+          description: "More room for long-term investing."
+        home_and_life:
+          name: "Home & Life"
+          description: "More room for rent, family and essentials."
+        live_a_little:
+          name: "Live a Little"
+          description: "A little more room for enjoyment."
     bills_reserved: "%{amount} reserved by bills"
     bills_reserved_unconvertible:
       one: "1 bill is not reserved, no exchange rate available"

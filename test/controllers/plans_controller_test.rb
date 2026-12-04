@@ -67,7 +67,9 @@ class PlansControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_match I18n.t("plans.budget_card.title"), response.body
     assert_match I18n.t("plans.goals_card.title"), response.body
+    assert_match I18n.t("plans.flex_card.title"), response.body
     assert_select "a[href=?]", budget_path(Budget.date_to_param(Date.current))
+    assert_select "a[href=?]", flex_budget_path(budgets(:one))
     assert_select "a[href=?]", goals_path
   end
 
