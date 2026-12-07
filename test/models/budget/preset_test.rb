@@ -34,6 +34,13 @@ class Budget::PresetTest < ActiveSupport::TestCase
     assert_equal 2, result.filled_count
   end
 
+  test "reads each candidate's average once" do
+    BudgetCategory.any_instance.unstub(:avg_monthly_expense)
+    BudgetCategory.any_instance.expects(:avg_monthly_expense).returns(1000.to_d).twice
+
+    Budget::Preset.new(@budget, key: "balanced").apply!
+  end
+
   test "rejects an unknown preset" do
     assert_raises(Budget::Preset::InvalidPreset) do
       Budget::Preset.new(@budget, key: "nope").apply!
