@@ -8,6 +8,8 @@
 class BankAlertUploadsController < ActionController::API
   MAX_MESSAGES = 200
 
+  before_action :ensure_sms_enabled
+
   def create
     family = Family.find_signed(params[:token], purpose: :bank_alert_upload)
     return render json: { error: "invalid upload token" }, status: :unauthorized unless family
@@ -32,6 +34,10 @@ class BankAlertUploadsController < ActionController::API
   end
 
   private
+    def ensure_sms_enabled
+      head :not_found unless FeatureFlags.bank_alert_sms?
+    end
+
     def ingest(family, entry, counts)
       attributes = if entry.respond_to?(:to_unsafe_h)
         entry.to_unsafe_h

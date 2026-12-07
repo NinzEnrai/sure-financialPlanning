@@ -2,12 +2,12 @@ en:
   settings:
     bank_alerts:
       show:
-        title: Bank SMS
+        title: Bank emails
         preview: Preview
         intro_title: Automatic Indian bank transactions
-        intro_message: Upload bank transaction SMS from your iPhone and the app turns them into transactions without an account-aggregator licence.
-        statements_title: Email import is off
-        statements_message: The old mailbox and PDF statement path is kept as a fallback but disabled by default. Use the SMS upload below instead.
+        intro_message: Indian banks email transaction alerts for many debits and credits. The app reads them from a mailbox and turns them into transactions without an account-aggregator licence.
+        statements_title: Monthly e-statements work too
+        statements_message: If your bank sends a monthly PDF statement instead of per-transaction alerts, save that mailbox here as well. Emails with a PDF attachment are saved as statements and sent to the Imports page for AI extraction and your review. Add the PDF password below if the statement is password-protected.
         sms_title: SMS upload
         sms_subtitle: iPhone cannot give a shortcut access to SMS. Use Back Tap with the clipboard or a screenshot.
         sms_shortcut_note: "Copy the bank SMS, then double-tap the back of the iPhone. The shortcut sends the clipboard to this URL. For a screenshot version, open the bank thread, double-tap, and let the shortcut OCR the screen."

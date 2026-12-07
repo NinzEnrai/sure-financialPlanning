@@ -9,9 +9,10 @@
   <%= render DS::Alert.new(title: t(".intro_title"), message: t(".intro_message"), variant: :info) %>
   <%= render DS::Alert.new(title: t(".statements_title"), message: t(".statements_message"), variant: :info) %>
 
-  <%= settings_section(title: t(".sms_title"), subtitle: t(".sms_subtitle")) do %>
-    <div class="space-y-4">
-      <p class="text-sm text-secondary"><%= t(".sms_shortcut_note") %></p>
+  <% if @sms_enabled %>
+    <%= settings_section(title: t(".sms_title"), subtitle: t(".sms_subtitle")) do %>
+      <div class="space-y-4">
+        <p class="text-sm text-secondary"><%= t(".sms_shortcut_note") %></p>
       <div class="rounded-lg bg-surface-inset p-3">
         <p class="text-xs text-secondary mb-1"><%= t(".sms_endpoint_label") %></p>
         <code class="text-xs text-primary break-all privacy-sensitive"><%= @sms_upload_url %></code>
@@ -25,10 +26,11 @@
           <% table.with_column(t(".sms_columns.message")) { |alert| alert.body.truncate(140) } %>
           <% table.with_column(t(".sms_columns.status")) { |alert| t(".sms_status.#{alert.status}", default: alert.status) } %>
         <% end %>
-      <% else %>
-        <p class="text-sm text-secondary"><%= t(".sms_inbox_empty") %></p>
-      <% end %>
-    </div>
+        <% else %>
+          <p class="text-sm text-secondary"><%= t(".sms_inbox_empty") %></p>
+        <% end %>
+      </div>
+    <% end %>
   <% end %>
 
   <%= settings_section(title: t(".mailbox_title"), subtitle: t(".mailbox_subtitle")) do %>

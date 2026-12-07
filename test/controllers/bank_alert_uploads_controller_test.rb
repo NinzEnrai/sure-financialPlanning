@@ -8,6 +8,15 @@ class BankAlertUploadsControllerTest < ActionDispatch::IntegrationTest
     @family.bank_alert_account_mappings.create!(
       account: @account, bank_key: "au", account_last4: "1234"
     )
+    FeatureFlags.stubs(:bank_alert_sms?).returns(true)
+  end
+
+  test "is unavailable while SMS upload is disabled" do
+    FeatureFlags.stubs(:bank_alert_sms?).returns(false)
+
+    post bank_alert_upload_path(token: @token), params: { messages: [ { body: "hello" } ] }, as: :json
+
+    assert_response :not_found
   end
 
   test "imports a matched AU Bank SMS" do

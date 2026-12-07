@@ -126,12 +126,15 @@ module Settings
 
       def prepare_show_context
         @email_enabled = FeatureFlags.bank_alert_email?
-        @sms_upload_url = bank_alert_upload_url(
-          token: Current.family.signed_id(purpose: :bank_alert_upload),
-          host: request.host_with_port,
-          protocol: request.protocol
-        )
-        @sms_alerts = Current.family.bank_alerts.where(channel: "sms").recent.limit(20)
+        @sms_enabled = FeatureFlags.bank_alert_sms?
+        if @sms_enabled
+          @sms_upload_url = bank_alert_upload_url(
+            token: Current.family.signed_id(purpose: :bank_alert_upload),
+            host: request.host_with_port,
+            protocol: request.protocol
+          )
+          @sms_alerts = Current.family.bank_alerts.where(channel: "sms").recent.limit(20)
+        end
         @alerts = Current.family.bank_alerts.includes(:account, :entry).recent.limit(30)
         @unmatched_alerts = Current.family.bank_alerts.unmatched.includes(:account).recent.limit(20)
         @failed_alerts = Current.family.bank_alerts.failed.recent.limit(20)

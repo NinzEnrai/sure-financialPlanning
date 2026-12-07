@@ -18,7 +18,11 @@ module FeatureFlags
     # Email bank-alert and statement ingestion is kept for a later fallback,
     # but SMS upload is the default path. Off unless explicitly enabled.
     def bank_alert_email?
-      ActiveModel::Type::Boolean.new.cast(ENV.fetch("BANK_ALERTS_EMAIL_ENABLED", "false"))
+      ActiveModel::Type::Boolean.new.cast(ENV.fetch("BANK_ALERTS_EMAIL_ENABLED", "true"))
+    end
+
+    def bank_alert_sms?
+      ActiveModel::Type::Boolean.new.cast(ENV.fetch("BANK_ALERTS_SMS_ENABLED", "false"))
     end
 
     def intro_ui?
