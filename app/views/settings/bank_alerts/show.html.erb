@@ -9,8 +9,34 @@
   <%= render DS::Alert.new(title: t(".intro_title"), message: t(".intro_message"), variant: :info) %>
   <%= render DS::Alert.new(title: t(".statements_title"), message: t(".statements_message"), variant: :info) %>
 
+  <%= settings_section(title: t(".sms_title"), subtitle: t(".sms_subtitle")) do %>
+    <div class="space-y-4">
+      <p class="text-sm text-secondary"><%= t(".sms_shortcut_note") %></p>
+      <div class="rounded-lg bg-surface-inset p-3">
+        <p class="text-xs text-secondary mb-1"><%= t(".sms_endpoint_label") %></p>
+        <code class="text-xs text-primary break-all privacy-sensitive"><%= @sms_upload_url %></code>
+      </div>
+      <p class="text-xs text-secondary"><%= t(".sms_security_note") %></p>
+
+      <% if @sms_alerts.any? %>
+        <%= render DS::Table.new(rows: @sms_alerts, inset: true, label: t(".sms_inbox_title")) do |table| %>
+          <% table.with_column(t(".sms_columns.received")) { |alert| alert.received_at ? l(alert.received_at, format: :short) : "—" } %>
+          <% table.with_column(t(".sms_columns.sender")) { |alert| alert.sender.presence || "—" } %>
+          <% table.with_column(t(".sms_columns.message")) { |alert| alert.body.truncate(140) } %>
+          <% table.with_column(t(".sms_columns.status")) { |alert| t(".sms_status.#{alert.status}", default: alert.status) } %>
+        <% end %>
+      <% else %>
+        <p class="text-sm text-secondary"><%= t(".sms_inbox_empty") %></p>
+      <% end %>
+    </div>
+  <% end %>
+
   <%= settings_section(title: t(".mailbox_title"), subtitle: t(".mailbox_subtitle")) do %>
     <div class="space-y-4">
+      <% unless @email_enabled %>
+        <%= render DS::Alert.new(message: t(".email_disabled"), variant: :info) %>
+      <% end %>
+
       <% if !@mailbox.configured? %>
         <%= render DS::Alert.new(message: t(".mailbox_not_configured"), variant: :warning) %>
       <% elsif !@mailbox.enabled? %>
@@ -41,6 +67,7 @@
       <p class="text-xs text-secondary"><%= t(".gmail_hint") %></p>
       <p class="text-xs text-secondary"><%= t(".credential_hint") %></p>
 
+      <fieldset class="space-y-4" <%= "disabled" unless @email_enabled %>>
       <%= styled_form_with model: @mailbox, url: settings_bank_alerts_path, method: :patch, class: "space-y-4" do |form| %>
         <div class="grid gap-4 sm:grid-cols-2">
           <%= form.text_field :email_address,
@@ -92,7 +119,7 @@
 
         <div class="flex flex-wrap items-center gap-2">
           <%= render DS::Button.new(text: t(".save"), type: "submit", variant: "primary") %>
-          <% if @mailbox.persisted? && @mailbox.configured? %>
+          <% if @email_enabled && @mailbox.persisted? && @mailbox.configured? %>
             <%= render DS::Button.new(
                   text: t(".check_now"),
                   href: check_now_settings_bank_alerts_path,
@@ -103,6 +130,7 @@
           <% end %>
         </div>
       <% end %>
+      </fieldset>
     </div>
   <% end %>
 

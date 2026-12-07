@@ -16,6 +16,11 @@ module Settings
     end
 
     def update
+      unless FeatureFlags.bank_alert_email?
+        return redirect_to settings_bank_alerts_path,
+                           alert: t(".email_disabled")
+      end
+
       @mailbox.assign_attributes(mailbox_params)
 
       if @mailbox.save
@@ -27,6 +32,11 @@ module Settings
     end
 
     def check_now
+      unless FeatureFlags.bank_alert_email?
+        return redirect_to settings_bank_alerts_path,
+                           alert: t(".email_disabled")
+      end
+
       unless @mailbox.configured?
         return redirect_to settings_bank_alerts_path, alert: t(".not_configured")
       end
@@ -115,6 +125,13 @@ module Settings
       end
 
       def prepare_show_context
+        @email_enabled = FeatureFlags.bank_alert_email?
+        @sms_upload_url = bank_alert_upload_url(
+          token: Current.family.signed_id(purpose: :bank_alert_upload),
+          host: request.host_with_port,
+          protocol: request.protocol
+        )
+        @sms_alerts = Current.family.bank_alerts.where(channel: "sms").recent.limit(20)
         @alerts = Current.family.bank_alerts.includes(:account, :entry).recent.limit(30)
         @unmatched_alerts = Current.family.bank_alerts.unmatched.includes(:account).recent.limit(20)
         @failed_alerts = Current.family.bank_alerts.failed.recent.limit(20)

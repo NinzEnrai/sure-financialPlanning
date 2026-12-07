@@ -15,6 +15,12 @@ module FeatureFlags
       auth_source.to_s.downcase == "db"
     end
 
+    # Email bank-alert and statement ingestion is kept for a later fallback,
+    # but SMS upload is the default path. Off unless explicitly enabled.
+    def bank_alert_email?
+      ActiveModel::Type::Boolean.new.cast(ENV.fetch("BANK_ALERTS_EMAIL_ENABLED", "false"))
+    end
+
     def intro_ui?
       Rails.configuration.x.ui.default_layout.to_s.in?(%w[intro dashboard])
     end

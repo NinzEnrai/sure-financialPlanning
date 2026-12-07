@@ -7,6 +7,8 @@ class BankAlertMailboxSyncJob < ApplicationJob
   queue_as :scheduled
 
   def perform(mailbox_id = nil)
+    return unless FeatureFlags.bank_alert_email?
+
     mailboxes = BankAlertMailbox.where(enabled: true)
     mailboxes = mailboxes.where(id: mailbox_id) if mailbox_id.present?
 

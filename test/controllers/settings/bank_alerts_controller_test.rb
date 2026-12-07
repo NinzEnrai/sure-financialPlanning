@@ -7,6 +7,7 @@ class Settings::BankAlertsControllerTest < ActionDispatch::IntegrationTest
     sign_in @user
     @family = families(:dylan_family)
     @account = accounts(:depository)
+    FeatureFlags.stubs(:bank_alert_email?).returns(true)
   end
 
   test "renders the page for an admin with preview features enabled" do
@@ -14,9 +15,18 @@ class Settings::BankAlertsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_includes response.body, "Automatic Indian bank transactions"
-    assert_includes response.body, "Monthly e-statements work too"
+    assert_includes response.body, "SMS upload"
     assert_includes response.body, "PDF statement password"
     assert_not_includes response.body, "Phone or SMS forwarding"
+  end
+
+  test "shows the email controls disabled when the email flag is off" do
+    FeatureFlags.stubs(:bank_alert_email?).returns(false)
+
+    get settings_bank_alerts_url
+
+    assert_response :success
+    assert_includes response.body, "Email import is disabled"
   end
 
   test "redirects users without preview features" do

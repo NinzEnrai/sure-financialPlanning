@@ -449,7 +449,7 @@ Rails.application.routes.draw do
       post :sync, on: :collection
     end
     get "bank_sync", to: redirect("/settings/providers", status: 301)
-    # Indian bank alerts: IMAP mailbox setup, phone relay token and alert review.
+    # Indian bank alerts: SMS upload, mailbox setup and alert review.
     resource :bank_alerts, controller: "bank_alerts", only: %i[show update] do
       post :check_now
       post :mappings, action: :create_mapping
@@ -540,6 +540,10 @@ Rails.application.routes.draw do
     resources :estate_items, only: %i[create update destroy],
               controller: "financial_planning/estate_items"
   end
+
+  # Token-authenticated SMS upload used by the iPhone Shortcut. This sits
+  # outside the settings namespace because it has no browser session.
+  post "bank_alerts/upload/:token", to: "bank_alert_uploads#create", as: :bank_alert_upload
 
   resources :budgets, only: %i[index show edit update], param: :month_year do
     member do
