@@ -35,6 +35,18 @@ class BankAlertUploadsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "au", alert.bank_key
   end
 
+  test "accepts a single form post for the clipboard shortcut" do
+    assert_difference -> { @family.bank_alerts.count }, 1 do
+      post bank_alert_upload_path(token: @token), params: {
+        body: "Rs. 1,250.00 has been debited from your A/c XX1234 on 28-11-26 to swiggy@ybl. Avl Bal: Rs. 2,48,750.00",
+        sender: "AD-AUBANK"
+      }
+    end
+
+    assert_response :success
+    assert_equal 1, JSON.parse(response.body)["imported"]
+  end
+
   test "keeps an unmatched SMS for review" do
     post bank_alert_upload_path(token: @token), params: {
       messages: [ { body: "Rs. 100.00 debited from A/c XX9999 on 28-11-26", sender: "AD-AUBANK" } ]

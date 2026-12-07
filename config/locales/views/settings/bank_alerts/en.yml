@@ -9,8 +9,8 @@ en:
         statements_title: Email import is off
         statements_message: The old mailbox and PDF statement path is kept as a fallback but disabled by default. Use the SMS upload below instead.
         sms_title: SMS upload
-        sms_subtitle: One Shortcut reads bank messages and sends them here. A web link cannot read iPhone SMS by itself.
-        sms_shortcut_note: In Shortcuts, add Find Messages, allow access to Messages, filter by your bank sender, and POST a JSON list of messages to this URL. Run it once for the last 7 days to check the format, then nightly.
+        sms_subtitle: iPhone cannot give a shortcut access to SMS. Use Back Tap with the clipboard or a screenshot.
+        sms_shortcut_note: "Copy the bank SMS, then double-tap the back of the iPhone. The shortcut sends the clipboard to this URL. For a screenshot version, open the bank thread, double-tap, and let the shortcut OCR the screen."
         sms_endpoint_label: Shortcut upload URL (keep private)
         sms_security_note: This URL is the upload credential. Anyone who has it can add messages to this family.
         sms_inbox_title: Raw SMS inbox

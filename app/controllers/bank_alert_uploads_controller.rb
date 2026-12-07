@@ -13,6 +13,13 @@ class BankAlertUploadsController < ActionController::API
     return render json: { error: "invalid upload token" }, status: :unauthorized unless family
 
     entries = Array(params[:messages]).first(MAX_MESSAGES)
+    if entries.empty? && params[:body].present?
+      entries = [ {
+        body: params[:body],
+        sender: params[:sender],
+        received_at: params[:received_at]
+      } ]
+    end
     return render json: { error: "messages must be a non-empty list" }, status: :unprocessable_entity if entries.empty?
 
     counts = { received: entries.size, imported: 0, unmatched: 0, failed: 0 }
@@ -26,7 +33,13 @@ class BankAlertUploadsController < ActionController::API
 
   private
     def ingest(family, entry, counts)
-      attributes = entry.respond_to?(:to_unsafe_h) ? entry.to_unsafe_h : { body: entry.to_s }
+      attributes = if entry.respond_to?(:to_unsafe_h)
+        entry.to_unsafe_h
+      elsif entry.is_a?(Hash)
+        entry.stringify_keys
+      else
+        { "body" => entry.to_s }
+      end
       body = (attributes["body"] || attributes["text"]).to_s.strip
       if body.blank?
         counts[:failed] += 1
