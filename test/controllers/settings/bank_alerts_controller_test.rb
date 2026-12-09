@@ -15,6 +15,7 @@ class Settings::BankAlertsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_includes response.body, "Automatic Indian bank transactions"
+    assert_includes response.body, "AU Bank email alerts"
     assert_includes response.body, "Monthly e-statements work too"
     assert_includes response.body, "PDF statement password"
     assert_not_includes response.body, "SMS upload"

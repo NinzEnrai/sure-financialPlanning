@@ -27,6 +27,12 @@ en:
           failed: Failed
           ignored: Ignored
         email_disabled: Email import is disabled. Set BANK_ALERTS_EMAIL_ENABLED=true to turn it back on.
+        au_email_title: AU Bank email alerts
+        au_email_subtitle: Check these before relying on SMS; email is the only automatic path this app can read.
+        au_email_step_one: In the AU Bank app, open Profile or Settings, then Alerts or Notifications, and enable email alerts for debit and credit transactions.
+        au_email_step_two: In AU NetBanking, open Manage Alerts or Notification preferences and confirm the registered email address.
+        au_email_step_three: If the toggle is missing, ask AU customer care to enable transaction alerts on email and subscribe to monthly e-statements.
+        au_email_note: Keep SMS alerts enabled too. After one test email arrives, add the mailbox below and use Check now.
         mailbox_title: Email sync
         mailbox_subtitle: The app checks this inbox once a day. That is enough for monthly statements and makes no difference to transaction alerts.
         mailbox_not_configured: Add the IMAP host, username and app password to start email sync.

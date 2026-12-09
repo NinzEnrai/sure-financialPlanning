@@ -33,6 +33,15 @@
     <% end %>
   <% end %>
 
+  <%= settings_section(title: t(".au_email_title"), subtitle: t(".au_email_subtitle")) do %>
+    <ol class="list-decimal space-y-2 pl-5 text-sm text-secondary">
+      <li><%= t(".au_email_step_one") %></li>
+      <li><%= t(".au_email_step_two") %></li>
+      <li><%= t(".au_email_step_three") %></li>
+    </ol>
+    <p class="text-xs text-secondary mt-3"><%= t(".au_email_note") %></p>
+  <% end %>
+
   <%= settings_section(title: t(".mailbox_title"), subtitle: t(".mailbox_subtitle")) do %>
     <div class="space-y-4">
       <% unless @email_enabled %>
