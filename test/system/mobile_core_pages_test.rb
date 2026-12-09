@@ -10,25 +10,12 @@ class MobileCorePagesTest < ApplicationSystemTestCase
     page.current_window.resize_to(*PHONE)
   end
 
-  test "core pages fit a phone viewport and expose the bottom navigation" do
-    pages = {
-      dashboard: root_path,
-      transactions: transactions_path,
-      budgets: budgets_path,
-      plan: plan_path,
-      reports: reports_path,
-      bank_alerts: settings_bank_alerts_path
-    }
+  test "core pages fit a 390px phone viewport and expose the bottom navigation" do
+    assert_core_pages_fit(390)
+  end
 
-    pages.each do |name, path|
-      visit path
-      if name == :bank_alerts
-        assert_selector "#settings-nav-container", visible: true
-      else
-        assert_selector "nav.fixed.bottom-0", visible: true, text: I18n.t("layouts.application.nav.home")
-      end
-      assert_no_horizontal_overflow(name)
-    end
+  test "core pages fit a 320px phone viewport" do
+    assert_core_pages_fit(320)
   end
 
   test "bottom navigation targets stay tappable at 320px" do
@@ -63,6 +50,28 @@ class MobileCorePagesTest < ApplicationSystemTestCase
   end
 
   private
+    def assert_core_pages_fit(width)
+      page.current_window.resize_to(width, 800)
+      pages = {
+        dashboard: root_path,
+        transactions: transactions_path,
+        budgets: budgets_path,
+        plan: plan_path,
+        reports: reports_path,
+        bank_alerts: settings_bank_alerts_path
+      }
+
+      pages.each do |name, path|
+        visit path
+        if name == :bank_alerts
+          assert_selector "#settings-nav-container", visible: true
+        else
+          assert_selector "nav.fixed.bottom-0", visible: true, text: I18n.t("layouts.application.nav.home")
+        end
+        assert_no_horizontal_overflow(name)
+      end
+    end
+
     def assert_no_horizontal_overflow(page_name)
       result = page.evaluate_script(<<~JS)
         (() => {
