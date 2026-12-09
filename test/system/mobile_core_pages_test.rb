@@ -24,6 +24,25 @@ class MobileCorePagesTest < ApplicationSystemTestCase
     assert_selector "a[href='#{new_transaction_path}'][aria-label='#{I18n.t("transactions.index.new_transaction")}']", visible: true
   end
 
+  test "transaction filters fit a 320px viewport" do
+    page.current_window.resize_to(320, 800)
+    visit transactions_path
+    find("button", text: I18n.t("transactions.searches.form.filter")).click
+
+    panel = page.evaluate_script(<<~JS)
+      (() => {
+        const element = document.querySelector('[data-DS--popover-target="content"]:not(.hidden)');
+        if (!element) return null;
+        const rect = element.getBoundingClientRect();
+        return { left: Math.round(rect.left), right: Math.round(rect.right), viewport: document.documentElement.clientWidth };
+      })()
+    JS
+
+    assert panel, "the filter panel did not open"
+    assert_operator panel["left"], :>=, 0
+    assert_operator panel["right"], :<=, panel["viewport"]
+  end
+
   test "more menu closes with Escape" do
     visit root_path
 
