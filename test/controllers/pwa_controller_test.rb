@@ -1,6 +1,14 @@
 require "test_helper"
 
 class PwaControllerTest < ActionDispatch::IntegrationTest
+  test "manifest exposes the mobile shortcuts" do
+    get "/manifest"
+
+    assert_response :success
+    shortcuts = JSON.parse(response.body).fetch("shortcuts")
+    assert_equal [ "/transactions/new", "/transactions" ], shortcuts.pluck("url")
+  end
+
   test "manifest responds successfully for html accept headers" do
     get "/manifest", headers: { "Accept" => "text/html" }
 

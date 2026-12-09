@@ -41,9 +41,36 @@
       "purpose": "maskable"
     }
   ],
+  "id": "/",
   "start_url": "/",
   "display": "standalone",
   "scope": "/",
+  "shortcuts": [
+    {
+      "name": "Add transaction",
+      "short_name": "Add transaction",
+      "url": "/transactions/new",
+      "icons": [
+        {
+          "src": "/android-chrome-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Transactions",
+      "short_name": "Transactions",
+      "url": "/transactions",
+      "icons": [
+        {
+          "src": "/android-chrome-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
   "orientation": "any",
   "description": "<%= j product_name %> is your personal finance assistant.",
   "theme_color": "#F9F9F9",
