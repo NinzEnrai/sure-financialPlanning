@@ -62,6 +62,13 @@
 - To use Anumati data inside Sure, we need either an FIU partnership with a regulated entity or a technology-service-provider arrangement. That involves company/KYC documents, agreements and production credentials.
 - Creating a consumer Anumati account is still useful for checking whether AU Bank appears as a participating FIP, but it is not the integration.
 
+### FIU vs TSP
+
+- An **FIU (Financial Information User)** is the entity that asks an AA for data. It must be regulated by RBI, SEBI, IRDAI or PFRDA; a self-hosted personal app does not qualify.
+- A **TSP (Technology Service Provider)** builds the consent and data pipes for an FIU. A TSP cannot consume the data by itself; it still needs a regulated FIU partner.
+- Sahamati's onboarding pages describe both roles and the central-registry/certification process. Production access also involves the URCA agreement, fees and audits.
+- Practical route for Sure: partner with an existing FIU or a TSP that already has one, then implement the consent callback and FI-data fetch against their sandbox.
+
 ### Option C - SMS relay
 
 - iPhone apps and Shortcuts cannot read SMS; the disabled SMS endpoint is not a path to automation on this phone.
