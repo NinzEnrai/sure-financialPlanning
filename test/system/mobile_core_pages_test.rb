@@ -31,6 +31,20 @@ class MobileCorePagesTest < ApplicationSystemTestCase
     end
   end
 
+  test "more menu exposes the secondary destinations" do
+    visit root_path
+
+    within "nav.fixed.bottom-0" do
+      assert_selector "a", count: 4
+      find("button[aria-label='#{I18n.t("layouts.application.nav.more")}']").click
+    end
+
+    assert_link I18n.t("layouts.application.nav.plan")
+    click_link I18n.t("layouts.application.nav.plan")
+
+    assert_current_path plan_path
+  end
+
   private
     def assert_no_horizontal_overflow(page_name)
       result = page.evaluate_script(<<~JS)

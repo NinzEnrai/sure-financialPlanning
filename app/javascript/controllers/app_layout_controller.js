@@ -2,7 +2,12 @@ import { Controller } from "@hotwired/stimulus";
 
 // Connects to data-controller="dialog"
 export default class extends Controller {
-  static targets = ["leftSidebar", "rightSidebar", "mobileSidebar"];
+  static targets = [
+    "leftSidebar",
+    "rightSidebar",
+    "mobileSidebar",
+    "mobileMore",
+  ];
   static values = { userId: String };
   static classes = [
     "expandedSidebar",
@@ -17,6 +22,16 @@ export default class extends Controller {
 
   closeMobileSidebar() {
     this.mobileSidebarTarget.classList.add("hidden");
+  }
+
+  openMobileMore() {
+    this.mobileMoreTarget.classList.remove("hidden");
+    document.documentElement.classList.add("overflow-hidden");
+  }
+
+  closeMobileMore() {
+    this.mobileMoreTarget.classList.add("hidden");
+    document.documentElement.classList.remove("overflow-hidden");
   }
 
   toggleLeftSidebar() {
@@ -42,8 +57,14 @@ export default class extends Controller {
   }
 
   #toggleSidebarWidth(el, isCurrentlyOpen, side) {
-    const expandedClasses = side === "left" ? [...this.expandedSidebarClasses, "border-r"] : [...this.expandedSidebarClasses, "border-l"];
-    const collapsedClasses = side === "left" ? [...this.collapsedSidebarClasses, "border-r-0"] : [...this.collapsedSidebarClasses, "border-l-0"];
+    const expandedClasses =
+      side === "left"
+        ? [...this.expandedSidebarClasses, "border-r"]
+        : [...this.expandedSidebarClasses, "border-l"];
+    const collapsedClasses =
+      side === "left"
+        ? [...this.collapsedSidebarClasses, "border-r-0"]
+        : [...this.collapsedSidebarClasses, "border-l-0"];
 
     if (isCurrentlyOpen) {
       el.classList.remove(...expandedClasses);

@@ -11,6 +11,8 @@ en:
         title: What's new
         done: Got it
       nav:
+        more: More
+        close_more: Close more menu
         financial_planning: Wealth
         assistant: Assistant
         bills: Bills
