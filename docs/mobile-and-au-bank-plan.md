@@ -55,6 +55,13 @@
 - This is a larger integration: consent flow, callback, encrypted FI data, revocation and audit.
 - Do not start this until email has been ruled out; it requires commercial onboarding.
 
+### Anumati specifically
+
+- Anumati (Perfios Account Aggregation Services) is an RBI-licensed AA. Its consumer app lets an individual link accounts and manage consent, but it does not expose those accounts as an API to another app.
+- Its partner page asks whether the applicant is regulated by RBI, SEBI, IRDAI or PFRDA. A self-hosted personal finance app is "None", so it cannot become an FIU directly.
+- To use Anumati data inside Sure, we need either an FIU partnership with a regulated entity or a technology-service-provider arrangement. That involves company/KYC documents, agreements and production credentials.
+- Creating a consumer Anumati account is still useful for checking whether AU Bank appears as a participating FIP, but it is not the integration.
+
 ### Option C - SMS relay
 
 - iPhone apps and Shortcuts cannot read SMS; the disabled SMS endpoint is not a path to automation on this phone.
