@@ -7,6 +7,8 @@ export default class extends Controller {
     "rightSidebar",
     "mobileSidebar",
     "mobileMore",
+    "mobileMoreButton",
+    "mobileMoreClose",
   ];
   static values = { userId: String };
   static classes = [
@@ -24,14 +26,37 @@ export default class extends Controller {
     this.mobileSidebarTarget.classList.add("hidden");
   }
 
+  connect() {
+    this.boundHandleKeydown = this.handleKeydown.bind(this);
+    document.addEventListener("keydown", this.boundHandleKeydown);
+  }
+
+  disconnect() {
+    document.removeEventListener("keydown", this.boundHandleKeydown);
+    document.documentElement.classList.remove("overflow-hidden");
+  }
+
   openMobileMore() {
     this.mobileMoreTarget.classList.remove("hidden");
+    this.mobileMoreButtonTarget.setAttribute("aria-expanded", "true");
     document.documentElement.classList.add("overflow-hidden");
+    this.mobileMoreCloseTarget.focus({ preventScroll: true });
   }
 
   closeMobileMore() {
     this.mobileMoreTarget.classList.add("hidden");
+    this.mobileMoreButtonTarget.setAttribute("aria-expanded", "false");
     document.documentElement.classList.remove("overflow-hidden");
+    this.mobileMoreButtonTarget.focus({ preventScroll: true });
+  }
+
+  handleKeydown(event) {
+    if (
+      event.key === "Escape" &&
+      !this.mobileMoreTarget.classList.contains("hidden")
+    ) {
+      this.closeMobileMore();
+    }
   }
 
   toggleLeftSidebar() {

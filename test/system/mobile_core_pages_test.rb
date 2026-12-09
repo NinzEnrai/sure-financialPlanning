@@ -24,6 +24,16 @@ class MobileCorePagesTest < ApplicationSystemTestCase
     assert_selector "a[href='#{new_transaction_path}'][aria-label='#{I18n.t("transactions.index.new_transaction")}']", visible: true
   end
 
+  test "more menu closes with Escape" do
+    visit root_path
+
+    find("button[aria-label='#{I18n.t("layouts.application.nav.more")}']").click
+    assert_link I18n.t("layouts.application.nav.plan")
+
+    find("body").send_keys(:escape)
+    assert_no_selector "a[href='#{plan_path}']", visible: true
+  end
+
   test "bottom navigation targets stay tappable at 320px" do
     page.current_window.resize_to(320, 800)
     visit root_path

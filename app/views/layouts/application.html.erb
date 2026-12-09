@@ -231,7 +231,7 @@
         <div class="absolute inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] bg-container rounded-xl shadow-border-xs p-3">
           <div class="flex items-center justify-between px-2 pb-2">
             <h2 class="text-sm font-medium text-primary"><%= t("layouts.application.nav.more") %></h2>
-            <%= icon("x", as_button: true, data: { action: "app-layout#closeMobileMore" }) %>
+            <%= icon("x", as_button: true, data: { action: "app-layout#closeMobileMore", app_layout_target: "mobileMoreClose" }) %>
           </div>
           <div class="space-y-1">
             <% mobile_more_items.each do |item| %>
@@ -266,6 +266,8 @@
         <button type="button"
                 class="space-y-1 group block relative pb-1 focus-ring rounded-lg min-w-11"
                 data-action="app-layout#openMobileMore"
+                data-app-layout-target="mobileMoreButton"
+                aria-expanded="false"
                 aria-label="<%= t("layouts.application.nav.more") %>">
           <div class="grow flex flex-col gap-1 items-center">
             <%= tag.div class: class_names("w-4 h-1 rounded-bl-sm rounded-br-sm", "bg-nav-indicator" => more_active) %>
