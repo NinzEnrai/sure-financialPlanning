@@ -31,6 +31,23 @@ class MobileCorePagesTest < ApplicationSystemTestCase
     end
   end
 
+  test "bottom navigation targets stay tappable at 320px" do
+    page.current_window.resize_to(320, 800)
+    visit root_path
+
+    targets = page.evaluate_script(<<~JS)
+      [...document.querySelectorAll("nav.fixed.bottom-0 a, nav.fixed.bottom-0 button")].map((element) => {
+        const rect = element.getBoundingClientRect();
+        return { label: element.getAttribute("aria-label") || element.textContent.trim(), width: Math.round(rect.width), height: Math.round(rect.height) };
+      })
+    JS
+
+    targets.each do |target|
+      assert_operator target["width"], :>=, 44, "#{target["label"]} is too narrow"
+      assert_operator target["height"], :>=, 44, "#{target["label"]} is too short"
+    end
+  end
+
   test "more menu exposes the secondary destinations" do
     visit root_path
 
