@@ -1,3 +1,14 @@
+<% content_for :mobile_fab do %>
+  <%= render DS::Link.new(
+    variant: "icon-inverse",
+    icon: "plus",
+    href: new_transaction_path,
+    frame: :modal,
+    aria: { label: t("transactions.index.new_transaction") },
+    class: "w-14 h-14 rounded-full shadow-border-lg"
+  ) %>
+<% end %>
+
 <% content_for :page_header do %>
   <div class="space-y-1 mb-6 flex gap-4 justify-between items-center lg:items-start">
     <div class="space-y-1">

@@ -250,6 +250,12 @@
       </div>
     <% end %>
 
+    <% if content_for?(:mobile_fab) %>
+      <div class="lg:hidden fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20">
+        <%= yield :mobile_fab %>
+      </div>
+    <% end %>
+
     <%# MOBILE - Bottom Nav %>
     <%= tag.nav class: "lg:hidden fixed bottom-0 left-0 right-0 bg-surface z-10 border-t border-tertiary flex justify-around pb-[env(safe-area-inset-bottom)]",
       data: { viewport_target: "bottomNav" } do %>

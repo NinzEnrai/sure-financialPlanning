@@ -18,6 +18,12 @@ class MobileCorePagesTest < ApplicationSystemTestCase
     assert_core_pages_fit(320)
   end
 
+  test "dashboard exposes a thumb-reach transaction action" do
+    visit root_path
+
+    assert_selector "a[href='#{new_transaction_path}'][aria-label='#{I18n.t("transactions.index.new_transaction")}']", visible: true
+  end
+
   test "bottom navigation targets stay tappable at 320px" do
     page.current_window.resize_to(320, 800)
     visit root_path
