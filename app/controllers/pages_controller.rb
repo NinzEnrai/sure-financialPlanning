@@ -63,6 +63,23 @@ class PagesController < ApplicationController
     @breadcrumbs = [ [ t("breadcrumbs.home"), root_path ], [ t("breadcrumbs.dashboard"), nil ] ]
   end
 
+  # Renders one dashboard card for the lazy mobile frames. Desktop keeps the
+  # eager render; phones load only the cards inside the viewport.
+  def section
+    @balance_sheet = Current.family.balance_sheet
+    @investment_statement = Current.family.investment_statement
+    @accounts = Current.user.accessible_accounts.visible.with_attached_logo
+    @dashboard_view_params = dashboard_view_params
+
+    builder = dashboard_section_builders[params[:section_key]]
+    return head :not_found unless builder
+
+    @section = builder.call
+    return head :not_found unless @section[:visible]
+
+    render :section, layout: false
+  end
+
   def intro
     @breadcrumbs = [ [ t("breadcrumbs.home"), chats_path ], [ t("breadcrumbs.intro"), nil ] ]
   end

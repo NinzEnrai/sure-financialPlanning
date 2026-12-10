@@ -24,6 +24,25 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-app-layout-target='leftSidebar']", count: 0
   end
 
+  test "mobile dashboard defers heavy chart cards" do
+    get root_url, headers: {
+      "User-Agent" => "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148 Safari/604.1"
+    }
+
+    assert_response :success
+    assert_select "turbo-frame#dashboard-section-investment_summary"
+    assert_select "turbo-frame#dashboard-section-net_worth_chart"
+  end
+
+  test "mobile chart section renders on demand" do
+    get dashboard_section_path("net_worth_chart"), headers: {
+      "User-Agent" => "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148 Safari/604.1"
+    }
+
+    assert_response :success
+    assert_select "turbo-frame#dashboard-section-net_worth_chart"
+  end
+
   test "dashboard renders the attention card and automation health" do
     get root_url
 

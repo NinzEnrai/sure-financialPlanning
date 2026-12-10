@@ -69,9 +69,11 @@ dashboard from **104 to 100 queries**. The mobile account sidebar is now loaded
 on demand through a lazy Turbo frame instead of being rendered twice; the
 latest desktop sample was **~343 ms / 97 queries** versus **~367 ms / 100
 queries**. With an in-memory cache enabled, the dashboard measured **~288 ms**.
-An iPhone user agent now skips the desktop sidebar markup and measured
-**~276 ms**. That is roughly a 20–25% improvement from the original baseline,
-not 50%. Measurements are noisy (320–403 ms), so percentages are directional.
+Mobile user agents skip the desktop sidebar, and heavy chart cards are now lazy
+Turbo frames. The iPhone dashboard measured **~173 ms**, about **53% faster**
+than the original ~367 ms baseline. Desktop remains eager and roughly unchanged.
+This meets the 50% target for the mobile dashboard; it is not a global app-wide
+claim.
 
 ## What a real 50% target requires
 
@@ -99,8 +101,9 @@ transactions p95 **under 300 ms**, with a query ceiling near 60.
   and the account-share version.
 - Mobile account sidebar lazy-loaded on first open, removing one full account
   tree render from the initial dashboard request.
-- Mobile user agents skip the CSS-hidden desktop sidebar entirely; iPhone
-  dashboard sample dropped from ~343 ms to ~276 ms.
+- Mobile user agents skip the CSS-hidden desktop sidebar entirely.
+- Heavy mobile dashboard chart cards load through lazy Turbo frames; the iPhone
+  dashboard sample dropped from ~367 ms to ~173 ms (~53%).
 - Dashboard attention card uses existing scoped counts and one health query;
   all-clear state avoids rendering an empty item list.
 

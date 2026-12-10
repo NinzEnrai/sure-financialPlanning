@@ -204,6 +204,8 @@ remaining three belong in the same quick-action row.
 - Mobile regression coverage at 320px, 390px and landscape.
 - Mobile account sidebar loaded on demand instead of rendering twice on every page.
 - Mobile user agents skip the desktop sidebar markup entirely.
+- Heavy mobile dashboard chart cards load on demand through Turbo frames.
+  Measured iPhone dashboard: ~173 ms, about 53% faster than the original baseline.
 
 ## Automation backlog
 

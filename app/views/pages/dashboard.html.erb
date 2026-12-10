@@ -271,13 +271,23 @@
           </div>
         </div>
         <div class="py-4" data-dashboard-section-target="content">
-          <%= render partial: section[:partial], locals: section[:locals] %>
-          <%# Preview features reveal the opt-in. The comparison chart itself
-              stays hidden until this user turns that preference on. %>
-          <% if section[:key] == "cashflow_sankey" && preview_features_enabled? %>
-            <%= render "pages/dashboard/cashflow_preview_opt_in" %>
-            <% if Current.user.cashflow_preview_enabled? %>
-              <%= render "pages/dashboard/cashflow_preview", period: @period, legacy_data: section[:locals][:sankey_data] %>
+          <% if lazy_mobile_dashboard_section?(section[:key]) %>
+            <%= turbo_frame_tag "dashboard-section-#{section[:key]}",
+                                src: dashboard_section_path(section[:key], **@dashboard_view_params),
+                                loading: "lazy" do %>
+              <div class="px-4 py-2" aria-busy="true">
+                <div class="h-40 rounded-lg bg-container-inset animate-pulse"></div>
+              </div>
+            <% end %>
+          <% else %>
+            <%= render partial: section[:partial], locals: section[:locals] %>
+            <%# Preview features reveal the opt-in. The comparison chart itself
+                stays hidden until this user turns that preference on. %>
+            <% if section[:key] == "cashflow_sankey" && preview_features_enabled? %>
+              <%= render "pages/dashboard/cashflow_preview_opt_in" %>
+              <% if Current.user.cashflow_preview_enabled? %>
+                <%= render "pages/dashboard/cashflow_preview", period: @period, legacy_data: section[:locals][:sankey_data] %>
+              <% end %>
             <% end %>
           <% end %>
         </div>
