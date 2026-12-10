@@ -42,7 +42,7 @@
       <% end %>
 
       <%= turbo_frame_tag "mobile-account-sidebar",
-                          src: sidebar_accounts_path(tab: @account_group_tab),
+                          src: sidebar_accounts_path(tab: @account_group_tab, frame: "mobile-account-sidebar"),
                           loading: "lazy" do %>
         <div class="p-4 space-y-3" aria-busy="true">
           <div class="h-8 rounded-lg bg-container-inset animate-pulse"></div>

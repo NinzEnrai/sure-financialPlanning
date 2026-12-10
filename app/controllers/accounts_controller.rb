@@ -12,6 +12,8 @@ class AccountsController < ApplicationController
   # drawer opens, instead of building the whole account tree on every page.
   def sidebar
     @account_group_tab = params[:tab]
+    @sidebar_frame_id = params[:frame].presence_in(%w[mobile-account-sidebar desktop-account-sidebar]) ||
+                        "mobile-account-sidebar"
     render layout: false
   end
 

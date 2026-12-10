@@ -1,4 +1,4 @@
-<%= turbo_frame_tag "mobile-account-sidebar" do %>
+<%= turbo_frame_tag @sidebar_frame_id do %>
   <%= render(
     "accounts/account_sidebar_tabs",
     family: Current.family,
