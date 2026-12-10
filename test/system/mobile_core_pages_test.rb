@@ -53,6 +53,16 @@ class MobileCorePagesTest < ApplicationSystemTestCase
     assert_no_selector "a[href='#{plan_path}']", visible: true
   end
 
+  test "dashboard and transactions fit a landscape phone" do
+    page.current_window.resize_to(844, 390)
+
+    [ root_path, transactions_path ].each do |path|
+      visit path
+      assert_selector "nav.fixed.bottom-0", visible: true
+      assert_no_horizontal_overflow(path)
+    end
+  end
+
   test "bottom navigation targets stay tappable at 320px" do
     page.current_window.resize_to(320, 800)
     visit root_path
