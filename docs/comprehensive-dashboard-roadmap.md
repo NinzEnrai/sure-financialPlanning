@@ -203,6 +203,7 @@ remaining three belong in the same quick-action row.
 - Explicit **all-clear** state with a one-line bank-email automation health check.
 - Mobile regression coverage at 320px, 390px and landscape.
 - Mobile account sidebar loaded on demand instead of rendering twice on every page.
+- Mobile user agents skip the desktop sidebar markup entirely.
 
 ## Automation backlog
 

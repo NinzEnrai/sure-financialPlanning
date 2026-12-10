@@ -95,6 +95,13 @@ module ApplicationHelper
   # entry never reaches the rendered nav), and stamps `preview: true` on
   # the hash for users with the flag (so the partial paints the violet
   # dot on the icon). Use inside an `Array#compact` nav-items list.
+  # The desktop account sidebar is hidden by CSS on phones but would still be
+  # rendered server-side. Skip that tree for mobile user agents; the off-canvas
+  # copy is lazy-loaded when the drawer opens.
+  def mobile_browser?
+    request.user_agent.to_s.match?(/Mobile|iPhone|iPod/i)
+  end
+
   def preview_gated_nav_item(item)
     return nil unless preview_features_enabled?
     item.merge(preview: true)

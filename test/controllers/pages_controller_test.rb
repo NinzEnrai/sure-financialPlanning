@@ -14,6 +14,16 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_response :ok
   end
 
+  test "mobile user agents skip the desktop sidebar markup" do
+    get root_url, headers: {
+      "User-Agent" => "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148 Safari/604.1"
+    }
+
+    assert_response :success
+    assert_select "#sidebar-scroll", count: 0
+    assert_select "[data-app-layout-target='leftSidebar']", count: 0
+  end
+
   test "dashboard renders the attention card and automation health" do
     get root_url
 

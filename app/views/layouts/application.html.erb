@@ -112,6 +112,7 @@
     </div>
 
     <%# DESKTOP - Left sidebar %>
+    <% unless mobile_browser? %>
     <%= tag.div class: class_names(
         "hidden lg:block relative py-4 shrink-0 transition-all duration-300 border-divider",
         Current.user.show_sidebar? ? [expanded_sidebar_class, "border-r"] : [collapsed_sidebar_class, "border-r-0"],
@@ -150,6 +151,7 @@
           <% end %>
         <% end %>
       </div>
+    <% end %>
     <% end %>
 
     <%# SHARED - Main content %>
