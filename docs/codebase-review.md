@@ -68,7 +68,9 @@ A request-scoped memoization of `Current` account/entry scopes reduced the
 dashboard from **104 to 100 queries**. The mobile account sidebar is now loaded
 on demand through a lazy Turbo frame instead of being rendered twice; the
 latest in-process sample was **~343 ms / 97 queries** versus **~367 ms / 100
-queries**. Measurements are noisy (320–403 ms), so this is a real but modest
+queries**. With an in-memory cache enabled, the dashboard measured **~288 ms**,
+which shows the production cache helps but still does not reach a 50%
+improvement. Measurements are noisy (320–403 ms), so this is a real but modest
 gain, not a 50% claim.
 
 ## What a real 50% target requires
