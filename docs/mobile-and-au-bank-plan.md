@@ -1,5 +1,8 @@
 # Mobile use and AU Bank automation plan
 
+See [the comprehensive dashboard and automation roadmap](comprehensive-dashboard-roadmap.md)
+for the ADHD-friendly product direction and delivery phases.
+
 ## Current state
 
 - The app is already responsive: a mobile top bar, bottom navigation, safe-area padding, PWA manifest and service worker exist.
