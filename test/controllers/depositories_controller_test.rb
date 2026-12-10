@@ -276,5 +276,4 @@ class DepositoriesControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     assert @account.reload.logo.attached?
   end
-
 end

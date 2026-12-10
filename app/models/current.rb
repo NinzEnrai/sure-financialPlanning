@@ -8,7 +8,10 @@ class Current < ActiveSupport::CurrentAttributes
 
   delegate :family, to: :user, allow_nil: true
 
-  resets { @accessible_accounts = @finance_accounts = nil }
+  resets do
+    @accessible_accounts = @finance_accounts = nil
+    @accessible_entries = @annotatable_entries = @account_share_version = nil
+  end
 
   def user
     impersonated_user || session&.user
@@ -31,15 +34,19 @@ class Current < ActiveSupport::CurrentAttributes
   end
 
   def accessible_entries
-    return family&.entries unless user
-    family.entries.joins(:account).merge(Account.accessible_by(user))
+    @accessible_entries ||= begin
+      return family&.entries unless user
+      family.entries.joins(:account).merge(Account.accessible_by(user))
+    end
   end
 
   # Entries the user may annotate (notes, category, merchant, tags): owned
   # accounts and shares with full_control or read_write, not read_only.
   def annotatable_entries
-    return family&.entries unless user
-    family.entries.joins(:account).merge(Account.annotatable_by(user))
+    @annotatable_entries ||= begin
+      return family&.entries unless user
+      family.entries.joins(:account).merge(Account.annotatable_by(user))
+    end
   end
 
   # Used for invalidating caches whose results depend on the current user's
@@ -48,8 +55,10 @@ class Current < ActiveSupport::CurrentAttributes
   # Changes whenever an AccountShare granting/revoking the user's access is
   # created, updated, or destroyed.
   def account_share_version
-    return "0-" unless user
-    shares = AccountShare.where(user: user)
-    "#{shares.count}-#{shares.maximum(:updated_at)&.to_f}"
+    @account_share_version ||= begin
+      return "0-" unless user
+      shares = AccountShare.where(user: user)
+      "#{shares.count}-#{shares.maximum(:updated_at)&.to_f}"
+    end
   end
 end

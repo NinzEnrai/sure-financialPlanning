@@ -1,0 +1,136 @@
+# Codebase review and performance baseline
+
+Measured in the current checkout on 2026-12-10. These are working-tree numbers,
+not an external audit.
+
+## Lines of code
+
+| Area | Lines |
+| --- | ---: |
+| Application Ruby | 207,215 |
+| ERB templates | 51,532 |
+| Application JavaScript | 18,804 |
+| Application CSS | 1,648 |
+| `lib/` Ruby | 2,030 |
+| `config/` Ruby | 3,933 |
+| **Production source total** | **285,162** |
+| Test Ruby | 261,956 |
+| **Repository total (source + tests)** | **547,118** |
+
+File counts: **2,768 Ruby files**, **861 ERB templates**, **148 JavaScript
+files**, **498 migrations** and **1,205 test files**.
+
+These counts include generated provider clients and historical migrations, so
+they overstate the amount of hand-maintained product code.
+
+## Largest production files
+
+| Lines | File |
+| ---: | --- |
+| 1,866 | `app/models/provider/trade_republic_client.rb` |
+| 1,759 | `app/models/family/data_importer.rb` |
+| 1,603 | `app/models/demo/generator.rb` |
+| 1,553 | `app/models/goal.rb` |
+| 1,454 | `app/models/simplefin_item/importer.rb` |
+| 1,303 | `app/models/provider/yahoo_finance.rb` |
+| 1,281 | `app/controllers/reports_controller.rb` |
+| 1,247 | `app/models/account/provider_import_adapter.rb` |
+| 1,222 | `app/controllers/sophtron_items_controller.rb` |
+| 1,149 | `config/routes.rb` |
+
+Tests add another layer: the largest single test is
+`test/models/family/data_importer_test.rb` at 3,273 lines.
+
+## Static review
+
+- RuboCop: **3,411 files inspected, no offenses** after correcting three
+  trailing-newline issues.
+- Brakeman: **0 security warnings**, 0 errors, 9 ignored warnings.
+- ERB lint: clean on the touched templates.
+- Full Rails suite: **14,951 runs, 94,761 assertions, 0 failures**.
+
+## Performance baseline
+
+Measured through in-process requests, not browser wall time:
+
+| Page | Server time | SQL queries |
+| --- | ---: | ---: |
+| Dashboard | ~367 ms | 100 |
+| Transactions | ~231 ms | not yet measured |
+| Reports | ~203 ms | not yet measured |
+| Budgets | ~22 ms | not yet measured |
+
+The dashboard's slowest SQL statement is the category aggregation at about
+**32 ms across 7 calls**. Most of the remaining time is view rendering, not the
+database.
+
+A request-scoped memoization of `Current` account/entry scopes reduced the
+dashboard from **104 to 100 queries**; wall-time measurements were noisy
+(320–403 ms), so there is no honest 50% claim from this change alone.
+
+## What a real 50% target requires
+
+A 50% improvement across the whole app is not supported by the measurements.
+The realistic path is:
+
+1. **Measure production p95**, not a single local request.
+2. **Lazy-load below-fold dashboard charts** with Turbo frames so the first
+   render only loads the attention card and top summaries.
+3. **Cache chart data**, not rendered HTML with CSRF tokens, keyed by family,
+   period, user and data version.
+4. **Pass one accessible-account set** into report builders instead of
+   re-querying account scopes (7 identical account queries on the dashboard).
+5. **Reduce duplicate version queries** by memoizing request-scoped versions.
+6. **Add query-count budgets** to dashboard/transactions tests.
+7. Re-measure each change; do not claim a percentage without before/after
+   numbers.
+
+A defensible first target is dashboard p95 **under 200 ms server-side** and
+transactions p95 **under 300 ms**, with a query ceiling near 60.
+
+## Where lines can be reduced without losing behavior
+
+1. **Provider code (highest leverage).** Many item controllers and importers
+   repeat the same sync/link/error lifecycle. Move them onto shared base
+   classes or the existing provider generator. Expect a meaningful reduction,
+   but this is a multi-file refactor with provider-specific test coverage.
+2. **Routes.** Provider resource blocks are repetitive. Route helpers or a
+   small DSL can remove 100–200 lines without changing URLs.
+3. **Tests.** The 262k-line suite is larger than the production code. Shared
+   examples/table-driven tests could remove repetition, but only where it does
+   not hide intent. Tests are not dead weight by default.
+4. **Disabled SMS path.** About 300 lines of controller/test/localization are
+   behind `BANK_ALERTS_SMS_ENABLED=false`. Remove only if the second-device
+   option is permanently rejected.
+5. **View duplication.** Audit repeated card/table/empty-state markup and
+   promote a third occurrence to a `DS::*` primitive.
+6. **Large god classes.** Splitting `Goal`, `Family::DataImporter` and provider
+   clients improves reviewability but usually does not reduce line count.
+
+## Review findings
+
+### Strengths
+
+- Strong behavioral test coverage and clean static analysis.
+- Clear PORO/service usage in planning, imports and providers.
+- Existing design-system components are reused for newer UI.
+- Mobile regression coverage now includes portrait, 320px and landscape.
+
+### Risks
+
+- Large classes concentrate change risk and make review expensive.
+- Provider integration code is duplicated across many controllers.
+- Dashboard rendering cost is dominated by view work; query tuning alone will
+  not deliver the requested speedup.
+- Feature-flagged SMS code remains in the tree despite being unusable on iPhone.
+- The 50% target is currently a goal, not a measured result.
+
+## Recommended next steps
+
+1. Add production APM (Skylight is already referenced by the project) and record
+   dashboard/transactions p50/p95.
+2. Lazy-load dashboard charts and measure the first-render improvement.
+3. Add a query-count regression test around the dashboard.
+4. Refactor provider controllers onto shared lifecycle code, measuring test
+   coverage before and after.
+5. Decide whether to delete the disabled SMS path.
