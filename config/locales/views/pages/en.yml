@@ -41,6 +41,25 @@ en:
       welcome: "Welcome back, %{name}"
       subtitle: "Here's what's happening with your finances"
       new: "New"
+      attention:
+        title: "Needs attention"
+        body:
+          one: "1 item needs a look"
+          other: "%{count} items need a look"
+        all_clear_body: "Nothing needs you right now."
+        all_clear_hint: "Imports, alerts and recurring suggestions are clear."
+        items:
+          uncategorized: "Uncategorized transactions"
+          bank_alerts: "Bank alerts to review"
+          imports: "Imports that failed"
+          recurring: "Recurring suggestions"
+        automation:
+          label: "Automation"
+          healthy: "Bank email checked %{time} ago"
+          error: "Bank email needs a look: %{error}"
+          pending: "Bank email is configured but has not run yet"
+          not_configured: "No automatic bank email feed configured"
+          fix: "Fix"
       sections_aria_label: "Dashboard sections"
       toggle_section: "Toggle section visibility"
       customize:

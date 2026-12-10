@@ -14,6 +14,13 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_response :ok
   end
 
+  test "dashboard renders the attention card and automation health" do
+    get root_url
+
+    assert_select "h2", text: I18n.t("pages.dashboard.attention.title")
+    assert_select "p", text: /#{I18n.t("pages.dashboard.attention.automation.label")}/
+  end
+
   test "dashboard renders the net worth chart as drag-selectable, opting it out of card drag-and-drop" do
     get root_path
 

@@ -49,6 +49,12 @@ class PagesController < ApplicationController
     @accounts = Current.user.accessible_accounts.visible.with_attached_logo
 
     @dashboard_view_params = dashboard_view_params
+    @attention = Dashboard::Attention.new(
+      family: Current.family,
+      user: Current.user,
+      entries: Current.annotatable_entries
+    )
+    @automation_health = Dashboard::AutomationHealth.new(family: Current.family)
     @dashboard_sections, @hidden_dashboard_sections = build_dashboard_sections
     @customizing_dashboard = params[:customize].present?
     @just_hidden_section = params[:hidden_section]

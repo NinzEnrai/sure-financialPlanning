@@ -76,6 +76,8 @@
     </div>
   <% end %>
 
+  <%= render "pages/dashboard/attention", attention: @attention, automation_health: @automation_health %>
+
   <% if @customizing_dashboard && accessible_accounts.any? %>
     <%= render DS::Card.new(class: "mb-6 gap-3") do %>
       <div class="space-y-1">

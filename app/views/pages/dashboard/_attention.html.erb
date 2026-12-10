@@ -1,0 +1,56 @@
+<%# locals: (attention:, automation_health:) %>
+<%= render DS::Card.new(class: "mb-6 gap-3") do %>
+  <div class="flex items-start justify-between gap-3">
+    <div class="min-w-0">
+      <h2 class="text-base font-medium text-primary"><%= t(".title") %></h2>
+      <p class="text-sm text-secondary mt-1">
+        <%= attention.all_clear? ? t(".all_clear_body") : t(".body", count: attention.total_count) %>
+      </p>
+    </div>
+    <span class="shrink-0 <%= attention.all_clear? ? "text-success" : "text-warning" %>">
+      <%= icon(attention.all_clear? ? "check-circle" : "alert-circle") %>
+    </span>
+  </div>
+
+  <% if attention.all_clear? %>
+    <p class="text-sm text-success"><%= t(".all_clear_hint") %></p>
+  <% else %>
+    <ul class="divide-y divide-tertiary rounded-lg bg-surface-inset">
+      <% attention.items.each do |item| %>
+        <% path = case item.key
+          when "uncategorized" then transactions_path(q: { categories: [ Category::UNCATEGORIZED_FILTER_VALUE ] })
+          when "bank_alerts" then settings_bank_alerts_path
+          when "imports" then imports_path
+          when "recurring" then recurring_transactions_path
+          end %>
+        <li>
+          <%= link_to path, class: "flex items-center gap-3 px-3 py-3 text-sm hover:bg-surface-hover focus-ring rounded-lg" do %>
+            <span class="grow text-primary"><%= t(".items.#{item.key}") %></span>
+            <span class="text-secondary tabular-nums"><%= item.count %></span>
+            <%= icon("chevron-right", size: "sm") %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+
+  <div class="flex flex-wrap items-center justify-between gap-2 border-t border-tertiary pt-3 text-xs text-secondary">
+    <p>
+      <% state = automation_health.state %>
+      <span class="font-medium text-primary"><%= t(".automation.label") %>:</span>
+      <% case state.key %>
+      <% when :healthy %>
+        <%= t(".automation.healthy", time: time_ago_in_words(state.last_checked_at)) %>
+      <% when :error %>
+        <%= t(".automation.error", error: state.error.to_s.truncate(80)) %>
+      <% when :pending %>
+        <%= t(".automation.pending") %>
+      <% else %>
+        <%= t(".automation.not_configured") %>
+      <% end %>
+    </p>
+    <% if Current.user&.admin? && !automation_health.healthy? %>
+      <%= link_to t(".automation.fix"), settings_bank_alerts_path, class: "font-medium text-link hover:underline focus-ring rounded-sm" %>
+    <% end %>
+  </div>
+<% end %>

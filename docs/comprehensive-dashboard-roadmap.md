@@ -192,6 +192,17 @@ Charts load lazily on mobile and collapse to a summary row by default.
 The mobile dashboard already has a thumb-reach Add transaction action; the
 remaining three belong in the same quick-action row.
 
+## Implemented so far
+
+- Mobile bottom bar reduced to five targets, with a More sheet for Plan, Wealth and Assistant.
+- 44px touch targets for navigation, mobile tabs and dashboard section controls.
+- Thumb-reach New transaction action on the mobile dashboard.
+- PWA shortcuts for Add transaction and Transactions.
+- **Needs attention** card on the dashboard for uncategorized transactions,
+  bank alerts, failed imports and recurring suggestions.
+- Explicit **all-clear** state with a one-line bank-email automation health check.
+- Mobile regression coverage at 320px, 390px and landscape.
+
 ## Automation backlog
 
 | Priority | Capability | ADHD benefit | Dependency |
