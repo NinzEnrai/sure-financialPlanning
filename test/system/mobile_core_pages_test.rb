@@ -24,6 +24,13 @@ class MobileCorePagesTest < ApplicationSystemTestCase
     assert_selector "a[href='#{new_transaction_path}'][aria-label='#{I18n.t("transactions.index.new_transaction")}']", visible: true
   end
 
+  test "mobile account sidebar loads on demand" do
+    visit root_path
+
+    find("[data-action='app-layout#openMobileSidebar']").click
+    assert_selector "#account-sidebar-tabs", visible: true
+  end
+
   test "transaction filters fit a 320px viewport" do
     page.current_window.resize_to(320, 800)
     visit transactions_path

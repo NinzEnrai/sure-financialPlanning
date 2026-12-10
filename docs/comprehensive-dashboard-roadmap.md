@@ -202,6 +202,7 @@ remaining three belong in the same quick-action row.
   bank alerts, failed imports and recurring suggestions.
 - Explicit **all-clear** state with a one-line bank-email automation health check.
 - Mobile regression coverage at 320px, 390px and landscape.
+- Mobile account sidebar loaded on demand instead of rendering twice on every page.
 
 ## Automation backlog
 

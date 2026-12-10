@@ -8,6 +8,13 @@ class AccountsController < ApplicationController
 
   helper_method :visible_card_accounts
 
+  # The mobile account sidebar is rendered on demand when the off-canvas
+  # drawer opens, instead of building the whole account tree on every page.
+  def sidebar
+    @account_group_tab = params[:tab]
+    render layout: false
+  end
+
   def index
     @accessible_account_ids = Current.user.accessible_accounts.pluck(:id)
     @manual_accounts = family.accounts

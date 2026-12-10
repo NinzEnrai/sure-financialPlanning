@@ -65,8 +65,11 @@ The dashboard's slowest SQL statement is the category aggregation at about
 database.
 
 A request-scoped memoization of `Current` account/entry scopes reduced the
-dashboard from **104 to 100 queries**; wall-time measurements were noisy
-(320–403 ms), so there is no honest 50% claim from this change alone.
+dashboard from **104 to 100 queries**. The mobile account sidebar is now loaded
+on demand through a lazy Turbo frame instead of being rendered twice; the
+latest in-process sample was **~343 ms / 97 queries** versus **~367 ms / 100
+queries**. Measurements are noisy (320–403 ms), so this is a real but modest
+gain, not a 50% claim.
 
 ## What a real 50% target requires
 
@@ -87,6 +90,15 @@ The realistic path is:
 
 A defensible first target is dashboard p95 **under 200 ms server-side** and
 transactions p95 **under 300 ms**, with a query ceiling near 60.
+
+## Implemented performance changes
+
+- Request-scoped memoization for `Current` accessible/annotatable entry scopes
+  and the account-share version.
+- Mobile account sidebar lazy-loaded on first open, removing one full account
+  tree render from the initial dashboard request.
+- Dashboard attention card uses existing scoped counts and one health query;
+  all-clear state avoids rendering an empty item list.
 
 ## Where lines can be reduced without losing behavior
 
