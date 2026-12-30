@@ -514,19 +514,18 @@ class PdfImport < Import
       return nil if parsed[:bank_key].blank?
       return nil if user.blank?
 
-      mappings = family.bank_alert_account_mappings
-                       .where(bank_key: parsed[:bank_key])
-                       .where(account_id: family.accounts.writable_by(user).select(:id))
+      mappings = family.bank_alert_account_mappings.where(bank_key: parsed[:bank_key])
+      account =
+        if parsed[:account_last4].present?
+          mappings.find_by(account_last4: parsed[:account_last4])&.account
+        elsif parsed[:account_last3].present?
+          matches = mappings.select { |mapping| mapping.account_last4.end_with?(parsed[:account_last3]) }
+          matches.one? ? matches.first.account : nil
+        end
+      return nil unless account
+      return account if family.accounts.writable_by(user).where(id: account.id).exists?
 
-      if parsed[:account_last4].present?
-        mapping = mappings.find_by(account_last4: parsed[:account_last4])
-        return mapping.account if mapping
-      end
-
-      return nil if parsed[:account_last3].blank?
-
-      matches = mappings.select { |mapping| mapping.account_last4.end_with?(parsed[:account_last3]) }
-      matches.first.account if matches.one?
+      nil
     end
 
     # Remember the account selected for a parsed statement so the next AU PDF

@@ -16,7 +16,10 @@ module BankStatement
       return [] unless header_index
 
       columns = columns_for(rows[header_index])
-      return [] if columns[:date].nil? || columns[:description].nil?
+      if columns[:date].nil? || columns[:description].nil?
+        log_empty_table(header_index, "date or description column not found")
+        return []
+      end
 
       parsed = []
       rows[(header_index + 1)..].to_a.each do |row|
@@ -27,7 +30,9 @@ module BankStatement
           parsed.last.name = [ parsed.last.name, cell_for(row, columns[:description]) ].compact.join(" ").strip
         end
       end
-      parsed.reject { |transaction| transaction.amount.zero? }
+      result = parsed.reject { |transaction| transaction.amount.zero? }
+      log_empty_table(header_index, "no transaction rows found") if result.empty?
+      result
     end
 
     private
@@ -46,6 +51,11 @@ module BankStatement
         format.column_aliases.each do |key, pattern|
           cell = header_row.cells.find { |candidate| candidate.text.match?(pattern) }
           columns[key] = cell&.x
+        end
+        # "Debit Amount" and "Credit Amount" both contain the word "amount";
+        # prefer the explicit debit/credit pair when a statement has one.
+        if columns[:debit] || columns[:credit] || (columns[:balance] && columns[:amount] == columns[:balance])
+          columns.delete(:amount)
         end
         @ordered_columns = columns.compact.sort_by { |_key, x| x }.to_h
         columns
@@ -82,9 +92,16 @@ module BankStatement
         # Debit/credit columns state the side of the entry, so their magnitude
         # is what matters. A balance can genuinely be negative (overdraft), so
         # its sign is kept.
-        debit = parse_amount(cell_for(row, columns[:debit])).abs
-        credit = parse_amount(cell_for(row, columns[:credit])).abs
-        amount = credit - debit
+        amount = if columns[:amount]
+          parse_signed_amount(
+            cell_for(row, columns[:amount]),
+            direction: cell_for(row, columns[:direction])
+          )
+        else
+          debit = parse_amount(cell_for(row, columns[:debit])).abs
+          credit = parse_amount(cell_for(row, columns[:credit])).abs
+          credit - debit
+        end
         balance = parse_amount(cell_for(row, columns[:balance]))
         reference = cell_for(row, columns[:reference])
 
@@ -140,6 +157,30 @@ module BankStatement
         text = text.delete("()").delete(",").delete("-")
         amount = text.to_d.abs
         negative ? -amount : amount
+      end
+
+      def parse_signed_amount(value, direction: nil)
+        amount = parse_amount(value)
+        return amount if direction.blank? && !value.to_s.match?(/\b(?:dr|debit|cr|credit)\b/i)
+
+        marker = direction.presence || value
+
+        marker.to_s.match?(/\b(?:dr|debit)\b/i) ? -amount.abs : amount.abs
+      end
+
+      def log_empty_table(header_index, reason)
+        DebugLogEntry.capture(
+          category: "import",
+          level: "warn",
+          message: "Bank statement table detected but yielded no transaction rows",
+          source: self.class.name,
+          metadata: {
+            bank_key: format.bank_key,
+            row_count: rows.size,
+            header_index: header_index,
+            reason: reason
+          }
+        )
       end
   end
 end

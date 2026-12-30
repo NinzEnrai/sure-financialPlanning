@@ -18,6 +18,23 @@ class BankStatement::TableParserTest < ActiveSupport::TestCase
     end
   end
 
+  AmountFormat = Class.new(BankStatement::Formats::Base) do
+    class << self
+      def column_aliases
+        {
+          date: /\ADate\z/i,
+          description: /\AParticulars\z/i,
+          reference: /\ARef\z/i,
+          amount: /\AAmount\z/i,
+          direction: /\ADr\/Cr\z/i,
+          balance: /\ABalance\z/i
+        }
+      end
+
+      def date_formats = [ "%d-%m-%Y", "%d-%m-%y" ]
+    end
+  end
+
   test "reads debit and credit rows from positioned cells" do
     rows = [
       row(100, [ [ 10, "Date" ], [ 100, "Particulars" ], [ 300, "Withdrawal" ], [ 400, "Deposit" ], [ 500, "Balance" ] ]),
@@ -51,7 +68,7 @@ class BankStatement::TableParserTest < ActiveSupport::TestCase
       row(90, [ [ 10, "05-11-2026" ], [ 100, "OVERDRAFT FEE" ], [ 300, "-1,250.00" ], [ 500, "-24,500.75" ] ])
     ]
 
-    transaction = BankStatement::TableParser.new(rows, format: Format).transactions.first
+    transaction = BankStatement::TableParser.new(rows, format: BankStatement::Formats::AuSmallFinance).transactions.first
 
     assert_equal BigDecimal("-1250"), transaction.amount
     assert_equal BigDecimal("-24500.75"), transaction.balance
@@ -85,6 +102,59 @@ class BankStatement::TableParserTest < ActiveSupport::TestCase
     assert_match aliases[:debit], "Debit Amount"
     assert_match aliases[:credit], "Credit Amount"
     assert_match aliases[:balance], "Closing Balance"
+  end
+
+  test "reads a single signed amount column, including Dr and Cr markers" do
+    rows = [
+      row(100, [ [ 10, "Date" ], [ 100, "Particulars" ], [ 260, "Ref" ], [ 360, "Amount" ], [ 500, "Balance" ] ]),
+      row(90, [ [ 10, "05-11-2026" ], [ 100, "SWIGGY" ], [ 260, "REF1" ], [ 360, "-1,250.00" ], [ 500, "24,500.75" ] ]),
+      row(80, [ [ 10, "06-11-2026" ], [ 100, "SALARY" ], [ 260, "REF2" ], [ 360, "5,000.00" ], [ 500, "29,500.75" ] ]),
+      row(70, [ [ 10, "07-11-2026" ], [ 100, "COFFEE" ], [ 260, "REF3" ], [ 360, "125.00 Dr" ], [ 500, "29,375.75" ] ])
+    ]
+
+    transactions = BankStatement::TableParser.new(rows, format: AmountFormat).transactions
+
+    assert_equal [ BigDecimal("-1250"), BigDecimal("5000"), BigDecimal("-125") ], transactions.map(&:amount)
+    assert_equal BigDecimal("24500.75"), transactions.first.balance
+    assert_equal "REF1", transactions.first.reference
+  end
+
+  test "uses a separate Dr/Cr indicator column with an unsigned Amount column" do
+    rows = [
+      row(100, [ [ 10, "Date" ], [ 100, "Particulars" ], [ 360, "Amount" ], [ 440, "Dr/Cr" ], [ 520, "Balance" ] ]),
+      row(90, [ [ 10, "05-11-2026" ], [ 100, "SWIGGY" ], [ 360, "1,250.00" ], [ 450, "Dr" ], [ 530, "24,500.75" ] ]),
+      row(80, [ [ 10, "06-11-2026" ], [ 100, "SALARY" ], [ 360, "5,000.00" ], [ 450, "Cr" ], [ 530, "29,500.75" ] ])
+    ]
+
+    transactions = BankStatement::TableParser.new(rows, format: AmountFormat).transactions
+
+    assert_equal [ BigDecimal("-1250"), BigDecimal("5000") ], transactions.map(&:amount)
+  end
+
+  test "does not use an Amount alias when debit and credit columns are present" do
+    rows = [
+      row(100, [ [ 10, "Date" ], [ 100, "Particulars" ], [ 360, "Debit Amount" ], [ 440, "Credit Amount" ], [ 520, "Balance" ] ]),
+      row(90, [ [ 10, "05-11-2026" ], [ 100, "SWIGGY" ], [ 370, "1,250.00" ], [ 450, "-" ], [ 530, "24,500.75" ] ])
+    ]
+
+    transaction = BankStatement::TableParser.new(rows, format: BankStatement::Formats::AuSmallFinance).transactions.first
+
+    assert_equal BigDecimal("-1250"), transaction.amount
+  end
+
+  test "logs when a detected table yields no transactions" do
+    rows = [
+      row(100, [ [ 10, "Date" ], [ 100, "Particulars" ], [ 360, "Amount" ], [ 500, "Balance" ] ])
+    ]
+
+    assert_difference -> { DebugLogEntry.count }, 1 do
+      assert_empty BankStatement::TableParser.new(rows, format: BankStatement::Formats::AuSmallFinance).transactions
+    end
+
+    log = DebugLogEntry.order(:created_at).last
+    assert_equal "BankStatement::TableParser", log.source
+    assert_equal "warn", log.level
+    assert_equal "au", log.metadata["bank_key"]
   end
 
   test "reads AU centred description and balance cells when headers do not align" do

@@ -22,6 +22,8 @@ module BankStatement
             date: /date|txn date|transaction date|value date/i,
             description: /particular|narration|description|details|remark/i,
             reference: /chq|cheque|ref|utr|transaction id/i,
+            amount: /\bamount\b/i,
+            direction: /\b(?:dr\s*\/\s*cr|cr\s*\/\s*dr|debit\s*\/\s*credit)\b/i,
             debit: /withdraw|debit|\bdr\b|paid out/i,
             credit: /deposit|credit|\bcr\b|paid in/i,
             balance: /balance|\bbal\b/i
@@ -54,6 +56,8 @@ module BankStatement
             date: /\b(?:txn|transaction|value)\s*date\b|\bdate\b/i,
             description: /particular|narration|description|transaction\s*details|remarks/i,
             reference: /chq|cheque|ref(?:erence)?|utr|transaction\s*id/i,
+            amount: /\bamount\b/i,
+            direction: /\b(?:dr\s*\/\s*cr|cr\s*\/\s*dr|debit\s*\/\s*credit)\b/i,
             debit: /withdraw|debit|\bdr\b|paid\s*out/i,
             credit: /deposit|credit|\bcr\b|paid\s*in/i,
             balance: /balance|\bbal\b/i

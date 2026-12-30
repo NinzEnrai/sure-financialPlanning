@@ -339,6 +339,24 @@ class PdfImportTest < ActiveSupport::TestCase
     assert import.reload.publishable?
   end
 
+  test "a read-only exact last-4 mapping does not fall through to a writable last-3 mapping" do
+    family = @import.family
+    family.bank_alert_account_mappings.create!(bank_key: "au", account_last4: "9012", account: accounts(:credit_card))
+    family.bank_alert_account_mappings.create!(bank_key: "au", account_last4: "1012", account: accounts(:depository))
+    parsed = { bank_key: "au", account_last4: "9012", account_last3: "012" }
+
+    assert_nil @import.send(:mapped_account_for, parsed, user: users(:family_member))
+  end
+
+  test "a last-3 fallback requires uniqueness across read-only and writable mappings" do
+    family = @import.family
+    family.bank_alert_account_mappings.create!(bank_key: "au", account_last4: "9012", account: accounts(:credit_card))
+    family.bank_alert_account_mappings.create!(bank_key: "au", account_last4: "1012", account: accounts(:depository))
+    parsed = { bank_key: "au", account_last4: nil, account_last3: "012" }
+
+    assert_nil @import.send(:mapped_account_for, parsed, user: users(:family_member))
+  end
+
   private
 
     def synthetic_au_statement

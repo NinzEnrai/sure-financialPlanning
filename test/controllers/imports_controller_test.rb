@@ -306,6 +306,22 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     assert_equal I18n.t("imports.create.pdf_processing"), flash[:notice]
   end
 
+  test "mapped AU statement over the row limit returns to the import with an alert" do
+    @user.family.bank_alert_account_mappings.create!(bank_key: "au", account_last4: "9012", account: accounts(:depository))
+    PdfImport.any_instance.stubs(:publish_later).raises(Import::MaxRowCountExceededError)
+
+    post imports_url, params: {
+      import: {
+        type: "PdfImport",
+        import_file: file_fixture_upload("imports/au_sample_statement.pdf", "application/pdf")
+      }
+    }
+
+    created_import = PdfImport.order(:created_at).last
+    assert_redirected_to import_url(created_import)
+    assert_equal I18n.t("imports.publish.max_rows_exceeded", max: created_import.max_row_count), flash[:alert]
+  end
+
   test "guest cannot create statement backed pdf import" do
     sign_in users(:intro_user)
 
