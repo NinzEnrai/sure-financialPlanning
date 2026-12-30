@@ -47,13 +47,9 @@ module AccountsHelper
   # returns the values as Strings for raw SQL fragments — that's fine
   # since they only feed into a cache key (concat-stable, never coerced).
   def account_sidebar_tabs_cache_key(family:, active_tab:, mobile:)
-    shares_version =
-      if Current.user
-        count, max_at = AccountShare
-          .where(user_id: Current.user.id)
-          .pick(Arel.sql("count(*)"), Arel.sql("max(updated_at)"))
-        "#{count}-#{max_at}"
-      end
+    # Current memoizes this per request; querying AccountShare again here
+    # repeated the same COUNT/MAX for every sidebar render.
+    shares_version = Current.account_share_version if Current.user
 
     [
       family.build_cache_key("account_sidebar_tabs_v6", invalidate_on_data_updates: true),
