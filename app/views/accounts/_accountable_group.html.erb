@@ -1,6 +1,6 @@
-<%# locals: (account_group:, mobile: false, all_tab: false, open: nil, sortable: false, **args) %>
+<%# locals: (account_group:, mobile: false, all_tab: false, open: nil, sortable: false, body_only: false, **args) %>
 
-<div id="<%= account_group.dom_id(tab: all_tab ? :all : nil, mobile: mobile) %>" data-group-key="<%= account_group.key %>">
+<% body = capture do %>
   <% is_open = open.nil? ? (account_group.accounts.any? { |account| page_active?(account_path(account)) } || Current.user.always_expanded_account_group?(account_group.key)) : open %>
   <%= render DS::Disclosure.new(align: :left, open: is_open) do |disclosure| %>
     <% disclosure.with_summary_content do %>
@@ -105,4 +105,12 @@
     ) %>
     </div>
   <% end %>
-</div>
+<% end %>
+
+<% if body_only %>
+  <%= body %>
+<% else %>
+  <div id="<%= account_group.dom_id(tab: all_tab ? :all : nil, mobile: mobile) %>" data-group-key="<%= account_group.key %>">
+    <%= body %>
+  </div>
+<% end %>

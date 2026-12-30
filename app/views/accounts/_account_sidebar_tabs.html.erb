@@ -4,12 +4,17 @@
     ERB dependency tracker mis-parses as a bogus "Ds/D" template dependency
     and then logs "Couldn't find template for digesting: Ds/D" on every cache
     miss. The cache key is already manually versioned via
-    account_sidebar_tabs_cache_key ("account_sidebar_tabs_v6",
+    account_sidebar_tabs_cache_key ("account_sidebar_tabs_v7",
     invalidate_on_data_updates: true), so we opt out of automatic template
     digesting. Bump that version suffix when changing this template or its
     sidebar dependencies. %>
 <% cache account_sidebar_tabs_cache_key(family: family, active_tab: active_tab, mobile: mobile), expires_in: 12.hours, skip_digest: true do %>
 <% sortable = Current.user&.account_order&.manual? %>
+<% balance_sheet = family.balance_sheet %>
+<% asset_groups = balance_sheet.assets.account_groups %>
+<% liability_groups = balance_sheet.liabilities.account_groups %>
+<% asset_bodies = asset_groups.map { |group| [ group, capture { render "accounts/accountable_group", account_group: group, mobile: mobile, sortable: sortable, body_only: true } ] } %>
+<% liability_bodies = liability_groups.map { |group| [ group, capture { render "accounts/accountable_group", account_group: group, mobile: mobile, sortable: sortable, body_only: true } ] } %>
 <%= tag.div id: "account-sidebar-tabs",
       data: sortable ? {
         controller: "account-sort-mode",
@@ -43,7 +48,7 @@
             class: "flex-1 justify-start"
           ) %>
 
-          <%= render "accounts/sort_mode_toggle", sortable: sortable && family.balance_sheet.assets.account_groups.any? %>
+          <%= render "accounts/sort_mode_toggle", sortable: sortable && asset_groups.any? %>
 
           <%= render DS::ExpandToggle.new(
             expand_label: t("accounts.sidebar.expand_all"),
@@ -53,11 +58,13 @@
           ) %>
         </div>
 
-        <%= render "accounts/sort_mode_bar", sortable: sortable && family.balance_sheet.assets.account_groups.any? %>
+        <%= render "accounts/sort_mode_bar", sortable: sortable && asset_groups.any? %>
 
         <div>
-          <% family.balance_sheet.assets.account_groups.each do |group| %>
-            <%= render "accounts/accountable_group", account_group: group, mobile: mobile, sortable: sortable %>
+          <% asset_bodies.each do |group, body| %>
+            <div id="<%= group.dom_id(mobile: mobile) %>" data-group-key="<%= group.key %>">
+              <%= body %>
+            </div>
           <% end %>
         </div>
       </div>
@@ -75,7 +82,7 @@
               class: "flex-1 justify-start"
             ) %>
 
-          <%= render "accounts/sort_mode_toggle", sortable: sortable && family.balance_sheet.liabilities.account_groups.any? %>
+          <%= render "accounts/sort_mode_toggle", sortable: sortable && liability_groups.any? %>
 
           <%= render DS::ExpandToggle.new(
             expand_label: t("accounts.sidebar.expand_all"),
@@ -85,11 +92,13 @@
           ) %>
         </div>
 
-        <%= render "accounts/sort_mode_bar", sortable: sortable && family.balance_sheet.liabilities.account_groups.any? %>
+        <%= render "accounts/sort_mode_bar", sortable: sortable && liability_groups.any? %>
 
         <div>
-          <% family.balance_sheet.liabilities.account_groups.each do |group| %>
-            <%= render "accounts/accountable_group", account_group: group, mobile: mobile, sortable: sortable %>
+          <% liability_bodies.each do |group, body| %>
+            <div id="<%= group.dom_id(mobile: mobile) %>" data-group-key="<%= group.key %>">
+              <%= body %>
+            </div>
           <% end %>
         </div>
       </div>
@@ -107,7 +116,7 @@
               class: "flex-1 justify-start"
             ) %>
 
-          <%= render "accounts/sort_mode_toggle", sortable: sortable && family.balance_sheet.account_groups.any? %>
+          <%= render "accounts/sort_mode_toggle", sortable: sortable && (asset_groups.any? || liability_groups.any?) %>
 
           <%= render DS::ExpandToggle.new(
             expand_label: t("accounts.sidebar.expand_all"),
@@ -117,11 +126,13 @@
           ) %>
         </div>
 
-        <%= render "accounts/sort_mode_bar", sortable: sortable && family.balance_sheet.account_groups.any? %>
+        <%= render "accounts/sort_mode_bar", sortable: sortable && (asset_groups.any? || liability_groups.any?) %>
 
         <div>
-          <% family.balance_sheet.account_groups.each do |group| %>
-            <%= render "accounts/accountable_group", account_group: group, mobile: mobile, all_tab: true, sortable: sortable %>
+          <% (asset_bodies + liability_bodies).each do |group, body| %>
+            <div id="<%= group.dom_id(tab: :all, mobile: mobile) %>" data-group-key="<%= group.key %>">
+              <%= body %>
+            </div>
           <% end %>
         </div>
       </div>
