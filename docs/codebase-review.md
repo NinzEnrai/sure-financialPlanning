@@ -1,6 +1,6 @@
 # Codebase review and performance baseline
 
-Measured in the current checkout on 2026-12-10. These are working-tree numbers,
+Measured in the current checkout on 2026-12-30. These are working-tree numbers,
 not an external audit.
 
 ## Lines of code
@@ -47,7 +47,7 @@ Tests add another layer: the largest single test is
   trailing-newline issues.
 - Brakeman: **0 security warnings**, 0 errors, 9 ignored warnings.
 - ERB lint: clean on the touched templates.
-- Full Rails suite: **14,951 runs, 94,761 assertions, 0 failures**.
+- Full Rails suite: **14,967 runs, 94,867 assertions, 0 failures**.
 
 ## Performance baseline
 
@@ -65,15 +65,25 @@ The dashboard's slowest SQL statement is the category aggregation at about
 database.
 
 A request-scoped memoization of `Current` account/entry scopes reduced the
-dashboard from **104 to 100 queries**. The mobile account sidebar is now loaded
-on demand through a lazy Turbo frame instead of being rendered twice; the
-latest desktop sample was **~343 ms / 97 queries** versus **~367 ms / 100
-queries**. With an in-memory cache enabled, the dashboard measured **~288 ms**.
-Mobile user agents skip the desktop sidebar, and heavy chart cards are now lazy
-Turbo frames. The iPhone dashboard measured **~173 ms**, about **53% faster**
-than the original ~367 ms baseline. Desktop remains eager and roughly unchanged.
-This meets the 50% target for the mobile dashboard; it is not a global app-wide
-claim.
+dashboard from **104 to 100 queries**. The account sidebar is lazy-loaded on
+demand, and mobile user agents skip the desktop sidebar. Heavy chart cards were
+initially deferred only on phones; they are now deferred on every viewport and
+their data is built inside the section endpoint rather than on the first
+response.
+
+**2026-12-30 desktop benchmark (25 requests, warm local process):**
+
+| Metric | Before | After |
+| --- | ---: | ---: |
+| Median server time | 174.5 ms | **87.0 ms** |
+| p90 server time | 203.2 ms | **114.9 ms** |
+| SQL queries | 72 | **50** |
+| Response bytes | 349,620 | **226,506** |
+
+Dashboard plus all six deferred section frames was also lower (351.8 ms → 275.3 ms;
+198 → 176 queries), so deferring did not add total work. The original cold
+baseline was ~367 ms; the iPhone sample after mobile work was ~173 ms (~53%
+faster). These are dashboard measurements, not a global app-wide claim.
 
 ## What a real 50% target requires
 
@@ -104,6 +114,9 @@ transactions p95 **under 300 ms**, with a query ceiling near 60.
 - Mobile user agents skip the CSS-hidden desktop sidebar entirely.
 - Heavy mobile dashboard chart cards load through lazy Turbo frames; the iPhone
   dashboard sample dropped from ~367 ms to ~173 ms (~53%).
+- Heavy dashboard cards now load through lazy Turbo frames on desktop too, and
+  the first response defers their data building. Desktop median dropped from
+  174.5 ms to 87.0 ms with 22 fewer queries in the measured sample.
 - Dashboard attention card uses existing scoped counts and one health query;
   all-clear state avoids rendering an empty item list.
 

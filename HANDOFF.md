@@ -5,16 +5,13 @@ Last updated: 2026-12-30 (Asia/Kolkata)
 ## Where things stand
 
 - Repository: `/root/Sure-FinancialPlanning`
-- Branch: `main`, pushed to `origin/main`; latest feature commit `248f818c9`.
-  This handoff and the lazy-chart Brakeman allow-list fix are at the tip; check
+- Branch: `main`, pushed to `origin/main`; latest commit before this
+  optimization/fix pass was `f22c72362`. This pass is at the tip; check
   `git log -1`.
-- Last full Rails suite: **14,962 runs, 94,801 assertions, 1 failure, 0 errors, 38 skips**.
-  The failure is unrelated and date-dependent: the German localization test
-  `test/controllers/recurring_occurrences_controller_test.rb:172` expects
-  `4. Jan` but the year boundary renders `4. Jan 2027`. Re-run after deciding
-  whether to fix that year-end test separately.
-- Latest targeted AU/import/settings suite: **99 runs, 389 assertions, 0 failures**.
-- Latest pages test after the Brakeman fix: **83 runs, 331 assertions, 0 failures**.
+- Last full Rails suite: **14,967 runs, 94,867 assertions, 0 failures, 0 errors,
+  38 skips**. The previous year-end German date-test failure is fixed.
+- Latest integrated targeted unit tests: **219 runs, 912 assertions, 0 failures**.
+- Latest dashboard/mobile system tests: **14 runs, 62 assertions, 0 failures**.
 - Brakeman after the lazy-chart allow-list fix: **0 security warnings**.
   RuboCop on changed files and ERB lint on touched templates: clean.
 - **Do not run the unit suite and the system suite concurrently** in this environment: six
@@ -29,8 +26,11 @@ Last updated: 2026-12-30 (Asia/Kolkata)
 - Added mobile navigation/44px targets/PWA shortcuts/quick-add and mobile regression coverage.
 - Lazy-loaded the mobile account sidebar and mobile dashboard chart cards; mobile user agents
   skip the CSS-hidden desktop sidebar.
-- Measured mobile dashboard server time: **~367 ms → ~173 ms** (about **53% faster**). Desktop
-  remains eager at roughly 343 ms. This is a mobile-dashboard result, not a global 50% claim.
+- Measured mobile dashboard server time: **~367 ms → ~173 ms** (about **53% faster**).
+- Heavy dashboard cards now lazy-load on **desktop too**, and their data is deferred; a
+  25-request warm-process benchmark measured **174.5 ms → 87.0 ms** median (~50% faster),
+  p90 203.2 → 114.9 ms, queries 72 → 50.
+- These are dashboard results, not a global app-wide claim.
 - Performance context, LOC counts and reduction opportunities: `docs/codebase-review.md`.
 - Roadmap: `docs/comprehensive-dashboard-roadmap.md`.
 
@@ -67,12 +67,27 @@ Last updated: 2026-12-30 (Asia/Kolkata)
 - Statement transaction names are still raw UPI narration; amounts, dates,
   references and balances are parsed correctly.
 
+### Optimization and bug-fix pass (same day)
+
+- **Permission fix:** auto-assignment filters mappings to accounts writable by the
+  uploading user; auto-publish also checks `accounts_writable_by?`. A read-only
+  shared member cannot auto-assign or publish through someone else's mapping.
+- **DocumentImport isolation:** offline AU parsing and auto-publish run only for the
+  dedicated `PdfImport` option; `DocumentImport` PDFs stay on the AI/document path.
+- **Reference preservation:** offline statement rows now copy the parsed UTR/cheque
+  reference into notes, matching the AI extractor.
+- **Oversized statement:** auto-publish rescues `Import::MaxRowCountExceededError`
+  and redirects with an error instead of a 500.
+- **Year-end date test:** test expectation now uses the year-aware short format
+  matching `BillsHelper#bills_upcoming_date`.
+- **Sidebar cache key:** reuses request-memoized `Current.account_share_version`
+  instead of repeating the AccountShare COUNT/MAX query.
+
 ### Verification gaps / next focus
 
-- Re-run the full suite at the final tip; the only known failure is the unrelated
-  year-end German localization test noted above.
-- The larger remaining performance lever is desktop chart caching/lazy loading;
-  mobile dashboard target is met, global app target is not.
+- Full suite is green at the integrated tip. Re-run once more only after any new edits.
+- The larger remaining performance lever is global app speed; mobile and desktop
+  dashboard targets are met, but reports/transactions and other pages are not optimized.
 - Full context and open items: `PROJECT_DETAILS.md` §46.
 
 ## Critical fix already landed — do not regress

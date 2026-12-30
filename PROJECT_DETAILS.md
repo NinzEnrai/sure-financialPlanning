@@ -15,7 +15,8 @@ logs, kept because the mistakes in them were expensive to rediscover.
 | §21 | Superseded pending list, plus what is genuinely still open | Live |
 | §22 | **Master gotcha list** — read before touching anything | Live |
 | §23 | Current state, the tax phase plan, owner actions | **Start here** |
-| §46 | Current state as of 2026-12-30: mobile/ADHD roadmap, performance, AU email and PDF import | **Start here** |
+| §46 | Current state as of 2026-12-30: mobile/ADHD roadmap, performance, AU email and PDF import | Reference |
+| §47 | Latest 2026-12-30 optimization and bug-fix pass | **Start here** |
 | H1 | Log: 2026-10-25 — wealth graph fix, INR formatting half-wired | History |
 | H2 | Log: 2026-10-25 later — INR complete, price providers wired | History |
 | H3 | Log: 2026-10-26 — production Zerodha bring-up, six bugs | History |
@@ -1727,6 +1728,11 @@ Measured in-process dashboard server time (not browser wall time):
 - In-memory cache sample: **~288 ms**.
 - Follow-up: the Brakeman dynamic-render warning introduced by the lazy chart
   endpoint was fixed with an explicit partial allow-list.
+- **2026-12-30 desktop lazy-chart pass:** the six heavy cards now defer data and
+  markup behind frames on every viewport. A 25-request warm-process benchmark
+  went from **174.5 ms / 72 queries** to **87.0 ms / 50 queries** median
+  (p90 203.2 → 114.9 ms; response bytes 349,620 → 226,506). Dashboard plus all
+  six frames also dropped (351.8 → 275.3 ms; 198 → 176 queries).
 
 Full baseline, methodology, codebase hotspots, LOC counts and reduction
 opportunities: `docs/codebase-review.md`.
@@ -1768,16 +1774,12 @@ opportunities: `docs/codebase-review.md`.
 
 ## 46.5 Verification at this state
 
-- Targeted AU/import/settings suite: **99 runs, 389 assertions, 0 failures**.
-- Full Rails suite last run: **14,962 runs, 94,801 assertions, 1 failure,
-  0 errors, 38 skips**. The single failure is an unrelated year-end
-  date-dependent German localization expectation in
-  `test/controllers/recurring_occurrences_controller_test.rb:172`
-  ("4. Jan" vs "4. Jan 2027").
+- Full Rails suite at the integrated 2026-12-30 pass: **14,967 runs, 94,867
+  assertions, 0 failures, 0 errors, 38 skips**.
+- Targeted integrated unit tests: **219 runs, 912 assertions, 0 failures**.
+- Targeted dashboard/mobile system tests: **14 runs, 62 assertions, 0 failures**.
 - Brakeman after the lazy-chart allow-list fix: **0 security warnings**.
 - RuboCop on touched files and ERB lint on touched templates: clean.
-- Full suite has not been rerun after the final documentation/Brakeman fix;
-  targeted pages tests pass (83 runs, 331 assertions).
 
 ## 46.6 Still open
 
@@ -1790,3 +1792,45 @@ opportunities: `docs/codebase-review.md`.
 - AU account mapping is needed for fully automatic PDF import; create it under
   Settings → Bank emails → Bank accounts.
 - See `HANDOFF.md` for the active working context and suggested next steps.
+
+# 47. Optimization and bug-fix pass (2026-12-30)
+
+## 47.1 Desktop dashboard lazy loading
+
+- Heavy dashboard cards now lazy-load their data and markup on every viewport
+  (not just phones). `PagesController#section` loads only the statements that
+  one card needs, and the section builders accept `defer_data:`.
+- Verified 25-request warm-process benchmark: median **174.5 ms → 87.0 ms**
+  (~50% faster), p90 **203.2 → 114.9 ms**, queries **72 → 50**, response
+  **349,620 → 226,506 bytes**.
+- Dashboard plus all six frames also reduced: 351.8 → 275.3 ms and 198 → 176
+  queries. The page now emits explicit allow-listed frames; Brakeman is clean.
+
+## 47.2 Bugs fixed from AU import review
+
+- **Permission fix:** auto-assignment now filters bank mappings to accounts
+  writable by the uploading user, and auto-publish requires
+  `accounts_writable_by?`. A read-only shared member can upload but cannot
+  auto-assign or publish through someone else's mapping.
+- **DocumentImport isolation:** the offline AU parser and auto-publish only run
+  for the dedicated `PdfImport` upload option; `DocumentImport` PDFs stay on
+  the AI/document path.
+- **Reference preservation:** offline statement transactions now put the
+  parsed UTR/cheque reference into row notes, matching the AI extractor.
+- **Oversized statement:** auto-publish rescues `Import::MaxRowCountExceededError`
+  and returns to the import with an error instead of raising a 500.
+- **Year-end date test:** fixed the German localization expectation to use the
+  same year-aware short format as `BillsHelper#bills_upcoming_date`. This was a
+  test bug, not an app bug.
+- **Sidebar cache key:** reuses the request-memoized
+  `Current.account_share_version` instead of issuing the same AccountShare
+  COUNT/MAX query again.
+
+## 47.3 Verification
+
+- Full Rails suite: **14,967 runs, 94,867 assertions, 0 failures, 0 errors,
+  38 skips**.
+- Integrated targeted unit tests: 219 runs, 912 assertions, 0 failures.
+- Dashboard/mobile system tests: 14 runs, 62 assertions, 0 failures.
+- RuboCop on changed files and ERB lint on touched templates: clean.
+- Brakeman: 0 warnings.
