@@ -1,21 +1,79 @@
-# Handoff — bug audit continuation
+# Handoff — Sure Financial Planning
 
-Last updated: 2026-11-30 (Asia/Kolkata)
+Last updated: 2026-12-30 (Asia/Kolkata)
 
 ## Where things stand
 
 - Repository: `/root/Sure-FinancialPlanning`
-- Branch: `main`
-- Latest code commit: `4e7164fcf` (this handoff update is the commit after it)
-- Full Rails suite at this commit: **14,935 runs, 94,677 assertions, 0 failures, 0 errors, 38 skips**
-- System tests at this commit: **330 runs, 1,744 assertions, 0 failures, 0 errors, 0 skips**
-- Brakeman: 0 warnings. RuboCop: every changed file clean; the suite still reports 3 pre-existing
-  offenses in `config/routes.rb` (1) and `test/controllers/depositories_controller_test.rb` (2).
-- ERB lint on the changed view: 0 errors. The pre-existing missing trailing newline in
-  `app/views/tax_calculator/show.html.erb` remains.
+- Branch: `main`, pushed to `origin/main`; latest feature commit `248f818c9`.
+  This handoff and the lazy-chart Brakeman allow-list fix are at the tip; check
+  `git log -1`.
+- Last full Rails suite: **14,962 runs, 94,801 assertions, 1 failure, 0 errors, 38 skips**.
+  The failure is unrelated and date-dependent: the German localization test
+  `test/controllers/recurring_occurrences_controller_test.rb:172` expects
+  `4. Jan` but the year boundary renders `4. Jan 2027`. Re-run after deciding
+  whether to fix that year-end test separately.
+- Latest targeted AU/import/settings suite: **99 runs, 389 assertions, 0 failures**.
+- Latest pages test after the Brakeman fix: **83 runs, 331 assertions, 0 failures**.
+- Brakeman after the lazy-chart allow-list fix: **0 security warnings**.
+  RuboCop on changed files and ERB lint on touched templates: clean.
 - **Do not run the unit suite and the system suite concurrently** in this environment: six
   unit workers plus Chromium produce false failures (timing/DB pressure). Run them one after
   the other.
+
+## Latest work (2026-12-30)
+
+### Mobile/ADHD dashboard roadmap and performance
+
+- Added the dashboard **Needs attention / All clear** card and bank-email automation health.
+- Added mobile navigation/44px targets/PWA shortcuts/quick-add and mobile regression coverage.
+- Lazy-loaded the mobile account sidebar and mobile dashboard chart cards; mobile user agents
+  skip the CSS-hidden desktop sidebar.
+- Measured mobile dashboard server time: **~367 ms → ~173 ms** (about **53% faster**). Desktop
+  remains eager at roughly 343 ms. This is a mobile-dashboard result, not a global 50% claim.
+- Performance context, LOC counts and reduction opportunities: `docs/codebase-review.md`.
+- Roadmap: `docs/comprehensive-dashboard-roadmap.md`.
+
+### AU Bank email alerts
+
+- Verified sender: `cbsalerts@au.bank.in`.
+- Example: `Your AU A/C X2996 has been debited by INR 113.00 on 29-DEC-2026
+  towards UPI/DR/672997956675/MR KISHAN SINGH/N. Available Balance: INR 2,269.43`.
+- `BankAlert::Parser` now recognizes the sender and parses UPI/DR references and
+  merchants (including trailing bank/suffix segments). Fixtures 31–33.
+- AU-specific email parser: `app/models/bank_alert/parser.rb`.
+
+### AU statement PDF import and duplicates
+
+- The AU statement format lives in `app/models/bank_statement/formats.rb`
+  (`AuSmallFinance`); the generic PDF/table pipeline is
+  `BankStatement::OfflineParser`, `BankStatement::TableParser`,
+  `Pdf::TextExtractor` and `Pdf::TextTable`.
+- `PdfImport#process_offline` parses supported statements without AI and can
+  auto-assign a mapped AU account, generate/publish rows, and reuse the existing
+  reconciliation checks.
+- Added the **Parse a statement offline** box above **Bank accounts** in
+  Settings → Bank emails.
+- Real 5-page AU statement verified: **88 transactions**, debit total
+  **₹43,224.76**, credit total **₹13,970.00**, matching the statement.
+- Duplicate behavior verified:
+  - same PDF re-upload returns the existing statement/import and adds nothing;
+  - an existing transaction is matched by account + amount + currency + date within
+    3 days, marked reconciled and skipped; one pre-existing ₹113 entry reduced the
+    real import from 88 to **87 new rows**.
+- Account mapping is required for automatic assignment/import; add it once in
+  Settings → Bank emails → Bank accounts. Otherwise choose the account on the
+  review screen once and the app remembers it.
+- Statement transaction names are still raw UPI narration; amounts, dates,
+  references and balances are parsed correctly.
+
+### Verification gaps / next focus
+
+- Re-run the full suite at the final tip; the only known failure is the unrelated
+  year-end German localization test noted above.
+- The larger remaining performance lever is desktop chart caching/lazy loading;
+  mobile dashboard target is met, global app target is not.
+- Full context and open items: `PROJECT_DETAILS.md` §46.
 
 ## Critical fix already landed — do not regress
 

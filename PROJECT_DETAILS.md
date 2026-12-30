@@ -1,10 +1,10 @@
 # PROJECT DETAILS — Sure Finance (NinzEnrai/sure-financialPlanning)
 
-Comprehensive context document. Last updated: 2026-10-26.
+Comprehensive context document. Last updated: 2026-12-30.
 
-**Resuming? Read §23 first.** It is the only section describing the current state;
-everything from H1 onwards is a dated log, kept because the mistakes in it were
-expensive to rediscover.
+**Resuming? Read §46 first.** It describes the current state and points to the
+detailed roadmap, review and handoff artifacts. Sections H1 onwards are dated
+logs, kept because the mistakes in them were expensive to rediscover.
 
 ## 0. How to read this document
 
@@ -15,6 +15,7 @@ expensive to rediscover.
 | §21 | Superseded pending list, plus what is genuinely still open | Live |
 | §22 | **Master gotcha list** — read before touching anything | Live |
 | §23 | Current state, the tax phase plan, owner actions | **Start here** |
+| §46 | Current state as of 2026-12-30: mobile/ADHD roadmap, performance, AU email and PDF import | **Start here** |
 | H1 | Log: 2026-10-25 — wealth graph fix, INR formatting half-wired | History |
 | H2 | Log: 2026-10-25 later — INR complete, price providers wired | History |
 | H3 | Log: 2026-10-26 — production Zerodha bring-up, six bugs | History |
@@ -1696,3 +1697,96 @@ Fixes from the audit:
 - Full Rails suite: 14,864 runs, 94,493 assertions, 0 failures.
 - Wealth page screenshot: `tmp/wealth-page.png` (temporary artifact, not committed).
 - Changes not pushed until this consolidation is reviewed.
+
+# 46. Current state — 2026-12-30
+
+All changes below are pushed to `origin/main`. Latest feature commit:
+`248f818c9`. The lazy-chart Brakeman allow-list fix and this documentation
+update are at the tip; check `git log -1` for the exact commit.
+
+## 46.1 Mobile and ADHD-friendly dashboard roadmap
+
+- **Needs attention / All clear** dashboard card:
+  - uncategorized transactions
+  - bank alerts needing review
+  - failed imports
+  - suggested recurring transactions
+- **Automation health** one-liner for the bank-email mailbox.
+- Mobile navigation, 44px touch targets, PWA shortcuts, dashboard quick-add,
+  320px/390px/landscape coverage, lazy mobile account sidebar.
+- Mobile-only lazy chart frames and mobile user-agent sidebar skip. See
+  `docs/comprehensive-dashboard-roadmap.md`.
+
+## 46.2 Performance
+
+Measured in-process dashboard server time (not browser wall time):
+
+- Before: **~367 ms / 100 SQL queries**.
+- After mobile optimizations: **~173 ms** on an iPhone user agent, about
+  **53% faster**; desktop remains eager at roughly **343 ms**.
+- In-memory cache sample: **~288 ms**.
+- Follow-up: the Brakeman dynamic-render warning introduced by the lazy chart
+  endpoint was fixed with an explicit partial allow-list.
+
+Full baseline, methodology, codebase hotspots, LOC counts and reduction
+opportunities: `docs/codebase-review.md`.
+
+## 46.3 AU Bank email alerts
+
+- Verified sender from the owner's inbox: `cbsalerts@au.bank.in`.
+- Example body: `Your AU A/C X2996 has been debited by INR 113.00 on
+  29-DEC-2026 towards UPI/DR/672997956675/MR KISHAN SINGH/N. Available
+  Balance: INR 2,269.43`.
+- `BankAlert::Parser` now recognizes the sender, parses the UPI reference and
+  merchant (including merchants followed by bank/suffix segments), plus the
+  amount, date, last-4 and balance.
+- Regression fixtures: `test/fixtures/files/bank_alerts/31_au_email_upi_debit.txt`
+  through `33_au_email_upi_bank_suffix.txt`.
+- Documented in `docs/financial-planning/indian-bank-alerts.md`.
+
+## 46.4 AU statement PDF import
+
+- `BankStatement::Formats::AuSmallFinance` is the AU-specific statement layout.
+  The generic PDF/table pipeline is `BankStatement::OfflineParser`,
+  `BankStatement::TableParser`, `Pdf::TextExtractor` and `Pdf::TextTable`.
+- Real 5-page AU statement verified: **88 transactions**, debit total
+  **₹43,224.76**, credit total **₹13,970.00**, matching the statement.
+- `PdfImport#process_offline` parses supported statements without AI, assigns a
+  mapped AU account, generates rows, and reuses existing duplicate checks.
+- Manual upload auto-publishes when the account is mapped and rows are
+  publishable; otherwise it lands on the review screen to choose the account
+  once.
+- Bank Alerts settings now has a **Parse a statement offline** box above
+  **Bank accounts**.
+- Duplicate behavior:
+  - identical PDF re-upload returns the existing statement/import and adds
+    nothing;
+  - an existing transaction in the account is matched by account + amount +
+    currency + date within 3 days, marked reconciled and skipped;
+  - verified with the real PDF: one pre-existing ₹113 transaction on 29 Dec
+    reduced the import from 88 to **87 new rows**.
+
+## 46.5 Verification at this state
+
+- Targeted AU/import/settings suite: **99 runs, 389 assertions, 0 failures**.
+- Full Rails suite last run: **14,962 runs, 94,801 assertions, 1 failure,
+  0 errors, 38 skips**. The single failure is an unrelated year-end
+  date-dependent German localization expectation in
+  `test/controllers/recurring_occurrences_controller_test.rb:172`
+  ("4. Jan" vs "4. Jan 2027").
+- Brakeman after the lazy-chart allow-list fix: **0 security warnings**.
+- RuboCop on touched files and ERB lint on touched templates: clean.
+- Full suite has not been rerun after the final documentation/Brakeman fix;
+  targeted pages tests pass (83 runs, 331 assertions).
+
+## 46.6 Still open
+
+- Re-run the full suite at the final tip (fix or accept the year-end German
+  date-test failure separately).
+- Desktop lazy charts/chart-data caching remain the larger performance lever;
+  the mobile dashboard target is met, the global app target is not.
+- Statement transaction names are still raw UPI narration; amounts, dates,
+  references and balances are parsed correctly.
+- AU account mapping is needed for fully automatic PDF import; create it under
+  Settings → Bank emails → Bank accounts.
+- See `HANDOFF.md` for the active working context and suggested next steps.

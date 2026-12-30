@@ -1,3 +1,16 @@
 <%= turbo_frame_tag "dashboard-section-#{@section[:key]}" do %>
-  <%= render partial: @section[:partial], locals: @section[:locals] %>
+  <% case @section[:key] %>
+  <% when "investment_summary" %>
+    <%= render partial: "pages/dashboard/investment_summary", locals: @section[:locals] %>
+  <% when "net_worth_chart" %>
+    <%= render partial: "pages/dashboard/net_worth_chart", locals: @section[:locals] %>
+  <% when "balance_sheet" %>
+    <%= render partial: "pages/dashboard/balance_sheet", locals: @section[:locals] %>
+  <% when "money_flow" %>
+    <%= render partial: "pages/dashboard/money_flow", locals: @section[:locals] %>
+  <% when "spending_trend" %>
+    <%= render partial: "pages/dashboard/spending_trend", locals: @section[:locals] %>
+  <% when "outflows_donut" %>
+    <%= render partial: "pages/dashboard/outflows_donut", locals: @section[:locals] %>
+  <% end %>
 <% end %>
