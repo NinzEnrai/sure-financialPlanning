@@ -56,7 +56,6 @@ class PagesController < ApplicationController
       redirect_to chats_path and return
     end
 
-    @balance_sheet = Current.family.balance_sheet
     @investment_statement = Current.family.investment_statement
     @accounts = Current.user.accessible_accounts.visible.with_attached_logo
 
@@ -251,14 +250,16 @@ class PagesController < ApplicationController
           }
         end,
         "outflows_donut" => ->(defer_data: false) do
-          outflows_data = build_outflows_donut_data(dashboard_net_totals)
+          # The deferred dashboard header only needs the accounts check; the
+          # period's outflows are loaded by #section when the frame renders.
+          outflows_data = defer_data ? nil : build_outflows_donut_data(dashboard_net_totals)
           {
             key: "outflows_donut",
             title: "pages.dashboard.outflows_donut.title",
             partial: "pages/dashboard/outflows_donut",
             layout: section_layout("outflows_donut"),
             locals: defer_data ? {} : { outflows_data: outflows_data, period: @period },
-            visible: @accounts.any? && outflows_data[:categories].present?,
+            visible: @accounts.any? && (defer_data || outflows_data[:categories].present?),
             collapsible: true
           }
         end,

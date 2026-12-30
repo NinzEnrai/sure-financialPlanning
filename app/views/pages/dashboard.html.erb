@@ -171,7 +171,7 @@
             <%# Expand/Collapse-all for the balance sheet, as the leftmost
                 icon in the header's hover cluster. Wired by the inline script
                 in _balance_sheet.html.erb (which finds it via this section). %>
-            <% if section[:key] == "balance_sheet" && @balance_sheet.classification_groups.any? { |cg| cg.account_groups.any? } %>
+            <% if section[:key] == "balance_sheet" %>
               <button
                 type="button"
                 class="flex items-center justify-center w-6 h-6 max-lg:w-11 max-lg:h-11 rounded-md text-secondary hover:text-primary hover:bg-container-inset-hover transition-colors opacity-0 group-hover:opacity-100"

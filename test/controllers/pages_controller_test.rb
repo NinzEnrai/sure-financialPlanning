@@ -333,6 +333,20 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_select "section[data-section-key='net_worth_chart']"
   end
 
+  test "dashboard defers the outflows donut data and balance sheet groups" do
+    @user.update_dashboard_section_hidden("cashflow_sankey", true)
+    PagesController.any_instance.expects(:build_outflows_donut_data).never
+    IncomeStatement.any_instance.expects(:net_category_totals).never
+    BalanceSheet.any_instance.expects(:classification_groups).never
+
+    get root_path
+
+    assert_response :ok
+    assert_select "section[data-section-key='outflows_donut'] turbo-frame#dashboard-section-outflows_donut[loading='lazy']"
+    assert_select "section[data-section-key='balance_sheet'] turbo-frame#dashboard-section-balance_sheet[loading='lazy']"
+    assert_select "section[data-section-key='balance_sheet'] button[data-balance-sheet-expand-all]"
+  end
+
   test "update_section_hidden rejects unknown sections" do
     patch dashboard_section_hidden_path("not_a_widget"), params: { hidden: true }
 
