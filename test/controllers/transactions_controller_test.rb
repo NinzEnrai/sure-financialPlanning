@@ -1763,6 +1763,28 @@ end
                  "Expected transfer counterparty accounts to be preloaded"
   end
 
+  test "index defers the upcoming tab through a lazy frame" do
+    get transactions_url
+
+    assert_response :success
+    assert_select "turbo-frame#upcoming-transactions[loading=lazy][src=?]", upcoming_transactions_path
+  end
+
+  test "upcoming endpoint renders the projected recurring frame" do
+    get upcoming_transactions_url
+
+    assert_response :success
+    assert_select "turbo-frame#upcoming-transactions"
+  end
+
+  test "upcoming endpoint is not found when recurring transactions are disabled" do
+    @user.family.update!(recurring_transactions_disabled: true)
+
+    get upcoming_transactions_url
+
+    assert_response :not_found
+  end
+
   test "index caches uncategorized_count and projected_recurring across requests" do
     # Test environment uses null_store; swap in a memory store so the cache
     # actually persists between the two requests below.
@@ -1819,7 +1841,7 @@ end
     cache_keys.each { |key| Rails.cache.write(key, [ stale_record ]) }
     assert_raises(ActiveModel::MissingAttributeError) { Rails.cache.read(cache_keys.first).first.payment_url }
 
-    get transactions_url
+    get upcoming_transactions_url
     assert_response :success
     assert_match(/#{Regexp.escape(recurring.merchant.name)}/, response.body,
       "the projected recurring transaction should still render from fresh records")
@@ -1947,13 +1969,13 @@ end
     merchant_name_pattern = /#{Regexp.escape(recurring.merchant.name)}/
 
     sign_in member
-    get transactions_url
+    get upcoming_transactions_url
     assert_match merchant_name_pattern, response.body,
       "the member should see the shared account's recurring transaction before revocation"
 
     share.destroy!
 
-    get transactions_url
+    get upcoming_transactions_url
     assert_no_match merchant_name_pattern, response.body,
       "revoking account-share access must not leave a stale cached projected-recurring list"
   ensure
@@ -1967,13 +1989,13 @@ end
     recurring = recurring_transactions(:netflix_subscription)
     merchant = recurring.merchant
 
-    get transactions_url
+    get upcoming_transactions_url
     assert_match(/#{Regexp.escape(merchant.name)}/, response.body,
       "the recurring transaction should render with the merchant's original name")
 
     merchant.update!(name: "Netflix Renamed")
 
-    get transactions_url
+    get upcoming_transactions_url
     assert_match(/Netflix Renamed/, response.body,
       "renaming the merchant must not leave a stale cached projected-recurring list")
   ensure
@@ -1991,13 +2013,13 @@ end
     recurring = recurring_transactions(:netflix_subscription)
     recurring.update!(merchant: provider_merchant, name: nil)
 
-    get transactions_url
+    get upcoming_transactions_url
     assert_match(/Provider Merchant Original/, response.body,
       "the recurring transaction should render with the provider merchant's original name")
 
     provider_merchant.update!(name: "Provider Merchant Renamed")
 
-    get transactions_url
+    get upcoming_transactions_url
     assert_match(/Provider Merchant Renamed/, response.body,
       "updating the provider merchant must not leave a stale cached projected-recurring list")
   ensure

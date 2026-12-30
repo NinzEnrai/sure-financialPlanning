@@ -66,7 +66,13 @@
 
       <% tabs.with_panel(tab_id: "upcoming") do %>
         <div class="bg-container rounded-xl shadow-border-xs">
-          <%= render "transactions/upcoming" %>
+          <%= turbo_frame_tag "upcoming-transactions",
+                              src: upcoming_transactions_path,
+                              loading: "lazy" do %>
+            <div class="p-4" aria-busy="true">
+              <div class="h-32 rounded-lg bg-container-inset animate-pulse"></div>
+            </div>
+          <% end %>
         </div>
       <% end %>
     <% end %>

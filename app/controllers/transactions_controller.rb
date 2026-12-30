@@ -80,24 +80,7 @@ class TransactionsController < ApplicationController
       Current.annotatable_entries.uncategorized_transactions.count
     end
 
-    # Load projected recurring transactions for next 10 days. Only the IDs are
-    # cached: cached ActiveRecord objects outlive schema changes across
-    # upgrades and raise MissingAttributeError for columns added since.
-    projected_recurring_ids = Rails.cache.fetch(projected_recurring_cache_key, expires_in: 1.day) do
-      Current.family.recurring_transactions
-                    .accessible_by(Current.user)
-                    .active
-                    .where("next_expected_date <= ? AND next_expected_date >= ?",
-                           10.days.from_now.to_date,
-                           Date.current)
-                    .pluck(:id)
-    end
-    @projected_recurring = if projected_recurring_ids.empty?
-      []
-    else
-      Current.family.recurring_transactions.accessible_by(Current.user)
-                    .where(id: projected_recurring_ids).includes(merchant: { logo_attachment: :blob }).to_a
-    end
+    load_projected_recurring
 
     @breadcrumbs = [ [ t("breadcrumbs.home"), root_path ], [ t("breadcrumbs.transactions"), nil ] ]
   end
@@ -129,6 +112,14 @@ class TransactionsController < ApplicationController
     Current.session.update!(prev_transaction_page_params: updated_params)
 
     redirect_to transactions_path(updated_params)
+  end
+
+  # The upcoming tab is rendered on demand by a lazy Turbo frame.
+  def upcoming
+    return head :not_found if Current.family.recurring_transactions_disabled?
+
+    load_projected_recurring
+    render layout: false
   end
 
   def create
@@ -544,6 +535,27 @@ class TransactionsController < ApplicationController
   end
 
   private
+
+    # Load projected recurring transactions for next 10 days. Only the IDs are
+    # cached: cached ActiveRecord objects outlive schema changes across
+    # upgrades and raise MissingAttributeError for columns added since.
+    def load_projected_recurring
+      projected_recurring_ids = Rails.cache.fetch(projected_recurring_cache_key, expires_in: 1.day) do
+        Current.family.recurring_transactions
+                      .accessible_by(Current.user)
+                      .active
+                      .where("next_expected_date <= ? AND next_expected_date >= ?",
+                             10.days.from_now.to_date,
+                             Date.current)
+                      .pluck(:id)
+      end
+      @projected_recurring = if projected_recurring_ids.empty?
+        []
+      else
+        Current.family.recurring_transactions.accessible_by(Current.user)
+                      .where(id: projected_recurring_ids).includes(merchant: { logo_attachment: :blob }).to_a
+      end
+    end
     def uncategorized_count_cache_key
       "transactions_uncategorized_count/v5/#{Current.family.id}/#{Current.user.id}/" \
         "#{Current.family.entries_version}/#{Current.family.accounts_status_version}/#{Current.account_share_version}"
