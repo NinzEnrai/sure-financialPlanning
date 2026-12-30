@@ -1009,6 +1009,21 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match "Beta paused", response.body
   end
 
+  test "the all view preloads recurrence rules once instead of querying per row" do
+    4.times do |i|
+      bill = create_bill(name: "Bill #{i}", amount: 10 + i)
+      bill.recurrence_rules.create!(frequency: "monthly", day_of_month: (i % 27) + 1, interval: 1)
+    end
+
+    get bills_url(view: "all")
+    assert_response :success
+
+    ActiveRecord::Base.connection.clear_query_cache
+    queries = capture_sql_queries { get bills_url(view: "all") }
+    assert_operator queries.count { |query| query.include?('FROM "recurrence_rules"') }, :<=, 1,
+      "expected the bills list to load recurrence rules once instead of per row"
+  end
+
   # A removed detected bill stays as an ended tombstone so detection does not
   # recreate it. It is not a current bill, so the default list hides it and the
   # Dismissed filter is the way to find it.

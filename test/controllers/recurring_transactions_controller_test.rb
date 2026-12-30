@@ -1279,6 +1279,25 @@ class RecurringTransactionsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "settings preloads recurrence rules for suggested series in one query" do
+    4.times do |i|
+      suggestion = @family.recurring_transactions.create!(
+        name: "SUGGESTED #{i}", account: accounts(:depository), amount: 20 + i, currency: "USD",
+        expected_day_of_month: 5, last_occurrence_date: 1.month.ago.to_date,
+        next_expected_date: Date.current, status: "suggested", manual: false
+      )
+      suggestion.recurrence_rules.create!(frequency: "monthly", day_of_month: 5, interval: 1)
+    end
+
+    get recurring_transactions_url
+    assert_response :success
+
+    ActiveRecord::Base.connection.clear_query_cache
+    queries = capture_sql_queries { get recurring_transactions_url }
+    assert_operator queries.count { |query| query.include?('FROM "recurrence_rules"') }, :<=, 1,
+      "expected the suggestions strip to load recurrence rules once instead of per row"
+  end
+
   test "confirming an income suggestion says income was added" do
     suggestion = create_series(name: "ACME PAYROLL", amount: -2500, bill_type: "income", status: "suggested")
 

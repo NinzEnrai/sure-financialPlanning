@@ -89,7 +89,7 @@ class BillsController < ApplicationController
     # work, so the strip lives on this page as well as in Settings.
     # Loaded once: the view asks any?/none? and the partial counts and
     # iterates, which would otherwise be separate queries.
-    @suggested_series = accessible_suggested_series.includes(merchant: { logo_attachment: :blob }).order(next_expected_date: :asc).load
+    @suggested_series = accessible_suggested_series.includes(:recurrence_rules, merchant: { logo_attachment: :blob }).order(next_expected_date: :asc).load
     @has_transaction_history = Current.family.entries.where(entryable_type: "Transaction").exists?
     @suggested_allocations = suggested_allocations(open_occurrences + @paid_this_month)
     # A row waiting on a match decision offers Review rather than Find.
@@ -289,7 +289,7 @@ class BillsController < ApplicationController
     def load_all_series
       scope = Current.family.recurring_transactions
                      .accessible_by(Current.user)
-                     .includes(merchant: { logo_attachment: :blob })
+                     .includes(:recurrence_rules, merchant: { logo_attachment: :blob })
 
       if (search = params.dig(:q, :search)).present?
         pattern = "%#{ActiveRecord::Base.sanitize_sql_like(search)}%"
@@ -486,7 +486,7 @@ class BillsController < ApplicationController
              .where(recurring_transaction_id: payable_series_ids)
              .where("#{RecurringOccurrence::EFFECTIVE_DUE_ON_SQL} >= ? OR status = 'scheduled'", Date.current.beginning_of_month)
              .where("due_on <= ?", Date.current + 90)
-             .includes(recurring_transaction: [ { merchant: { logo_attachment: :blob } }, :recurring_price_changes, :recurrence_rules ])
+             .includes(recurring_transaction: [ { merchant: { logo_attachment: :blob } }, :account, :recurring_price_changes, :recurrence_rules ])
              .to_a
     end
 
