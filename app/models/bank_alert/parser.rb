@@ -35,7 +35,7 @@ class BankAlert::Parser
     { key: "indusind", name: "IndusInd Bank", patterns: [ /indusind/i ] },
     { key: "federal", name: "Federal Bank", patterns: [ /\bFEDBNK\b/i, /federalbank/i, /federal bank/i ] },
     { key: "rbl", name: "RBL Bank", patterns: [ /\bRBL(?:BNK|BANK)?\b/i, /rblbank/i ] },
-    { key: "au", name: "AU Small Finance Bank", patterns: [ /\bAUBANK\b/i, /au small finance/i ] },
+    { key: "au", name: "AU Small Finance Bank", patterns: [ /\bAUBANK\b/i, /au small finance/i, /au\.bank\.in/i, /\bAU\s+A\/C\b/i ] },
     { key: "hsbc", name: "HSBC India", patterns: [ /\bHSBC\b/i, /hsbc\.co\.in/i ] },
     { key: "sc", name: "Standard Chartered", patterns: [ /\bSCBANK\b/i, /standardchartered/i, /sc\.com/i ] },
     { key: "dbs", name: "DBS Bank India", patterns: [ /\bDBS(?:BNK|BANK)?\b/i, /dbs\.com/i ] },
@@ -82,12 +82,14 @@ class BankAlert::Parser
   ].freeze
 
   REFERENCE_PATTERNS = [
+    /\bUPI\/(?:DR|CR)\/(\d{6,})\b/i,
     /\bUPI\s*(?:ref(?:erence)?\.?\s*(?:no\.?|number|id)?|txn\s*id|transaction\s*id)\s*[:#\-]?\s*([A-Za-z0-9]{6,})\b/i,
     /\b(?:ref(?:erence)?|rrn|utr|umrn)\b\s*(?:no\.?|number|id)?\s*[:#\-]?\s*([A-Za-z0-9]{6,})\b/i,
     /\b(?:txn|transaction)\s*(?:no\.?|id|ref(?:erence)?)\s*[:#\-]?\s*([A-Za-z0-9]{6,})\b/i
   ].freeze
 
   PAYEE_PATTERNS = [
+    /\bUPI\/(?:DR|CR)\/\d{6,}\/([^\/\n,;.]{2,60})/i,
     /(?:VPA|UPI\s*ID)\s*[:#\-]?\s*([A-Za-z0-9._%+\-]+@[A-Za-z][A-Za-z0-9.\-]+)/i,
     /UPI\s*[:\-]?\s*(?:to|towards)\s+([^\n,;.]{2,60})/i,
     /(?:paid|sent|transferred|debited)\s+(?:to|towards)\s+([^\n,;.]{2,60})/i,

@@ -1,0 +1,8 @@
+From: cbsalerts@au.bank.in
+To: owner@example.com
+Subject: Transaction debit alert
+Date: Tue, 29 Dec 2026 16:59:00 +0530
+
+Dear Customer,
+Your AU A/C X2996 has been debited by INR 529.00 on 29-DEC-2026 towards UPI/DR/636305910967/Bilinkit/HDFC/50200.
+Available Balance: INR 1,665.43

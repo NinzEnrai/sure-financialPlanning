@@ -81,6 +81,9 @@ Fields follow the parser contract: `direction`, `amount`, `occurred_on`,
 | 28_jupiter_sms_upi_debit.txt | Jupiter (Federal Bank account) | SMS (VM-FEDBNK-S, partner bank) | debit | 250.00 | 2026-11-13 | 1234 | SWIGGY (VPA swiggy@ybl) | 615998877665 | 12,345.67 | Fintech brand on partner bank sender ID; bank may be inferred as Federal |
 | 29_fi_email_upi_credit.txt | Fi Money (Federal Bank account) | Email (alerts@fi.money — illustrative) | credit | 1,200.00 | 2026-03-10 | 1234 | RAHUL SHARMA (VPA rahul@okhdfcbank) | 512345678901 | 8,765.43 | Fintech email layout; credit from a person; account closed by March 2026 shutdown |
 | 30_paytm_sms_debit.txt | Paytm Payments Bank | SMS (VM-PAYTMB-S) | debit | 150.00 | 2026-03-12 | 1234 | merchant@paytm | 123456789012 | 2,345.67 | Payments-bank wording; historical (licence cancelled April 2026) |
+| 31_au_email_upi_debit.txt | AU Small Finance Bank | Email (cbsalerts@au.bank.in) | debit | 113.00 | 2026-12-29 | 2996 | MR KISHAN SINGH | 672997956675 | 2,269.43 | AU email alert; dd-MMM-yyyy; UPI/DR/ref/merchant/N |
+| 32_au_email_upi_merchant.txt | AU Small Finance Bank | Email (cbsalerts@au.bank.in) | debit | 25.00 | 2026-12-29 | 2996 | NESCAFE RESTAURANT | 636304754769 | 2,194.43 | Merchant at end of UPI segment, no trailing suffix |
+| 33_au_email_upi_bank_suffix.txt | AU Small Finance Bank | Email (cbsalerts@au.bank.in) | debit | 529.00 | 2026-12-29 | 2996 | Bilinkit | 636305910967 | 1,665.43 | Merchant followed by bank/suffix segments |
 
 Amounts and balances are shown with Indian digit grouping where the alert itself uses
 it. Dates in this table are ISO (YYYY-MM-DD) regardless of the alert's own format.

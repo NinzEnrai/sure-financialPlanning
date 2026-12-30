@@ -42,7 +42,7 @@ module BankStatement
       class << self
         def display_name = "AU Small Finance Bank"
         def bank_key = "au"
-        def senders = [ /aubank/i, /au\s*small\s*finance/i ]
+        def senders = [ /aubank/i, /au\s*small\s*finance/i, /au\.bank\.in/i ]
         def text_patterns = [ /AU Small Finance Bank/i ]
 
         # AU prints separate debit and credit columns and an Indian-format

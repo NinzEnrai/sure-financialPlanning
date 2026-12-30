@@ -214,7 +214,7 @@ bank's likely domain. For ingestion, allow the **domain** and verify authenticat
 | IndusInd Bank | Likely `alerts@indusind.com` | `indusind.com` | Unverified local part; IndusAlerts email is self-serve per the setup guide. |
 | Federal Bank | Likely `alerts@federalbank.co.in` / `federal.bank.in` | `federalbank.co.in`, `federal.bank.in` | Unverified local part; FedAlerts email exists on request. Also carries Jupiter/Fi. |
 | RBL Bank | Likely `alerts@rblbank.com` | `rblbank.com` | Unverified local part; email alerts self-serve. |
-| AU Small Finance Bank | Likely `alerts@aubank.in` | `aubank.in` | Unverified. |
+| AU Small Finance Bank | `cbsalerts@au.bank.in` (transaction debit alerts) | `au.bank.in` | Verified from the owner's inbox on 2026-12-29; real alerts use short date, `AU A/C X2996` and `UPI/DR/<ref>/<merchant>`. |
 | HSBC India | `hsbc@mail.hsbc.co.in` (card transactions); statements from `creditcardstatement@mail.hsbc.co.in` | `mail.hsbc.co.in` | Verified: real-inbox-tuned parser. Ignore the statement sender for per-transaction alerts. |
 | Standard Chartered India | Likely `alerts@sc.com` | `sc.com` | Unverified local part. |
 | DBS Bank India | Likely `alerts@dbs.com` / `dbs.co.in` | `dbs.com` (India site lives under dbs.com/in) | Unverified. |
@@ -672,6 +672,22 @@ Bal INR 8,500.00
 ```
 
 **Quirks:** `Dr INR` / `Cr INR` abbreviations; plain `Bal`. Fixture: 24.
+
+Email alert (verified 2026-12-29):
+
+```
+From: AU Small Finance Bank <cbsalerts@au.bank.in>
+Subject: Transaction debit alert
+
+Dear Customer, Your AU A/C X2996 has been debited by INR 113.00 on 29-DEC-2026
+towards UPI/DR/672997956675/MR KISHAN SINGH/N. Available Balance: INR 2,269.43
+```
+
+The sender domain is `au.bank.in`. The date is `dd-MMM-yyyy`; the UPI segment
+carries the 12-digit reference after `UPI/DR/`, followed by the merchant name.
+Some merchant strings have extra bank/suffix segments (for example
+`.../Bilinkit/HDFC/50200`), so the parser takes the first name after the
+reference. Fixtures: 31–33.
 
 ### 4.16 HSBC India
 

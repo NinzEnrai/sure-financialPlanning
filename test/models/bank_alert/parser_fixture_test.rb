@@ -99,6 +99,37 @@ class BankAlert::ParserFixtureTest < ActiveSupport::TestCase
     assert_equal "merchant@okaxis", parsed.payee
   end
 
+  test "parses an AU email UPI debit sent by cbsalerts" do
+    parsed = parse_fixture("31_au_email_upi_debit.txt")
+
+    assert_equal "au", parsed.bank_key
+    assert_equal "debit", parsed.direction
+    assert_equal BigDecimal("113"), parsed.amount
+    assert_equal Date.new(2026, 12, 29), parsed.occurred_on
+    assert_equal "2996", parsed.account_last4
+    assert_equal "MR KISHAN SINGH", parsed.payee
+    assert_equal "672997956675", parsed.reference
+    assert_equal BigDecimal("2269.43"), parsed.balance_after
+  end
+
+  test "parses an AU email merchant without a trailing UPI segment" do
+    parsed = parse_fixture("32_au_email_upi_merchant.txt")
+
+    assert_equal "au", parsed.bank_key
+    assert_equal BigDecimal("25"), parsed.amount
+    assert_equal "NESCAFE RESTAURANT", parsed.payee
+  end
+
+  test "parses an AU email merchant before the bank suffix" do
+    parsed = parse_fixture("33_au_email_upi_bank_suffix.txt")
+
+    assert_equal "au", parsed.bank_key
+    assert_equal BigDecimal("529"), parsed.amount
+    assert_equal "Bilinkit", parsed.payee
+    assert_equal "636305910967", parsed.reference
+    assert_equal BigDecimal("1665.43"), parsed.balance_after
+  end
+
   test "parses an HSBC card email with a month-name date" do
     parsed = parse_fixture("25_hsbc_email_card.txt")
 

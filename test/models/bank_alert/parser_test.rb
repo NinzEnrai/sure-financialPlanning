@@ -20,6 +20,15 @@ class BankAlert::ParserTest < ActiveSupport::TestCase
     assert_equal "INR", parsed.currency
   end
 
+  test "identifies AU from the cbsalerts sender domain without an AU body prefix" do
+    parsed = parse(
+      "Your A/C X1234 has been debited by INR 10.00 on 29-12-2026. Available Balance: INR 50.00",
+      sender: "cbsalerts@au.bank.in"
+    )
+
+    assert_equal "au", parsed.bank_key
+  end
+
   test "keeps an overdraft balance negative" do
     parsed = parse(
       "Rs. 1,250.00 has been debited from your A/c XX1234 on 28-11-26 to swiggy@ybl. Avl Bal: Rs. -2,48,750.00",
