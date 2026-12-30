@@ -8,9 +8,9 @@ Last updated: 2026-12-30 (Asia/Kolkata)
 - Branch: `main`, pushed to `origin/main`; latest commit before this
   optimization/fix pass was `f22c72362`. This pass is at the tip; check
   `git log -1`.
-- Last full Rails suite: **14,967 runs, 94,867 assertions, 0 failures, 0 errors,
+ - Last full Rails suite: **14,984 runs, 94,940 assertions, 0 failures, 0 errors,
   38 skips**. The previous year-end German date-test failure is fixed.
-- Latest integrated targeted unit tests: **219 runs, 912 assertions, 0 failures**.
+ - Latest integrated targeted unit tests: **589 runs, 2,812 assertions, 0 failures**.
 - Latest dashboard/mobile system tests: **14 runs, 62 assertions, 0 failures**.
 - Brakeman after the lazy-chart allow-list fix: **0 security warnings**.
   RuboCop on changed files and ERB lint on touched templates: clean.
@@ -80,8 +80,26 @@ Last updated: 2026-12-30 (Asia/Kolkata)
   and redirects with an error instead of a 500.
 - **Year-end date test:** test expectation now uses the year-aware short format
   matching `BillsHelper#bills_upcoming_date`.
-- **Sidebar cache key:** reuses request-memoized `Current.account_share_version`
-  instead of repeating the AccountShare COUNT/MAX query.
+ - **Sidebar cache key:** reuses request-memoized `Current.account_share_version`
+   instead of repeating the AccountShare COUNT/MAX query.
+
+### Second parallel pass (same day)
+
+- **Transactions:** Upcoming tab lazy-loads through the upcoming endpoint
+  (page average 399.5 -> 283.0 ms).
+- **Bills:** recurrence rules/accounts eager-loaded (overview 85 -> 56 queries,
+  all-bills 71 -> 41, settings 14 -> 9).
+- **Sidebar:** account-group bodies rendered once and reused (32.5 -> 26.2 ms;
+  group partials 20.5 -> 11.3 ms).
+- **Reports:** net-worth, multi-month trends, and preview spending deferred
+  into Turbo frames; frame preview gating and full-page category links fixed.
+- **Dashboard:** outflows-donut data and balance-sheet classification groups no
+  longer built on first response (warm 161 -> 96 ms; cold 489 -> 345 ms).
+- **Statement parser:** single signed Amount column plus separate Dr/Cr column
+  supported; zero-row tables logged.
+- **AU mapping fix:** read-only exact last-4 no longer falls through to a
+  writable last-3 mapping.
+- **Upcoming gate:** endpoint returns 404 when recurring transactions are off.
 
 ### Verification gaps / next focus
 

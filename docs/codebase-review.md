@@ -47,7 +47,7 @@ Tests add another layer: the largest single test is
   trailing-newline issues.
 - Brakeman: **0 security warnings**, 0 errors, 9 ignored warnings.
 - ERB lint: clean on the touched templates.
-- Full Rails suite: **14,967 runs, 94,867 assertions, 0 failures**.
+- Full Rails suite: **14,984 runs, 94,940 assertions, 0 failures**.
 
 ## Performance baseline
 
@@ -166,3 +166,24 @@ transactions p95 **under 300 ms**, with a query ceiling near 60.
 4. Refactor provider controllers onto shared lifecycle code, measuring test
    coverage before and after.
 5. Decide whether to delete the disabled SMS path.
+
+## Second optimization pass (2026-12-30)
+
+Parallel agents profiled and improved several more pages. Measurements are local
+test-environment samples, not production percentiles.
+
+| Area | Change | Measured effect |
+| --- | --- | --- |
+| Dashboard | Deferred outflows-donut data and balance-sheet classification groups from first response | Warm median **161 → 96 ms**; cold **489 → 345 ms**; with cashflow sankey hidden, **50 → 39 queries** |
+| Sidebar | Render each account-group body once and reuse it in the classification and all panels | Sidebar **32.5 → 26.2 ms**; group partials **20.5 → 11.3 ms**; group renders 18 → 9 |
+| Transactions | Lazy-load the hidden Upcoming tab through the upcoming endpoint | Page average **399.5 → 283.0 ms**; queries 85.5 → 84.0 |
+| Bills | Eager-load recurrence rules and accounts the rows were fetching one by one | Overview **85 → 56 queries**; all-bills **71 → 41**; settings **14 → 9** |
+| Reports | Defer net-worth, multi-month trends, and preview spending sections behind Turbo frames | Initial response skips net-worth metrics (31 SQL in the synthetic profile), multi-month trends totals, and preview baseline queries; frame requests run the deferred section |
+
+Also fixed:
+
+- Read-only exact AU last-4 mappings no longer fall through to a writable last-3 mapping.
+- Bank statement tables with a single signed Amount column (and a separate Dr/Cr indicator) are parsed.
+- Zero-row detected statement tables emit a DebugLogEntry.
+- Report preview frame requests enforce preview gating; spending changes links escape the Turbo frame.
+- The transactions upcoming endpoint respects the family recurring-transactions-off setting.

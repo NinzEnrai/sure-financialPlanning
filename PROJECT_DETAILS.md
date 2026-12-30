@@ -17,6 +17,7 @@ logs, kept because the mistakes in them were expensive to rediscover.
 | §23 | Current state, the tax phase plan, owner actions | **Start here** |
 | §46 | Current state as of 2026-12-30: mobile/ADHD roadmap, performance, AU email and PDF import | Reference |
 | §47 | Latest 2026-12-30 optimization and bug-fix pass | **Start here** |
+| §48 | 2026-12-30 second parallel optimization pass: reports, bills, sidebar, transactions | **Start here** |
 | H1 | Log: 2026-10-25 — wealth graph fix, INR formatting half-wired | History |
 | H2 | Log: 2026-10-25 later — INR complete, price providers wired | History |
 | H3 | Log: 2026-10-26 — production Zerodha bring-up, six bugs | History |
@@ -1834,3 +1835,49 @@ opportunities: `docs/codebase-review.md`.
 - Dashboard/mobile system tests: 14 runs, 62 assertions, 0 failures.
 - RuboCop on changed files and ERB lint on touched templates: clean.
 - Brakeman: 0 warnings.
+
+# 48. Second parallel optimization pass (2026-12-30)
+
+Four parallel teams plus a bug reviewer worked on disjoint files. Full Rails
+suite at the integrated tip: **14,984 runs, 94,940 assertions, 0 failures,
+0 errors, 38 skips**. Brakeman: **0 warnings**. RuboCop and ERB lint clean.
+
+## 48.1 Performance
+
+- **Transactions:** the hidden Upcoming tab is lazy-loaded via the upcoming
+  endpoint; measured page average **399.5 -> 283.0 ms**, queries 85.5 -> 84.0.
+- **Bills:** eager-load recurrence rules/accounts. Overview **85 -> 56 queries**,
+  all-bills **71 -> 41**, recurring settings **14 -> 9**.
+- **Sidebar:** each account-group body renders once and is reused in the
+  classification and all panels. Sidebar **32.5 -> 26.2 ms**, group partials
+  **20.5 -> 11.3 ms**, group renders 18 -> 9; normalized DOM equivalent.
+- **Reports:** net-worth, multi-month trends, and preview spending sections
+  load through Turbo frames. Initial response skips net-worth metrics (31 SQL
+  in the synthetic profile), multi-month trend totals, and preview baseline
+  queries.
+- **Dashboard:** deferred outflows-donut data and balance-sheet classification
+  groups from first response. Warm median **161 -> 96 ms**, cold **489 -> 345 ms**;
+  with the cashflow sankey hidden, **50 -> 39 queries**.
+
+## 48.2 Bugs fixed
+
+- Exact read-only last-4 AU mapping no longer falls through to a writable
+  last-3 mapping; last-3 fallback requires uniqueness across all mappings.
+- Statement tables with a single signed Amount column and a separate Dr/Cr
+  indicator are supported; zero-row detected tables emit DebugLogEntry.
+- Oversized auto-published statements return to the import with an error.
+- Report category links inside lazy frames navigate to the full page.
+- Report preview section frame requests enforce preview gating.
+- The transactions upcoming endpoint returns 404 when recurring transactions
+  are disabled.
+- German year-end due-date test uses year-aware formatting.
+
+## 48.3 Verification notes
+
+- Full Rails suite at integrated tip: **14,984 runs, 94,940 assertions,
+  0 failures, 0 errors, 38 skips**.
+- Integrated targeted unit run: **589 runs, 2,812 assertions, 0 failures**.
+- Each page lane ran its own targeted controller/helper/system tests; see
+  docs/codebase-review.md and the commit history.
+- A transient system-test tooltip flake in the spending-vs-normal test passed
+  on immediate rerun; the report-changes link test was added and passes.
