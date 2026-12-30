@@ -22,6 +22,18 @@ class PagesController < ApplicationController
     "balance_sheet"      => { col_span: "single", grow: false, min_height: 0, width_toggle: true }
   }.freeze
 
+  # Cards whose data and markup are deferred behind a lazy Turbo frame on
+  # every viewport. The dashboard renders their headers first; each frame asks
+  # #section for the card when it enters the viewport.
+  LAZY_DASHBOARD_SECTIONS = %w[
+    investment_summary
+    net_worth_chart
+    balance_sheet
+    money_flow
+    spending_trend
+    outflows_donut
+  ].freeze
+
   # Number of consecutive months (ending at the selected month) shown as
   # bars in the "money_flow" dashboard widget.
   MONEY_FLOW_CHART_MONTHS = 6
@@ -63,19 +75,17 @@ class PagesController < ApplicationController
     @breadcrumbs = [ [ t("breadcrumbs.home"), root_path ], [ t("breadcrumbs.dashboard"), nil ] ]
   end
 
-  # Renders one dashboard card for the lazy mobile frames. Desktop keeps the
-  # eager render; phones load only the cards inside the viewport.
+  # Renders one dashboard card for the lazy frames. The dashboard sends only
+  # the card headers; each card's data and partial render when its frame
+  # enters the viewport.
   def section
-    @balance_sheet = Current.family.balance_sheet
-    @investment_statement = Current.family.investment_statement
-    @accounts = Current.user.accessible_accounts.visible.with_attached_logo
-    @dashboard_view_params = dashboard_view_params
-
-    builder = dashboard_section_builders[params[:section_key]]
+    section_key = params[:section_key]
+    builder = dashboard_section_builders[section_key]
     return head :not_found unless builder
 
+    load_dashboard_section_context(section_key)
     @section = builder.call
-    return head :not_found unless @section[:visible]
+    return head :not_found unless @section && @section[:visible]
 
     render :section, layout: false
   end
@@ -200,14 +210,12 @@ class PagesController < ApplicationController
             collapsible: true
           }
         },
-        "money_flow" => -> {
-          accounts = dashboard_income_statement.eligible_accounts
-          {
-            key: "money_flow",
-            title: "pages.dashboard.money_flow.title",
-            partial: "pages/dashboard/money_flow",
-            layout: section_layout("money_flow"),
-            locals: {
+        "money_flow" => ->(defer_data: false) do
+          layout = section_layout("money_flow")
+          locals = {}
+          unless defer_data
+            accounts = dashboard_income_statement.eligible_accounts
+            locals = {
               money_flow_data: build_money_flow_data(dashboard_income_statement, money_flow_month_param, money_flow_account_ids_param(accounts)),
               accounts: accounts,
               # TransactionsController's default (account_ids absent) scopes
@@ -215,72 +223,93 @@ class PagesController < ApplicationController
               # know when the drill-down links can safely omit account_ids.
               accessible_account_ids: Current.user.accessible_accounts.pluck(:id).map(&:to_s),
               view_params: @dashboard_view_params,
-              col_span: section_layout("money_flow")[:col_span]
-            },
+              col_span: layout[:col_span]
+            }
+          end
+          {
+            key: "money_flow",
+            title: "pages.dashboard.money_flow.title",
+            partial: "pages/dashboard/money_flow",
+            layout: layout,
+            locals: locals,
             visible: @accounts.any?,
             collapsible: true
           }
-        },
-        "spending_trend" => -> {
+        end,
+        "spending_trend" => ->(defer_data: false) do
           {
             key: "spending_trend",
             title: "pages.dashboard.spending_trend.title",
             partial: "pages/dashboard/spending_trend",
             layout: section_layout("spending_trend"),
-            locals: {
+            locals: defer_data ? {} : {
               spending_trend_data: build_spending_trend_data(dashboard_income_statement, spending_trend_month_param, spending_trend_filter),
               view_params: @dashboard_view_params
             },
             visible: @accounts.any?,
             collapsible: true
           }
-        },
-        "outflows_donut" => -> {
+        end,
+        "outflows_donut" => ->(defer_data: false) do
           outflows_data = build_outflows_donut_data(dashboard_net_totals)
           {
             key: "outflows_donut",
             title: "pages.dashboard.outflows_donut.title",
             partial: "pages/dashboard/outflows_donut",
             layout: section_layout("outflows_donut"),
-            locals: { outflows_data: outflows_data, period: @period },
+            locals: defer_data ? {} : { outflows_data: outflows_data, period: @period },
             visible: @accounts.any? && outflows_data[:categories].present?,
             collapsible: true
           }
-        },
-        "investment_summary" => -> {
+        end,
+        "investment_summary" => ->(defer_data: false) do
           {
             key: "investment_summary",
             title: "pages.dashboard.investment_summary.title",
             partial: "pages/dashboard/investment_summary",
             layout: section_layout("investment_summary"),
-            locals: { investment_statement: @investment_statement, period: @period },
+            locals: defer_data ? {} : { investment_statement: @investment_statement, period: @period },
             visible: investment_summary_available?,
             collapsible: true
           }
-        },
-        "net_worth_chart" => -> {
+        end,
+        "net_worth_chart" => ->(defer_data: false) do
           {
             key: "net_worth_chart",
             title: "pages.dashboard.net_worth_chart.title",
             partial: "pages/dashboard/net_worth_chart",
             layout: section_layout("net_worth_chart"),
-            locals: { balance_sheet: @balance_sheet, period: @period },
+            locals: defer_data ? {} : { balance_sheet: @balance_sheet, period: @period },
             visible: @accounts.any?,
             collapsible: true
           }
-        },
-        "balance_sheet" => -> {
+        end,
+        "balance_sheet" => ->(defer_data: false) do
           {
             key: "balance_sheet",
             title: "pages.dashboard.balance_sheet.title",
             partial: "pages/dashboard/balance_sheet",
             layout: section_layout("balance_sheet"),
-            locals: { balance_sheet: @balance_sheet },
+            locals: defer_data ? {} : { balance_sheet: @balance_sheet },
             visible: @accounts.any?,
             collapsible: true
           }
-        }
+        end
       }
+    end
+
+    # Loads only the state the requested card's builder reads, so one lazy
+    # frame does not pay for another card's statements or filter resolution.
+    def load_dashboard_section_context(section_key)
+      @accounts = Current.user.accessible_accounts.visible.with_attached_logo unless section_key == "insights_feed"
+      @dashboard_view_params = dashboard_view_params if %w[money_flow spending_trend].include?(section_key)
+
+      case section_key
+      when "net_worth_chart", "balance_sheet"
+        @balance_sheet = Current.family.balance_sheet
+      when "investment_summary"
+        @investment_statement = Current.family.investment_statement
+      end
     end
 
     # Just enough for the hidden list, without running the widget's queries.
@@ -346,7 +375,13 @@ class PagesController < ApplicationController
       hidden_keys = Current.user.dashboard_hidden_sections
       builders = dashboard_section_builders
       sections = ordered_dashboard_section_keys.filter_map do |key|
-        hidden_keys.include?(key) ? hidden_dashboard_section(key) : builders.fetch(key).call
+        if hidden_keys.include?(key)
+          hidden_dashboard_section(key)
+        elsif LAZY_DASHBOARD_SECTIONS.include?(key)
+          builders.fetch(key).call(defer_data: true)
+        else
+          builders.fetch(key).call
+        end
       end
 
       # Returns [shown, hidden]. Sections with nothing to show are dropped

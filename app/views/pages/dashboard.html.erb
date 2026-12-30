@@ -271,7 +271,7 @@
           </div>
         </div>
         <div class="py-4" data-dashboard-section-target="content">
-          <% if lazy_mobile_dashboard_section?(section[:key]) %>
+          <% if lazy_dashboard_section?(section[:key]) %>
             <%= turbo_frame_tag "dashboard-section-#{section[:key]}",
                                 src: dashboard_section_path(section[:key], **@dashboard_view_params),
                                 loading: "lazy" do %>
