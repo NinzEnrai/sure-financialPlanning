@@ -1,0 +1,12 @@
+<%= turbo_frame_tag "reports_section_#{@section_key}" do %>
+  <% case @section_key %>
+  <% when "net_worth" %>
+    <%= render partial: "reports/net_worth_content", locals: { net_worth_metrics: @net_worth_metrics } %>
+  <% when "trends_insights" %>
+    <%= render partial: "reports/trends_insights_content", locals: { trends_data: @trends_data } %>
+  <% when "spending_vs_normal" %>
+    <% if @spending_comparison %>
+      <%= render partial: "reports/spending_vs_normal_content", locals: { comparison: @spending_comparison, start_date: @start_date, end_date: @end_date } %>
+    <% end %>
+  <% end %>
+<% end %>

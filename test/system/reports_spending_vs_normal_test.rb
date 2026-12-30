@@ -45,4 +45,13 @@ class ReportsSpendingVsNormalTest < ApplicationSystemTestCase
     page.go_back
     assert_selector "section[data-section-key='spending_vs_normal'][aria-grabbed='false']"
   end
+
+  test "a category link in the changes list opens its transactions as a full page" do
+    within "section[data-section-key='spending_vs_normal']" do
+      click_link "Treemap Coffee"
+    end
+
+    assert_current_path(/\/transactions\?/)
+    assert_includes URI.decode_www_form_component(current_url), "Treemap Coffee"
+  end
 end

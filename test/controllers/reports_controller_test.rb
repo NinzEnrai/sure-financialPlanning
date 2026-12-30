@@ -115,6 +115,10 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     get reports_path
     assert_select "section[data-section-key='spending_vs_normal']", count: 0
 
+    get reports_path(period_type: :monthly, section: "spending_vs_normal"),
+      headers: { "Turbo-Frame" => "reports_section_spending_vs_normal" }
+    assert_response :not_found
+
     @user.update!(preferences: @user.preferences.merge("preview_features_enabled" => true))
     # The treemap only draws spending inside the period, which for the current
     # month runs up to today; fixture transactions are dated a few days ago, so
@@ -123,6 +127,14 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     get reports_path
     assert_response :ok
     assert_select "section[data-section-key='spending_vs_normal']" do
+      assert_select "turbo-frame#reports_section_spending_vs_normal[src*=?]", "section=spending_vs_normal"
+      assert_select "[data-controller='spending-treemap']", count: 0
+    end
+
+    get reports_path(period_type: :monthly, section: "spending_vs_normal"),
+      headers: { "Turbo-Frame" => "reports_section_spending_vs_normal" }
+    assert_response :ok
+    assert_select "turbo-frame#reports_section_spending_vs_normal" do
       assert_select "[data-controller='spending-treemap']"
     end
   end
@@ -135,10 +147,65 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     own_first = 100.days.ago.to_date
     create_transaction(account: accounts(:depository), date: own_first, amount: 10)
 
-    get reports_path
+    get reports_path(period_type: :monthly, section: "spending_vs_normal"),
+      headers: { "Turbo-Frame" => "reports_section_spending_vs_normal" }
+    assert_response :ok
 
     baseline = controller.instance_variable_get(:@spending_comparison).baseline_period
     assert_equal own_first, baseline.start_date
+  end
+
+  test "index defers net worth and renders it from its frame" do
+    get reports_path
+    assert_response :ok
+    assert_nil controller.instance_variable_get(:@net_worth_metrics)
+    assert_select "section[data-section-key='net_worth'] turbo-frame#reports_section_net_worth[src*=?]", "section=net_worth"
+    assert_select "section[data-section-key='net_worth'] [data-controller='net-worth-chart']", count: 0
+
+    get reports_path(period_type: :monthly, section: "net_worth"),
+      headers: { "Turbo-Frame" => "reports_section_net_worth" }
+    assert_response :ok
+    assert_not_nil controller.instance_variable_get(:@net_worth_metrics)
+    assert_select "turbo-frame#reports_section_net_worth p", text: I18n.t("reports.net_worth.current_net_worth")
+  end
+
+  test "multi-month trends load from their frame while a single month renders inline" do
+    get reports_path(period_type: :monthly)
+    assert_response :ok
+    assert_not_nil controller.instance_variable_get(:@trends_data)
+    assert_select "section[data-section-key='trends_insights'] thead th", text: I18n.t("reports.trends.month")
+    assert_select "turbo-frame#reports_section_trends_insights", count: 0
+
+    get reports_path(period_type: :ytd)
+    assert_response :ok
+    assert_nil controller.instance_variable_get(:@trends_data)
+    assert_select "section[data-section-key='trends_insights'] turbo-frame#reports_section_trends_insights[src*=?]", "section=trends_insights"
+    assert_select "section[data-section-key='trends_insights'] thead", count: 0
+
+    frame_src = css_select("section[data-section-key='trends_insights'] turbo-frame#reports_section_trends_insights").first["src"]
+    get frame_src, headers: { "Turbo-Frame" => "reports_section_trends_insights" }
+    assert_response :ok
+    assert_not_nil controller.instance_variable_get(:@trends_data)
+    assert_select "turbo-frame#reports_section_trends_insights thead th", text: I18n.t("reports.trends.month")
+  end
+
+  test "collapsed report sections load their frames lazily" do
+    @user.update!(preferences: (@user.preferences || {}).merge("reports_collapsed_sections" => { "net_worth" => true }))
+    get reports_path
+    assert_response :ok
+    assert_select "turbo-frame#reports_section_net_worth[loading='lazy']"
+    assert_select "turbo-frame#reports_section_trends_insights[loading='lazy']", count: 0
+  end
+
+  test "print renders deferred sections inline" do
+    @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true))
+    get print_reports_path(period_type: :ytd)
+    assert_response :ok
+    assert_not_nil controller.instance_variable_get(:@net_worth_metrics)
+    assert_not_nil controller.instance_variable_get(:@trends_data)
+    assert_select "turbo-frame#reports_section_net_worth", count: 0
+    assert_select "h2", text: I18n.t("reports.print.net_worth.title")
+    assert_select "h2", text: I18n.t("reports.print.trends.title")
   end
 
   # The desktop app clones these into the tray when a download such as the CSV
@@ -290,8 +357,8 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :ok
     assert_equal I18n.t("reports.invalid_date_range"), flash[:alert]
-    assert_includes @response.body, end_date.strftime("%b %Y")
-    assert_includes @response.body, start_date.strftime("%b %Y")
+    assert_select "input[name='start_date'][value=?]", end_date.to_s
+    assert_select "input[name='end_date'][value=?]", start_date.to_s
   end
 
   test "spending patterns returns data when expense transactions exist" do

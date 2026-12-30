@@ -1,13 +1,27 @@
 class ReportsController < ApplicationController
   include Periodable
 
+  # Sections whose data and markup load from their own Turbo frame request.
+  # The index renders the header, summary and section shells without building
+  # these; each frame asks the index for one section's content. Net worth fans
+  # out into per-account-group series, a multi-month period runs one totals
+  # query per month for its trends table, and the preview spending comparison
+  # runs a year of baselines. Collapsed sections load lazily, so a hidden
+  # section does not fetch until it is expanded.
+  FRAME_SECTIONS = %w[net_worth trends_insights spending_vs_normal].freeze
+
   # Allow API key authentication for exports (for Google Sheets integration)
   # Note: We run authentication_for_export which handles both session and API key auth
   skip_authentication only: :export_transactions
   before_action :authenticate_for_export, only: :export_transactions
 
   def index
-    setup_report_data(show_flash: true)
+    if turbo_frame_request? && FRAME_SECTIONS.include?(params[:section])
+      render_framed_section(params[:section])
+      return
+    end
+
+    setup_report_data(show_flash: true, lazy: true)
 
     # Build reports sections for collapsible/reorderable UI
     @reports_sections = build_reports_sections
@@ -97,16 +111,9 @@ class ReportsController < ApplicationController
   end
 
   private
-    def setup_report_data(show_flash: false)
-      @period_type = params[:period_type]&.to_sym || :monthly
-      @start_date = parse_date_param(:start_date) || default_start_date
-      @end_date = parse_date_param(:end_date) || default_end_date
+    def setup_report_data(show_flash: false, lazy: false)
+      setup_report_period(show_flash: show_flash)
 
-      # Validate and fix date range if end_date is before start_date
-      validate_and_fix_date_range(show_flash: show_flash)
-
-      # Build the period
-      @period = Period.custom(start_date: @start_date, end_date: @end_date)
       @previous_period = build_previous_period
 
       # Get aggregated data
@@ -121,19 +128,17 @@ class ReportsController < ApplicationController
       @summary_metrics = build_summary_metrics
 
       # Build trend data (last 6 months)
-      @trends_data = build_trends_data(income_statement: @income_statement)
+      @trends_data_lazy = lazy && trends_span_multiple_months?
+      @trends_data = build_trends_data(income_statement: @income_statement) unless @trends_data_lazy
 
       # Net worth metrics
-      @net_worth_metrics = build_net_worth_metrics
+      @net_worth_metrics = build_net_worth_metrics unless lazy
 
       # Transactions breakdown
       @transactions = build_transactions_breakdown
 
       # Investment metrics
       @investment_metrics = build_investment_metrics
-
-      # Spending vs normal (preview): this period against the year before it
-      @spending_comparison = build_spending_comparison
 
       # Investment flows (contributions/withdrawals)
       @investment_flows = InvestmentFlowStatement.new(Current.family, user: Current.user).period_totals(period: @period)
@@ -143,6 +148,44 @@ class ReportsController < ApplicationController
 
       # Build navigation links for period switching
       @nav = build_period_navigation
+    end
+
+    def setup_report_period(show_flash: false)
+      @period_type = params[:period_type]&.to_sym || :monthly
+      @start_date = parse_date_param(:start_date) || default_start_date
+      @end_date = parse_date_param(:end_date) || default_end_date
+
+      # Validate and fix date range if end_date is before start_date
+      validate_and_fix_date_range(show_flash: show_flash)
+
+      # Build the period
+      @period = Period.custom(start_date: @start_date, end_date: @end_date)
+    end
+
+    def trends_span_multiple_months?
+      @start_date.beginning_of_month != @end_date.beginning_of_month
+    end
+
+    # Renders the content for one deferred section frame. Only the data that
+    # section needs is built, so the frame request does not pay for the rest of
+    # the report.
+    def render_framed_section(section_key)
+      return head :not_found if section_key == "spending_vs_normal" && !preview_features_enabled?
+
+      setup_report_period
+      @income_statement = Current.family.income_statement(user: Current.user)
+      @section_key = section_key
+
+      case section_key
+      when "net_worth"
+        @net_worth_metrics = build_net_worth_metrics
+      when "trends_insights"
+        @trends_data = build_trends_data(income_statement: @income_statement)
+      when "spending_vs_normal"
+        @spending_comparison = build_spending_comparison
+      end
+
+      render :section, layout: false
     end
 
     def preferences_params
@@ -159,7 +202,7 @@ class ReportsController < ApplicationController
           key: "net_worth",
           title: "reports.net_worth.title",
           partial: "reports/net_worth",
-          locals: { net_worth_metrics: @net_worth_metrics },
+          locals: { start_date: @start_date, end_date: @end_date },
           visible: accessible_accounts.any?,
           collapsible: true
         },
@@ -167,7 +210,11 @@ class ReportsController < ApplicationController
           key: "trends_insights",
           title: "reports.trends.title",
           partial: "reports/trends_insights",
-          locals: { trends_data: @trends_data },
+          locals: {
+            trends_data: @trends_data_lazy ? nil : @trends_data,
+            start_date: @start_date,
+            end_date: @end_date
+          },
           visible: @has_accounts,
           collapsible: true
         },
@@ -175,8 +222,8 @@ class ReportsController < ApplicationController
           key: "spending_vs_normal",
           title: "reports.spending_vs_normal.title",
           partial: "reports/spending_vs_normal",
-          locals: { comparison: @spending_comparison, start_date: @start_date, end_date: @end_date },
-          visible: @has_accounts && @spending_comparison.present?,
+          locals: { start_date: @start_date, end_date: @end_date },
+          visible: @has_accounts && preview_features_enabled?,
           collapsible: true,
           preview: true
         },
