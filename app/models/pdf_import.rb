@@ -172,6 +172,8 @@ class PdfImport < Import
         statement.link_to_account!(account) if statement.account_id != account.id
       end
 
+      remember_bank_mapping!
+
       next true if previous_account_id == account.id
 
       # Matching is per-account, so anything reconciled against the old account
@@ -215,6 +217,38 @@ class PdfImport < Import
       reload.with_lock { update!(status: :pending) }
       false
     end
+  end
+
+  # Try the deterministic bank-layout parser before spending an AI call. AU
+  # statements include the account's last four digits in the header, so a
+  # previously mapped account can be assigned here and the rows published
+  # without the owner re-entering the same setup.
+  def process_offline
+    return false if rows_count.positive? || complete? || importing?
+
+    parsed = parse_statement_offline
+    return false unless parsed
+
+    update!(
+      document_type: "bank_statement",
+      extracted_data: {
+        "document_type" => "bank_statement",
+        "bank_key" => parsed[:bank_key],
+        "account_last4" => parsed[:account_last4],
+        "transactions" => parsed[:transactions]
+      },
+      ai_summary: "#{parsed[:bank]} statement parsed offline"
+    )
+
+    mapped = mapped_account_for(parsed)
+    if account.nil? && mapped
+      assign_account!(mapped)
+    else
+      generate_rows_from_extracted_data
+      sync_mappings
+      refresh_status_after_regeneration!
+    end
+    true
   end
 
   def process_with_ai
@@ -468,6 +502,44 @@ class PdfImport < Import
   end
 
   private
+
+    def parse_statement_offline
+      BankStatement::OfflineParser.parse(pdf_content_for_processing, password: pdf_password)
+    rescue StandardError => error
+      Rails.logger.warn("Offline statement parse skipped for PdfImport #{id}: #{error.class}: #{error.message}")
+      nil
+    end
+
+    def mapped_account_for(parsed)
+      return nil if parsed[:bank_key].blank?
+
+      mappings = family.bank_alert_account_mappings.where(bank_key: parsed[:bank_key])
+
+      if parsed[:account_last4].present?
+        mapping = mappings.find_by(account_last4: parsed[:account_last4])
+        return mapping.account if mapping
+      end
+
+      return nil if parsed[:account_last3].blank?
+
+      matches = mappings.select { |mapping| mapping.account_last4.end_with?(parsed[:account_last3]) }
+      matches.first.account if matches.one?
+    end
+
+    # Remember the account selected for a parsed statement so the next AU PDF
+    # can be assigned and imported without another prompt.
+    def remember_bank_mapping!
+      bank_key = extracted_data&.dig("bank_key")
+      account_last4 = extracted_data&.dig("account_last4")
+      return if bank_key.blank? || account_last4.blank?
+
+      mapping = family.bank_alert_account_mappings.find_or_initialize_by(
+        bank_key: bank_key,
+        account_last4: account_last4
+      )
+      mapping.account = account
+      mapping.save!
+    end
 
     # A statement's posting date routinely differs by a day or two from the date
     # a provider recorded for the same transaction, so matching allows a small

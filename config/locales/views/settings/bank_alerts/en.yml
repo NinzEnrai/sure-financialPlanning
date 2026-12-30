@@ -65,6 +65,13 @@ en:
         never_checked: Not checked yet
         last_alert: Last alert received
         last_error: Last error
+        offline_parse_title: Parse a statement offline
+        offline_parse_subtitle: Upload an AU statement PDF. No AI is used, and duplicate transactions are skipped.
+        offline_parse_description: The app reads the statement on this server, matches it to your AU account, and imports only transactions that are not already on file.
+        offline_parse_choose: Choose AU statement PDF
+        offline_parse_hint: PDF only. It is parsed locally, not sent to an AI provider.
+        offline_parse_button: Choose PDF
+        offline_parse_mapping_note: If no Bank account mapping exists yet, choose the Sure account once after upload; the app remembers it for next time.
         mappings_title: Bank accounts
         mappings_subtitle: "Teach the importer which Sure account an alert's last four digits belong to. Alerts for a mapped account import automatically."
         no_mappings: No mappings yet. Assign an unmatched alert below, or add one here.

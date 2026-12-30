@@ -241,8 +241,24 @@ class ImportsController < ApplicationController
       return redirect_to new_import_path, alert: t("imports.create.pdf_too_large", max_size: Import::MAX_PDF_SIZE / 1.megabyte) if file.size > Import::MAX_PDF_SIZE
 
       pdf_import = PdfImport.create_from_upload!(family: Current.family, file: file, user: Current.user)
-      pdf_import.process_with_ai_later
-      redirect_to import_path(pdf_import), notice: t("imports.create.pdf_processing")
+
+      if pdf_import.rows_count.positive? || pdf_import.complete? || pdf_import.importing?
+        redirect_to import_path(pdf_import), notice: t("imports.create.pdf_existing")
+      elsif pdf_import.process_offline
+        pdf_import.reload
+        if pdf_import.publishable?
+          pdf_import.publish_later
+          notice = t("imports.create.pdf_auto_importing")
+        elsif pdf_import.rows_count.zero? && pdf_import.reconciled_anything?
+          notice = t("imports.create.pdf_all_duplicates")
+        else
+          notice = t("imports.create.pdf_ready")
+        end
+        redirect_to import_path(pdf_import), notice: notice
+      else
+        pdf_import.process_with_ai_later
+        redirect_to import_path(pdf_import), notice: t("imports.create.pdf_processing")
+      end
     rescue AccountStatement::DuplicateUploadError
       redirect_to new_import_path, alert: t("imports.create.duplicate_pdf_unavailable")
     rescue AccountStatement::InvalidUploadError

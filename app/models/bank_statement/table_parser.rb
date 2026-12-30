@@ -51,18 +51,30 @@ module BankStatement
         columns
       end
 
-      # A row cell belongs to the column whose header starts at or just before
-      # it, and before the next column starts. This keeps a missing deposit cell
-      # from being read as the balance, and a merged date+narration cell from
-      # being read as the wrong amount column.
+      # A row cell belongs to the column whose header is nearest, within the
+      # midpoint boundaries between adjacent headers. Statement writers often
+      # centre a header label ("Description/ Narration") while the cell text is
+      # left-aligned, so the old "starts at or just before the header" rule
+      # dropped the whole description column. Nearest-header matching also
+      # keeps right-aligned amount cells out of their neighbour.
       def cell_for(row, x)
         return nil if x.nil?
 
-        next_x = @ordered_columns.values.select { |column_x| column_x > x }.min
-        cell = row.cells.find do |candidate|
-          candidate.x >= x - 3 && (next_x.nil? || candidate.x < next_x - 3)
-        end
-        cell&.text
+        headers = @ordered_columns.values
+        previous_x = headers.select { |column_x| column_x < x }.max
+        next_x = headers.select { |column_x| column_x > x }.min
+        lower = previous_x ? (previous_x + x) / 2.0 : -Float::INFINITY
+        upper = next_x ? (x + next_x) / 2.0 : Float::INFINITY
+        candidates = row.cells.select { |candidate| candidate.x >= lower && candidate.x < upper }
+        # A balance sits between the credit placeholder "-" and the real
+        # balance in several AU rows. Prefer a numeric cell over a bare dash
+        # when the header is exactly equidistant, otherwise the balance reads
+        # as zero.
+        candidates.min_by { |candidate| [ placeholder_cell?(candidate.text) ? 1 : 0, (candidate.x - x).abs ] }&.text
+      end
+
+      def placeholder_cell?(text)
+        text.to_s.strip.match?(/\A[-–—]\z/)
       end
 
       def build_transaction(row, columns, date)
@@ -89,7 +101,9 @@ module BankStatement
       # the transaction above them. Real statements repeat the column header on
       # every page and print "Closing Balance" at the end.
       def continuation?(row)
-        return false if row.cells.any? { |cell| cell.text.match?(/page\s+\d+|statement|closing balance|opening balance|\btotal\b|balance\s+[bc]\/f/i) }
+        return false if row.cells.any? do |cell|
+          cell.text.match?(/page\s+\d+|statement|closing balance|opening balance|\btotal\b|balance\s+[bc]\/f|\bemail\b|customer\s*care|@aubank\.in|auto generated|requires no signature|please review/i)
+        end
 
         row.cells.none? { |cell| parse_date(cell.text) }
       end

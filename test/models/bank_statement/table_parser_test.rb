@@ -87,6 +87,32 @@ class BankStatement::TableParserTest < ActiveSupport::TestCase
     assert_match aliases[:balance], "Closing Balance"
   end
 
+  test "reads AU centred description and balance cells when headers do not align" do
+    rows = [
+      row(600, [ [ 17, "Transaction Date" ], [ 103, "Value Date" ], [ 196, "Description/ Narration" ],
+                 [ 321, "Cheque/ Reference No." ], [ 425, "Debit (₹)" ], [ 481, "Credit (₹)" ], [ 535, "Balance (₹)" ] ]),
+      row(580, [ [ 27, "04 Dec 2026" ], [ 102, "04 Dec 2026" ],
+                 [ 165, "UPI/DR/633878114029/Bharti Airtel Limite" ], [ 320, "633878114029" ],
+                 [ 444, "337.41" ], [ 518, "-" ], [ 547, "30,582.78" ] ]),
+      row(570, [ [ 165, "d/HDFC/50200027864076/Airtel Broadb" ] ]),
+      row(560, [ [ 165, "and Bill Payment" ] ]),
+      row(540, [ [ 27, "29 Dec 2026" ], [ 102, "29 Dec 2026" ],
+                 [ 165, "UPI/DR/636305910967/Blinkit/HDFC/502" ], [ 320, "636305910967" ],
+                 [ 441, "529.00" ], [ 518, "-" ], [ 553, "1,665.43" ] ]),
+      row(520, [ [ 165, "00101375181/UPIIntent" ] ]),
+      row(500, [ [ 165, "Email customercare@aubank.in" ] ])
+    ]
+
+    transactions = BankStatement::TableParser.new(rows, format: BankStatement::Formats::AuSmallFinance).transactions
+
+    assert_equal 2, transactions.size
+    assert_equal "UPI/DR/633878114029/Bharti Airtel Limite d/HDFC/50200027864076/Airtel Broadb and Bill Payment", transactions.first.name
+    assert_equal BigDecimal("-337.41"), transactions.first.amount
+    assert_equal BigDecimal("30582.78"), transactions.first.balance
+    assert_equal BigDecimal("1665.43"), transactions.last.balance
+    refute_match(/Email customercare/, transactions.last.name)
+  end
+
   private
     def row(y, cells)
       Pdf::TextTable::Row.new(

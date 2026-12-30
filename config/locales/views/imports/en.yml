@@ -442,6 +442,8 @@ en:
       import_sure_description: Full-export .ndjson file
       import_file: Import document
       import_file_description: AI-powered analysis for PDFs and searchable file upload
+      import_pdf: Import bank statement (PDF)
+      import_pdf_description: AU and other supported statements are parsed locally; duplicates are skipped.
       requires_account: Import accounts first to unlock this option.
       resume: Resume %{type}
       sources: Sources
@@ -453,6 +455,10 @@ en:
       ndjson_uploaded: NDJSON file uploaded successfully.
       pdf_too_large: PDF file is too large. Maximum size is %{max_size}MB.
       pdf_processing: Your PDF is being processed. You will receive an email when analysis is complete.
+      pdf_auto_importing: Statement parsed. Transactions are being imported and duplicates are skipped.
+      pdf_all_duplicates: Every transaction on this statement was already recorded. Nothing new was imported.
+      pdf_ready: Statement parsed. Review the transactions to finish the import.
+      pdf_existing: This statement was already imported. Existing transactions are unchanged.
       invalid_pdf: The uploaded file is not a valid PDF.
       missing_upload: We didn't receive your file. Please try uploading it again.
       duplicate_pdf_unavailable: This PDF is already stored as a statement you cannot access.

@@ -156,6 +156,35 @@
                 <%= render "shared/ruler" %>
               </li>
             <% end %>
+
+            <% if (params[:type].nil? || params[:type] == "PdfImport") && !Current.user&.guest? %>
+              <li>
+                <%= styled_form_with url: imports_path, scope: :import, multipart: true, class: "w-full", data: { turbo_frame: "_top" } do |form| %>
+                  <%= form.hidden_field :type, value: "PdfImport" %>
+                  <label class="flex items-center justify-between p-4 group cursor-pointer w-full">
+                    <div class="flex items-center gap-2">
+                      <div class="bg-container-inset rounded-md w-8 h-8 flex items-center justify-center">
+                        <span class="text-secondary">
+                          <%= icon("file-text", color: "current") %>
+                        </span>
+                      </div>
+                      <div class="text-left">
+                        <span class="text-sm text-primary group-hover:text-secondary block">
+                          <%= t(".import_pdf") %>
+                        </span>
+                        <span class="text-xs text-secondary">
+                          <%= t(".import_pdf_description") %>
+                        </span>
+                      </div>
+                    </div>
+                    <%= icon("chevron-right") %>
+                    <%= form.file_field :import_file, accept: "application/pdf", class: "hidden", onchange: "this.form.requestSubmit()" %>
+                  </label>
+                <% end %>
+
+                <%= render "shared/ruler" %>
+              </li>
+            <% end %>
           </ul>
         </div>
       <% end %>

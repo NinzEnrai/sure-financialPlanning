@@ -298,7 +298,84 @@ class PdfImportTest < ActiveSupport::TestCase
     assert import.errors[:account_statement].present?
   end
 
+  test "process_offline parses an AU statement and assigns a mapped account" do
+    family = @import.family
+    account = accounts(:depository)
+    family.bank_alert_account_mappings.create!(bank_key: "au", account_last4: "9012", account: account)
+    import = PdfImport.create_from_upload!(
+      family: family,
+      file: uploaded_file(filename: "au_statement.pdf", content_type: "application/pdf", content: synthetic_au_statement),
+      user: users(:family_admin)
+    )
+
+    assert import.process_offline
+
+    import.reload
+    assert_equal account, import.account
+    assert_equal "bank_statement", import.document_type
+    assert_equal 2, import.rows_count
+    assert_equal "AU Small Finance Bank statement parsed offline", import.ai_summary
+    assert import.publishable?
+  end
+
+  test "assigning an offline AU statement remembers the account mapping" do
+    import = PdfImport.create_from_upload!(
+      family: @import.family,
+      file: uploaded_file(filename: "au_statement.pdf", content_type: "application/pdf", content: synthetic_au_statement),
+      user: users(:family_admin)
+    )
+
+    assert import.process_offline
+    import.reload
+    assert_nil import.account
+    assert_equal 2, import.rows_count
+    assert_equal "pending", import.status
+
+    import.assign_account!(accounts(:depository))
+
+    mapping = @import.family.bank_alert_account_mappings.find_by!(bank_key: "au", account_last4: "9012")
+    assert_equal accounts(:depository), mapping.account
+    assert import.reload.publishable?
+  end
+
   private
+
+    def synthetic_au_statement
+      document = HexaPDF::Document.new
+      page = document.pages.add
+      canvas = page.canvas
+      canvas.font("Helvetica", size: 8)
+
+      canvas.text("AU Small Finance Bank", at: [ 40, 780 ])
+      canvas.text("Account Number: 123456789012", at: [ 40, 765 ])
+      canvas.text("Transaction Date", at: [ 17, 730 ])
+      canvas.text("Value Date", at: [ 103, 730 ])
+      canvas.text("Description/ Narration", at: [ 196, 730 ])
+      canvas.text("Cheque/ Reference No.", at: [ 321, 730 ])
+      canvas.text("Debit", at: [ 425, 730 ])
+      canvas.text("Credit", at: [ 481, 730 ])
+      canvas.text("Balance", at: [ 535, 730 ])
+
+      canvas.text("05-11-2026", at: [ 27, 700 ])
+      canvas.text("05-11-2026", at: [ 102, 700 ])
+      canvas.text("SWIGGY", at: [ 165, 700 ])
+      canvas.text("615223456789", at: [ 320, 700 ])
+      canvas.text("1,250.00", at: [ 444, 700 ])
+      canvas.text("-", at: [ 518, 700 ])
+      canvas.text("24,500.75", at: [ 547, 700 ])
+
+      canvas.text("06-11-2026", at: [ 27, 680 ])
+      canvas.text("06-11-2026", at: [ 102, 680 ])
+      canvas.text("SALARY", at: [ 165, 680 ])
+      canvas.text("615223456790", at: [ 320, 680 ])
+      canvas.text("-", at: [ 461, 680 ])
+      canvas.text("5,000.00", at: [ 498, 680 ])
+      canvas.text("29,500.75", at: [ 547, 680 ])
+
+      output = StringIO.new
+      document.write(output)
+      output.string
+    end
 
     def create_pdf_statement(account: accounts(:depository))
       AccountStatement.create_from_upload!(

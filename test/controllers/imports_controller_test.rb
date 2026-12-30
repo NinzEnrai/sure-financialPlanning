@@ -40,7 +40,8 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
 
     assert_select "turbo-frame#modal"
-    assert_select "form[data-turbo-frame=_top] input[type=file][onchange='this.form.requestSubmit()']", count: 2
+    assert_select "form[data-turbo-frame=_top] input[type=file][onchange='this.form.requestSubmit()']", count: 3
+    assert_select "input[type=file][accept='application/pdf']", minimum: 1
   end
 
   # DS::Button with an href renders button_to, which POSTs unless given a
@@ -233,6 +234,31 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     assert_not created_import.pdf_file.attached?
     assert_redirected_to import_url(created_import)
     assert_equal I18n.t("imports.create.pdf_processing"), flash[:notice]
+  end
+
+  test "parses a mapped AU statement offline and starts the import" do
+    account = accounts(:depository)
+    @user.family.bank_alert_account_mappings.create!(bank_key: "au", account_last4: "9012", account: account)
+
+    assert_difference "PdfImport.count", 1 do
+      assert_difference "AccountStatement.count", 1 do
+        assert_enqueued_jobs 1, only: ImportJob do
+          post imports_url, params: {
+            import: {
+              type: "PdfImport",
+              import_file: file_fixture_upload("imports/au_sample_statement.pdf", "application/pdf")
+            }
+          }
+        end
+      end
+    end
+
+    created_import = PdfImport.order(:created_at).last
+    assert_equal account, created_import.account
+    assert_equal 2, created_import.rows_count
+    assert_equal "importing", created_import.status
+    assert_redirected_to import_url(created_import)
+    assert_equal I18n.t("imports.create.pdf_auto_importing"), flash[:notice]
   end
 
   test "guest cannot create statement backed pdf import" do

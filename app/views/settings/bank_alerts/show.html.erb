@@ -145,6 +145,39 @@
     </div>
   <% end %>
 
+  <%= settings_section(title: t(".offline_parse_title"), subtitle: t(".offline_parse_subtitle")) do %>
+    <div class="space-y-4">
+      <p class="text-sm text-secondary"><%= t(".offline_parse_description") %></p>
+
+      <%= styled_form_with url: imports_path,
+                           scope: :import,
+                           multipart: true,
+                           class: "space-y-3",
+                           data: { turbo_frame: "_top" } do |form| %>
+        <%= form.hidden_field :type, value: "PdfImport" %>
+
+        <label class="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-primary p-4 hover:bg-container-inset-hover">
+          <span class="flex min-w-0 items-center gap-3">
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-container-inset text-secondary">
+              <%= icon("file-text", size: "md") %>
+            </span>
+            <span class="min-w-0">
+              <span class="block text-sm font-medium text-primary"><%= t(".offline_parse_choose") %></span>
+              <span class="block text-xs text-secondary"><%= t(".offline_parse_hint") %></span>
+            </span>
+          </span>
+          <span class="shrink-0 text-sm font-medium text-primary underline"><%= t(".offline_parse_button") %></span>
+          <%= form.file_field :import_file,
+                              accept: "application/pdf",
+                              class: "sr-only",
+                              onchange: "this.form.requestSubmit()" %>
+        </label>
+
+        <p class="text-xs text-secondary"><%= t(".offline_parse_mapping_note") %></p>
+      <% end %>
+    </div>
+  <% end %>
+
   <%= settings_section(title: t(".mappings_title"), subtitle: t(".mappings_subtitle")) do %>
     <div class="space-y-4">
       <% if @mappings.any? %>

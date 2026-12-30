@@ -18,6 +18,8 @@ class Settings::BankAlertsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "AU Bank email alerts"
     assert_includes response.body, "Monthly e-statements work too"
     assert_includes response.body, "PDF statement password"
+    assert_includes response.body, "Parse a statement offline"
+    assert_select "form[action=?] input[type=file][accept='application/pdf']", imports_path, minimum: 1
     assert_not_includes response.body, "SMS upload"
     assert_not_includes response.body, "Phone or SMS forwarding"
   end
