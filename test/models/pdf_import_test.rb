@@ -308,13 +308,14 @@ class PdfImportTest < ActiveSupport::TestCase
       user: users(:family_admin)
     )
 
-    assert import.process_offline
+    assert import.process_offline(user: users(:family_admin))
 
     import.reload
     assert_equal account, import.account
     assert_equal "bank_statement", import.document_type
     assert_equal 2, import.rows_count
     assert_equal "AU Small Finance Bank statement parsed offline", import.ai_summary
+    assert_equal "615223456789", import.rows.ordered.first.notes
     assert import.publishable?
   end
 
@@ -325,7 +326,7 @@ class PdfImportTest < ActiveSupport::TestCase
       user: users(:family_admin)
     )
 
-    assert import.process_offline
+    assert import.process_offline(user: users(:family_admin))
     import.reload
     assert_nil import.account
     assert_equal 2, import.rows_count

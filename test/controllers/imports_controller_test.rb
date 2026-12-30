@@ -261,6 +261,51 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     assert_equal I18n.t("imports.create.pdf_auto_importing"), flash[:notice]
   end
 
+  test "read only shared account is not auto-assigned from an AU statement" do
+    account = accounts(:credit_card)
+    @user.family.bank_alert_account_mappings.create!(bank_key: "au", account_last4: "9012", account: account)
+
+    sign_in users(:family_member)
+
+    assert_no_enqueued_jobs only: ImportJob do
+      post imports_url, params: {
+        import: {
+          type: "PdfImport",
+          import_file: file_fixture_upload("imports/au_sample_statement.pdf", "application/pdf")
+        }
+      }
+    end
+
+    created_import = PdfImport.order(:created_at).last
+    assert_nil created_import.account
+    assert_equal 2, created_import.rows_count
+    assert_equal "pending", created_import.status
+    assert_equal I18n.t("imports.create.pdf_ready"), flash[:notice]
+  end
+
+  test "DocumentImport PDF stays on the AI path even when it looks like AU" do
+    adapter = mock("vector_store_adapter")
+    adapter.stubs(:supported_extensions).returns(%w[.pdf])
+    VectorStore::Registry.stubs(:adapter).returns(adapter)
+    @user.family.bank_alert_account_mappings.create!(bank_key: "au", account_last4: "9012", account: accounts(:depository))
+
+    assert_enqueued_jobs 1, only: ProcessPdfJob do
+      assert_no_enqueued_jobs only: ImportJob do
+        post imports_url, params: {
+          import: {
+            type: "DocumentImport",
+            import_file: file_fixture_upload("imports/au_sample_statement.pdf", "application/pdf")
+          }
+        }
+      end
+    end
+
+    created_import = PdfImport.order(:created_at).last
+    assert_equal 0, created_import.rows_count
+    assert_equal "importing", created_import.status
+    assert_equal I18n.t("imports.create.pdf_processing"), flash[:notice]
+  end
+
   test "guest cannot create statement backed pdf import" do
     sign_in users(:intro_user)
 

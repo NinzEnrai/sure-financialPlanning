@@ -236,7 +236,7 @@ class ImportsController < ApplicationController
       redirect_back_or_to import_path(@import), alert: t("accounts.not_authorized")
     end
 
-    def create_pdf_import(file)
+    def create_pdf_import(file, offline: true)
       return redirect_to new_import_path, alert: t("accounts.not_authorized") unless AccountStatement.statement_manager?(Current.user)
       return redirect_to new_import_path, alert: t("imports.create.pdf_too_large", max_size: Import::MAX_PDF_SIZE / 1.megabyte) if file.size > Import::MAX_PDF_SIZE
 
@@ -244,9 +244,9 @@ class ImportsController < ApplicationController
 
       if pdf_import.rows_count.positive? || pdf_import.complete? || pdf_import.importing?
         redirect_to import_path(pdf_import), notice: t("imports.create.pdf_existing")
-      elsif pdf_import.process_offline
+      elsif offline && pdf_import.process_offline(user: Current.user)
         pdf_import.reload
-        if pdf_import.publishable?
+        if pdf_import.publishable? && pdf_import.accounts_writable_by?(Current.user)
           pdf_import.publish_later
           notice = t("imports.create.pdf_auto_importing")
         elsif pdf_import.rows_count.zero? && pdf_import.reconciled_anything?
@@ -259,6 +259,8 @@ class ImportsController < ApplicationController
         pdf_import.process_with_ai_later
         redirect_to import_path(pdf_import), notice: t("imports.create.pdf_processing")
       end
+    rescue Import::MaxRowCountExceededError
+      redirect_to import_path(pdf_import), alert: t("imports.publish.max_rows_exceeded", max: pdf_import.max_row_count)
     rescue AccountStatement::DuplicateUploadError
       redirect_to new_import_path, alert: t("imports.create.duplicate_pdf_unavailable")
     rescue AccountStatement::InvalidUploadError
@@ -292,7 +294,7 @@ class ImportsController < ApplicationController
           return
         end
 
-        create_pdf_import(file)
+        create_pdf_import(file, offline: false)
         return
       end
 

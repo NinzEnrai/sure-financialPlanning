@@ -28,6 +28,7 @@ module BankStatement
             "name" => transaction.name,
             "amount" => transaction.amount.to_s("F"),
             "reference" => transaction.reference,
+            "notes" => transaction.reference,
             "balance" => transaction.balance&.to_s("F")
           }
         end

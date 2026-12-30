@@ -223,7 +223,7 @@ class PdfImport < Import
   # statements include the account's last four digits in the header, so a
   # previously mapped account can be assigned here and the rows published
   # without the owner re-entering the same setup.
-  def process_offline
+  def process_offline(user: nil)
     return false if rows_count.positive? || complete? || importing?
 
     parsed = parse_statement_offline
@@ -240,7 +240,7 @@ class PdfImport < Import
       ai_summary: "#{parsed[:bank]} statement parsed offline"
     )
 
-    mapped = mapped_account_for(parsed)
+    mapped = mapped_account_for(parsed, user: user)
     if account.nil? && mapped
       assign_account!(mapped)
     else
@@ -510,10 +510,13 @@ class PdfImport < Import
       nil
     end
 
-    def mapped_account_for(parsed)
+    def mapped_account_for(parsed, user:)
       return nil if parsed[:bank_key].blank?
+      return nil if user.blank?
 
-      mappings = family.bank_alert_account_mappings.where(bank_key: parsed[:bank_key])
+      mappings = family.bank_alert_account_mappings
+                       .where(bank_key: parsed[:bank_key])
+                       .where(account_id: family.accounts.writable_by(user).select(:id))
 
       if parsed[:account_last4].present?
         mapping = mappings.find_by(account_last4: parsed[:account_last4])
