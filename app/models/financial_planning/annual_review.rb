@@ -105,14 +105,11 @@ class FinancialPlanning::AnnualReview
   end
 
   def goal_summary
-    @goal_summary ||= Goal.summary_for(
-      Goal.prepared_for(family, scope: family.goals.where(state: "active")),
-      currency: currency
-    )
+    @goal_summary ||= Goal.summary_for(active_goals, currency: currency)
   end
 
   def goals_count
-    @goals_count ||= family.goals.where(state: "active").count
+    @goals_count ||= active_goals.size
   end
 
   def protection
@@ -164,5 +161,11 @@ class FinancialPlanning::AnnualReview
 
     def investment_statement
       @investment_statement ||= family.investment_statement(user: user)
+    end
+
+    def active_goals
+      @active_goals ||= Goal.prepared_for(
+        family, scope: family.goals.where(state: "active"), viewer: user
+      )
     end
 end

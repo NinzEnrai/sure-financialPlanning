@@ -343,6 +343,14 @@ en:
         color: Color
         notes: Notes (optional)
         notes_placeholder: A reminder for future you…
+        priority: Priority
+        priorities:
+          high: High
+          medium: Medium
+          low: Low
+        priority_hint: Used when a funding plan has to choose which goal to fund first.
+        inflation_pct: Inflation assumption (%)
+        inflation_pct_hint: Optional. Raises a dated goal's future target and monthly requirement.
         funding_accounts: Funding accounts
         funding_accounts_hint: This goal's balance is the balance (or earmarked portion) of these accounts.
         whole_balance: "Blank: whole balance"

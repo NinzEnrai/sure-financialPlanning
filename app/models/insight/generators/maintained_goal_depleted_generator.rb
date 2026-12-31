@@ -55,7 +55,16 @@ class Insight::Generators::MaintainedGoalDepletedGenerator < Insight::Generator
     # A reserve whose foreign balance has no exchange rate reads as short only
     # because that balance is left out. The goal page says so; this feed cannot.
     def depleted_reserves
-      Goal.prepared_for(family, scope: family.goals.where(kind: "maintained", state: "active"))
+      # The insights feed is shared by the whole family, so a goal backed by
+      # any account not visible to every active member stays out of it.
+      shared_account_ids = Account.visible
+                                  .accessible_by_all_active_members
+                                  .where(family_id: family.id)
+                                  .pluck(:id)
+                                  .to_set
+      goals = Goal.prepared_for(family, scope: family.goals.where(kind: "maintained", state: "active"))
+      goals = goals.select { |goal| goal.linked_accounts.all? { |account| shared_account_ids.include?(account.id) } }
+      goals
           .select { |goal| goal.status == :depleted && !goal.currency_conversion_incomplete? }
           .sort_by { |goal| -goal.remaining_amount.to_d }
     end

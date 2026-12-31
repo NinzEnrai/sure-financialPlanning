@@ -2,14 +2,15 @@ class Goals::FundingAccountsBreakdownComponent < ApplicationComponent
   COLUMN_WINDOW_DAYS = 30
   TREND_WINDOW_DAYS = 90
 
-  def initialize(goal:)
+  def initialize(goal:, viewer_account_ids:)
     @goal = goal
+    @viewer_account_ids = Array(viewer_account_ids).map(&:to_s).to_set
   end
 
   attr_reader :goal
 
   def rows
-    @rows ||= goal.linked_accounts.sort_by { |a| -goal.account_backing(a).amount.to_d }.map do |account|
+    @rows ||= viewer_linked_accounts.sort_by { |a| -goal.account_backing(a).amount.to_d }.map do |account|
       totals = inflow_totals_for(account)
       backing = goal.account_backing(account).amount.to_d
       native = goal.account_native_backing(account)
@@ -61,6 +62,10 @@ class Goals::FundingAccountsBreakdownComponent < ApplicationComponent
   end
 
   private
+    def viewer_linked_accounts
+      @viewer_linked_accounts ||= goal.linked_accounts.select { |account| @viewer_account_ids.include?(account.id.to_s) }
+    end
+
     def goal_account_by_id
       @goal_account_by_id ||= goal.goal_accounts.index_by(&:account_id)
     end
@@ -74,7 +79,8 @@ class Goals::FundingAccountsBreakdownComponent < ApplicationComponent
     # clamp ≥ 0. Converted at today's rate, like Goal#pace.
     def inflow_totals_map
       @inflow_totals_map ||= begin
-        account_ids = goal.linked_accounts.map(&:id)
+        accounts = viewer_linked_accounts
+        account_ids = accounts.map(&:id)
         return {} if account_ids.empty?
 
         cutoff_30 = COLUMN_WINDOW_DAYS.days.ago.to_date
@@ -87,7 +93,7 @@ class Goals::FundingAccountsBreakdownComponent < ApplicationComponent
           .pluck(:account_id, :date, :amount, :currency)
 
         result = Hash.new { |h, k| h[k] = { last_30: 0.to_d, last_90: 0.to_d } }
-        accounts_by_id = goal.linked_accounts.index_by(&:id)
+        accounts_by_id = accounts.index_by(&:id)
         rows.each do |aid, date, amount, currency|
           inflow = goal.convert_money(Money.new((-amount.to_d).clamp(0..), currency.presence || accounts_by_id.fetch(aid).currency)).amount
           result[aid][:last_90] += inflow

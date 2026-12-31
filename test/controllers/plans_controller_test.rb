@@ -111,6 +111,33 @@ class PlansControllerTest < ActionDispatch::IntegrationTest
     assert_match I18n.t("plans.budget_card.empty_body"), response.body
     assert_select "a[href=?]", edit_budget_path(Budget.date_to_param(Date.current))
   end
+
+  test "goal cards exclude another member's private linked account from balances and progress" do
+    family = @user.family
+    visible_account = Account.create!(
+      family: family, owner: @user, accountable: Depository.new,
+      name: "Plan Visible Pot", currency: "USD", balance: 1_000
+    )
+    private_account = Account.create!(
+      family: family, owner: users(:family_member), accountable: Depository.new,
+      name: "Plan Private Pot", currency: "USD", balance: 9_000
+    )
+    goal = family.goals.create!(
+      name: "Plan Privacy Goal", target_amount: 50_000, currency: "USD"
+    ) do |g|
+      g.goal_accounts.build(account: visible_account)
+      g.goal_accounts.build(account: private_account)
+    end
+
+    get plan_url
+
+    assert_response :success
+    row = css_select("a[href='#{goal_path(goal)}']").first
+    assert row, "goal row missing from the plan hub"
+    assert_includes row.text, Money.new(1_000, "USD").format
+    assert_not_includes row.text, Money.new(10_000, "USD").format
+    assert_no_match(/Plan Private Pot/, response.body)
+  end
 end
 
 class PlansControllerHouseholdSwitchingTest < ActionDispatch::IntegrationTest

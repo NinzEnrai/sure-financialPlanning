@@ -61,12 +61,13 @@ class GoalPledgesController < ApplicationController
       # and the new-pledge form's per-account helpers don't trigger N+1
       # queries on account_providers.
       @goal = Current.family.goals
-                            .includes(:open_pledges, linked_accounts: :account_providers)
+                            .includes(open_pledges: :account, linked_accounts: :account_providers)
                             .find(params[:goal_id])
+      @goal.restrict_to_viewer_accounts!(viewer_account_ids)
     end
 
     def set_pledge
-      @pledge = @goal.goal_pledges.find(params[:id])
+      @pledge = @goal.goal_pledges.where(account_id: viewer_linked_accounts.map(&:id)).find(params[:id])
     end
 
     def pledge_params
@@ -75,12 +76,20 @@ class GoalPledgesController < ApplicationController
 
     def lookup_account(id)
       return nil if id.blank?
-      @goal.linked_accounts.find_by(id: id)
+      viewer_linked_accounts.find { |account| account.id.to_s == id.to_s }
     end
 
     def preselected_account
-      requested = params[:account_id].presence && @goal.linked_accounts.find_by(id: params[:account_id])
-      requested || @goal.linked_accounts.first
+      requested = params[:account_id].presence && lookup_account(params[:account_id])
+      requested || viewer_linked_accounts.first
+    end
+
+    def viewer_account_ids
+      @viewer_account_ids ||= Current.user.accessible_accounts.pluck(:id).to_set
+    end
+
+    def viewer_linked_accounts
+      @viewer_linked_accounts ||= @goal.linked_accounts.to_a
     end
 
     def record_not_found

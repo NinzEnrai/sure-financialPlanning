@@ -698,6 +698,53 @@ class FinancialPlanningControllerTest < ActionDispatch::IntegrationTest
       assert_equal 4.0, setting.reload.fire_withdrawal_rate_pct.to_f
     end
 
+  test "goal funding card excludes another member's private linked account from pace and status" do
+    family = families(:empty)
+    viewer = family.users.create!(
+      email: "planning-viewer-#{SecureRandom.hex(4)}@example.com",
+      password: user_password_test, first_name: "Viewer", role: :admin, onboarded_at: Time.current
+    )
+    viewer.update!(preferences: (viewer.preferences || {}).merge("preview_features_enabled" => true))
+    other = family.users.create!(
+      email: "planning-other-#{SecureRandom.hex(4)}@example.com",
+      password: user_password_test, first_name: "Other"
+    )
+    sign_in viewer
+
+    visible_account = Account.create!(
+      family: family, owner: viewer, accountable: Depository.new,
+      name: "Visible Savings", currency: "USD", balance: 1_000
+    )
+    private_account = Account.create!(
+      family: family, owner: other, accountable: Depository.new,
+      name: "Private Savings", currency: "USD", balance: 1_000
+    )
+    visible_account.entries.create!(
+      name: "Visible Inflow", date: 30.days.ago.to_date, amount: -30_000,
+      currency: "USD", entryable: Transaction.new
+    )
+    private_account.entries.create!(
+      name: "Private Outflow", date: 30.days.ago.to_date, amount: 30_000,
+      currency: "USD", entryable: Transaction.new
+    )
+    family.goals.create!(
+      name: "Planning Privacy Goal", target_amount: 12_000,
+      target_date: 12.months.from_now.to_date, currency: "USD"
+    ) do |g|
+      g.goal_accounts.build(account: visible_account)
+      g.goal_accounts.build(account: private_account)
+    end
+
+    get financial_planning_url
+
+    assert_response :success
+    card = css_select("[data-testid='goal-funding']").first
+    assert card, "goal funding card missing"
+    assert_includes card.text, I18n.t("financial_planning.goal_funding.statuses.on_track")
+    assert_not_includes card.text, I18n.t("financial_planning.goal_funding.statuses.behind")
+    assert_no_match(/Private Savings/, response.body)
+  end
+
   private
     def nested_form_count(html)
       depth = 0

@@ -300,12 +300,26 @@ class Goal < ApplicationRecord
   # partials plus the family-wide pooled-allocations + market-flows injection
   # so the per-goal backing math doesn't fire a query per row (N+1). Pass a
   # narrower scope to limit which of the family's goals are loaded.
-  def self.prepared_for(family, scope: family.goals)
+  def self.prepared_for(family, scope: family.goals, viewer: nil)
     goals = scope.alphabetically
                  .includes(:open_pledges, :goal_accounts, linked_accounts: :account_providers)
                  .to_a
     inject_backing_math!(goals, family)
-    goals
+    scope_to_viewer_accounts(goals, viewer)
+  end
+
+  # Narrows already-loaded goals to the accounts +viewer+ may see. Non-persisted
+  # (test double) goals have no links to narrow and are left alone. Returns an
+  # array so callers never keep an unscoped relation around.
+  def self.scope_to_viewer_accounts(goals, viewer)
+    list = goals.to_a
+    return list if viewer.nil?
+
+    account_ids = viewer.accessible_accounts.pluck(:id)
+    list.each do |goal|
+      goal.restrict_to_viewer_accounts!(account_ids) if goal.persisted?
+    end
+    list
   end
 
   # One family-wide earmark-pool + market-flows + pace read shared across
@@ -340,9 +354,9 @@ class Goal < ApplicationRecord
   end
 
   # Active goals ready to render outside the goals index (e.g. the Plan hub).
-  def self.active_prepared_for(family)
+  def self.active_prepared_for(family, viewer: nil)
     active_display_sort(
-      prepared_for(family, scope: family.goals.where.not(state: %w[completed archived]))
+      prepared_for(family, scope: family.goals.where.not(state: %w[completed archived]), viewer: viewer)
     )
   end
 
@@ -438,6 +452,22 @@ class Goal < ApplicationRecord
   # in a dialog with nothing to pick and a refusal on submit.
   def spendable_within?(account_ids)
     one_off? && active? && backing_within(account_ids).to_d.positive?
+  end
+
+  # Narrows the account-backed read associations (and every balance / progress
+  # memo derived from them) to the accounts a viewer may see. A goal can be
+  # backed by another member's private account, so read surfaces must call this
+  # or its name, balance and contribution leak through a page or an aggregate.
+  # Writes still resolve links through the full goal_accounts association.
+  def restrict_to_viewer_accounts!(account_ids)
+    ids = Array(account_ids).map(&:to_s).to_set
+    visible_accounts = linked_accounts.to_a.select { |account| ids.include?(account.id.to_s) }
+    visible_pledges = open_pledges.to_a.select { |pledge| ids.include?(pledge.account_id.to_s) }
+
+    association(:linked_accounts).target = visible_accounts
+    association(:open_pledges).target = visible_pledges
+    reset_viewer_scoped_caches!
+    self
   end
 
   # A missing rate counts as zero and is recorded for the warning.
@@ -991,10 +1021,13 @@ class Goal < ApplicationRecord
   def last_matched_pledge_at
     return @last_matched_pledge_at if defined?(@last_matched_pledge_at)
 
+    account_ids = linked_accounts.map(&:id)
+    return @last_matched_pledge_at = nil if account_ids.empty?
+
     @last_matched_pledge_at = Entry
       .where(entryable_type: "Transaction")
       .joins("INNER JOIN goal_pledges ON goal_pledges.matched_transaction_id = entries.entryable_id")
-      .where(goal_pledges: { goal_id: id, status: "matched" })
+      .where(goal_pledges: { goal_id: id, account_id: account_ids, status: "matched" })
       .maximum(:date)
   end
 
@@ -1377,6 +1410,20 @@ class Goal < ApplicationRecord
         @progress_percent @monthly_target_amount
         @progress_amount_money @consumed_amount_money
         @pace @pace_money @status @pooled_allocations @missing_exchange_rate_currencies
+      ].each do |ivar|
+        remove_instance_variable(ivar) if instance_variable_defined?(ivar)
+      end
+    end
+
+    def reset_viewer_scoped_caches!
+      %i[
+        @display_status @projection_summary
+        @current_balance @current_balance_money
+        @remaining_amount @remaining_amount_money
+        @progress_percent @monthly_target_amount
+        @progress_amount_money @consumed_amount_money
+        @pace @pace_money @earmark_pace @status @account_color_map
+        @missing_exchange_rate_currencies @last_matched_pledge_at
       ].each do |ivar|
         remove_instance_variable(ivar) if instance_variable_defined?(ivar)
       end

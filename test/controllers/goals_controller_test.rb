@@ -200,6 +200,52 @@ class GoalsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/Private Spend/, response.body)
   end
 
+  test "show does not name, list or count a linked account the viewer cannot see" do
+    private_account = private_linked_account
+
+    get goal_url(@goal)
+
+    assert_response :success
+    assert_no_match(/Member Private Checking/, response.body)
+    assert_no_match(/#{private_account.id}/, response.body)
+    assert_includes response.body, @depository.name
+    assert_includes response.body, @connected.name
+
+    visible_backing = @goal.backing_within([ @depository.id, @connected.id ])
+    all_backing = Goal.find(@goal.id).current_balance
+    assert_not_equal visible_backing, all_backing
+    assert_includes response.body, Money.new(visible_backing, @goal.currency).format(precision: 0)
+    assert_no_match(
+      Regexp.new(Regexp.escape(Money.new(all_backing, @goal.currency).format(precision: 0))),
+      response.body
+    )
+  end
+
+  test "show filters pending pledge banners for accounts the viewer cannot see" do
+    private_account = private_linked_account
+    @goal.goal_pledges.create!(
+      account: private_account, amount: 333, currency: @goal.currency,
+      kind: "transfer", status: "open", expires_at: 5.days.from_now
+    )
+
+    get goal_url(@goal)
+
+    assert_response :success
+    assert_match(/Pending: \$200 into #{Regexp.escape(@depository.name)}/, response.body)
+    assert_no_match(/Member Private Checking/, response.body)
+    assert_no_match(/\$333/, response.body)
+  end
+
+  test "index does not name a linked account the viewer cannot see" do
+    private_account = private_linked_account
+
+    get goals_url
+
+    assert_response :success
+    assert_no_match(/Member Private Checking/, response.body)
+    assert_no_match(/#{private_account.id}/, response.body)
+  end
+
   test "create rejects a same-family account not shared with the current user" do
     private_account = Account.create!(
       family: @user.family,
@@ -972,6 +1018,48 @@ class GoalsControllerTest < ActionDispatch::IntegrationTest
     assert goal.current_balance.to_d.positive?, "the goal is backed, just not for this reader"
     assert_empty css_select("a[href='#{consume_goal_path(goal)}']"),
       "a spend was still offered against money the reader cannot see"
+  end
+
+  test "new form renders priority and inflation inputs" do
+    get new_goal_url
+
+    assert_response :success
+    assert_select "select[name='goal[priority]']"
+    assert_select "input[name='goal[inflation_pct]']"
+  end
+
+  test "create persists priority and inflation assumption" do
+    account = unclaimed_account("Priority Pot")
+
+    post goals_url, params: {
+      goal: {
+        name: "Priority goal", target_amount: "1000",
+        account_ids: [ account.id ], priority: "high", inflation_pct: "2.5"
+      }
+    }
+
+    goal = Goal.order(created_at: :desc).first
+    assert_redirected_to goal_path(goal)
+    assert_equal "high", goal.priority
+    assert_in_delta 2.5, goal.inflation_pct.to_f, 0.001
+  end
+
+  test "update persists priority and inflation assumption" do
+    patch goal_url(@goal), params: { goal: { priority: "low", inflation_pct: "3.25" } }
+
+    assert_redirected_to goal_path(@goal)
+    @goal.reload
+    assert_equal "low", @goal.priority
+    assert_in_delta 3.25, @goal.inflation_pct.to_f, 0.001
+  end
+
+  test "update rejects invalid priority and inflation values" do
+    patch goal_url(@goal), params: { goal: { priority: "urgent", inflation_pct: "51" } }
+
+    assert_response :unprocessable_entity
+    @goal.reload
+    assert_equal "medium", @goal.priority
+    assert_nil @goal.inflation_pct
   end
 
   private

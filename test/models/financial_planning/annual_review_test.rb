@@ -74,6 +74,37 @@ class FinancialPlanning::AnnualReviewTest < ActiveSupport::TestCase
     assert review.priorities.all? { |check| %i[attention watch].include?(check.status) }
   end
 
+  test "goal summary excludes another member's private linked account" do
+    family = Family.create!(name: "Review Privacy", currency: "USD", locale: "en", country: "US", timezone: "UTC")
+    user = family.users.create!(
+      email: "review-viewer-#{SecureRandom.hex(4)}@example.com",
+      password: "password123", role: :admin
+    )
+    other = family.users.create!(
+      email: "review-other-#{SecureRandom.hex(4)}@example.com",
+      password: "password123"
+    )
+    visible_account = family.accounts.create!(
+      owner: user, accountable: Depository.new,
+      name: "Review Visible", currency: "USD", balance: 1_000
+    )
+    private_account = family.accounts.create!(
+      owner: other, accountable: Depository.new,
+      name: "Review Private", currency: "USD", balance: 9_000
+    )
+    family.goals.create!(
+      name: "Review Goal", target_amount: 50_000, currency: "USD"
+    ) do |g|
+      g.goal_accounts.build(account: visible_account)
+      g.goal_accounts.build(account: private_account)
+    end
+
+    review = FinancialPlanning::AnnualReview.new(family, user: user)
+
+    assert_in_delta 1_000, review.goal_summary[:saved_money].amount.to_f, 0.01
+    assert_equal 1, review.goals_count
+  end
+
   private
     def build_review
       FinancialPlanning::AnnualReview.new(@family, user: @user)

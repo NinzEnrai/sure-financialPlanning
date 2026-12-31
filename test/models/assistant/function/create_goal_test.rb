@@ -147,4 +147,44 @@ class Assistant::Function::CreateGoalTest < ActiveSupport::TestCase
     assert listed[:claimed_in_full]
     assert listed.key?(:free_to_earmark)
   end
+
+  test "does not list or link another member's private account" do
+    private_account = Account.create!(
+      family: @family, owner: users(:family_member), accountable: Depository.new,
+      name: "Member Private Checking", currency: "USD", balance: 1_000
+    )
+
+    result = nil
+    assert_no_difference "Goal.count" do
+      result = @fn.call(
+        "name" => "Hidden", "target_amount" => 100,
+        "linked_account_names" => [ private_account.name ]
+      )
+    end
+
+    assert_equal false, result[:success]
+    assert_equal "unknown_accounts", result[:error]
+    assert_includes result[:unknown_names], private_account.name
+    assert_not_includes result[:available_accounts].map { |a| a[:name] }, private_account.name
+
+    listed = @fn.call("name" => "Hidden", "target_amount" => 100, "linked_account_names" => [])
+    assert_equal false, listed[:success]
+    assert_not_includes listed[:available_accounts].map { |a| a[:name] }, private_account.name
+  end
+
+  test "links an account shared with the calling user" do
+    shared = Account.create!(
+      family: @family, owner: users(:family_member), accountable: Depository.new,
+      name: "Shared Checking", currency: "USD", balance: 1_000
+    )
+    AccountShare.create!(account: shared, user: @user, permission: "full_control", include_in_finances: true)
+
+    result = @fn.call(
+      "name" => "Shared goal", "target_amount" => 100,
+      "linked_account_names" => [ shared.name ]
+    )
+
+    assert result[:success]
+    assert_equal [ shared.id ], Goal.find(result[:goal_id]).linked_accounts.pluck(:id)
+  end
 end

@@ -90,7 +90,7 @@ class Assistant::Function::CreateGoal < Assistant::Function
       )
     end
 
-    available = family.accounts.where(accountable_type: "Depository").visible.where(name: linked_account_names)
+    available = scoped_depository_accounts.where(name: linked_account_names)
     missing = linked_account_names - available.pluck(:name).uniq
     if missing.any?
       return error(
@@ -196,7 +196,7 @@ class Assistant::Function::CreateGoal < Assistant::Function
     def depository_account_payload
       claimed = whole_account_claimed_ids
 
-      family.accounts.where(accountable_type: "Depository").visible.map do |account|
+      scoped_depository_accounts.map do |account|
         {
           name: account.name,
           currency: account.currency,
@@ -204,6 +204,12 @@ class Assistant::Function::CreateGoal < Assistant::Function
           claimed_in_full: claimed.include?(account.id)
         }
       end
+    end
+
+    # Only accounts the calling user can reach, matching the goal picker and
+    # the rest of the assistant's account-facing functions.
+    def scoped_depository_accounts
+      family.accounts.where(accountable_type: "Depository").visible.accessible_by(user)
     end
 
     def whole_account_claimed_ids

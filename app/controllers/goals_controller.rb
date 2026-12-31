@@ -15,7 +15,7 @@ class GoalsController < ApplicationController
 
     # Preloads + the family-wide backing-math injection (N+1 guard) live in
     # Goal.prepared_for, shared with the Plan hub's active_prepared_for.
-    all_goals = Goal.prepared_for(Current.family)
+    all_goals = Goal.prepared_for(Current.family, viewer: Current.user)
     @active_goals = Goal.active_display_sort(all_goals.reject { |g| %w[completed archived].include?(g.state) })
     @completed_goals = all_goals.select { |g| g.state == "completed" }.sort_by { |g| g.name.downcase }
     @archived_goals = all_goals.select { |g| g.state == "archived" }
@@ -27,13 +27,13 @@ class GoalsController < ApplicationController
 
     @linkable_account_count = Current.user.accessible_accounts.where(accountable_type: FUNDABLE_TYPES).visible.count
     @kpi = kpi_payload(@active_goals)
-    @any_pending_pledge = @active_goals.any? { |g| g.open_pledges.any? }
+    @any_pending_pledge = @active_goals.any? { |g| g.open_pledges.to_a.any? }
     @show_search = @grid_goals.size > 6
     @breadcrumbs = plan_breadcrumb_prefix + [ [ t("goals.index.title"), nil ] ]
   end
 
   def show
-    @open_pledges = @goal.open_pledges.reverse_chronological.to_a
+    @open_pledges = @goal.open_pledges.to_a.sort_by(&:created_at).reverse
     @unattributed_outflows = withdrawal_detector.unattributed_outflows.to_a
     @breadcrumbs = plan_breadcrumb_prefix + [
       [ t("goals.index.title"), goals_path ],
@@ -196,8 +196,13 @@ class GoalsController < ApplicationController
   private
     def set_goal
       @goal = Current.family.goals
-                             .includes(:open_pledges, linked_accounts: :account_providers)
+                             .includes(open_pledges: :account, linked_accounts: :account_providers)
                              .find(params[:id])
+      @goal.restrict_to_viewer_accounts!(viewer_account_ids)
+    end
+
+    def viewer_account_ids
+      @viewer_account_ids ||= Current.user.accessible_accounts.pluck(:id).to_set
     end
 
     def goal_not_found
@@ -205,11 +210,11 @@ class GoalsController < ApplicationController
     end
 
     def goal_params
-      params.require(:goal).permit(:name, :target_amount, :target_date, :color, :icon, :notes, :kind, :target_mode, :target_months)
+      params.require(:goal).permit(:name, :target_amount, :target_date, :color, :icon, :notes, :kind, :target_mode, :target_months, :priority, :inflation_pct)
     end
 
     def goal_update_params
-      params.require(:goal).permit(:name, :target_amount, :target_date, :color, :icon, :notes, :kind, :target_mode, :target_months)
+      params.require(:goal).permit(:name, :target_amount, :target_date, :color, :icon, :notes, :kind, :target_mode, :target_months, :priority, :inflation_pct)
     end
 
     def lookup_accounts(ids)

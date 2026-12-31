@@ -153,7 +153,7 @@
       <% unless @goal.completed? %>
         <p class="text-xs text-subdued tabular-nums mt-0.5 privacy-sensitive"><%= t(".ring.to_go", amount: @goal.remaining_amount_money.format(precision: 0)) %></p>
       <% end %>
-      <% unless @goal.completed? || @goal.status == :reached || @goal.status == :funded || @goal.paused? || @goal.archived? %>
+      <% unless @goal.completed? || @goal.status == :reached || @goal.status == :funded || @goal.paused? || @goal.archived? || @goal.linked_accounts.empty? %>
         <%# Single Record pledge entry point on the page. Pre-filled with the
             catch-up delta when behind so accepting once funds the gap. %>
         <% prefill_amount = @goal.status == :behind && @goal.catch_up_delta_money.amount.positive? ? @goal.catch_up_delta_money.amount.to_f : nil %>
@@ -177,7 +177,7 @@
 
   <% if @goal.linked_accounts.any? %>
     <%= render DS::Card.new do %>
-      <%= render Goals::FundingAccountsBreakdownComponent.new(goal: @goal) %>
+      <%= render Goals::FundingAccountsBreakdownComponent.new(goal: @goal, viewer_account_ids: eligible_consumption_accounts.map(&:id)) %>
     <% end %>
   <% end %>
 

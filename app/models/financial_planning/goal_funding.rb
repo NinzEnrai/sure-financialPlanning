@@ -26,7 +26,9 @@ class FinancialPlanning::GoalFunding
   end
 
   def goals
-    @goals ||= Goal.active_prepared_for(family)
+    @viewer_goals ||= Goal.scope_to_viewer_accounts(
+      @goals || Goal.active_prepared_for(family, viewer: user), user
+    )
   end
 
   def empty?

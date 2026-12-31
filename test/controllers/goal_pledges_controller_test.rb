@@ -36,6 +36,27 @@ class GoalPledgesControllerTest < ActionDispatch::IntegrationTest
     assert_select "option", text: @account.name
   end
 
+  test "new pledge form lists only linked accounts the viewer can see" do
+    private_account = private_linked_account
+
+    get new_goal_pledge_url(@goal), headers: { "Turbo-Frame" => "modal" }
+
+    assert_response :success
+    assert_no_match(/Member Private Checking/, response.body)
+    assert_no_match(/value="#{private_account.id}"/, response.body)
+    assert_select "option", text: @account.name
+  end
+
+  test "new pledge form ignores a preselected account the viewer cannot see" do
+    private_account = private_linked_account
+
+    get new_goal_pledge_url(@goal, account_id: private_account.id), headers: { "Turbo-Frame" => "modal" }
+
+    assert_response :success
+    assert_no_match(/Member Private Checking/, response.body)
+    assert_select "option[selected][value=?]", @account.id.to_s
+  end
+
   test "new redirects to the goal show page on a non-frame GET" do
     get new_goal_pledge_url(@goal)
     assert_redirected_to goal_path(@goal)
@@ -63,6 +84,35 @@ class GoalPledgesControllerTest < ActionDispatch::IntegrationTest
       }
     end
     assert_response :unprocessable_entity
+  end
+
+  test "create rejects a pledge against an account the viewer cannot see" do
+    private_account = private_linked_account
+
+    assert_no_difference "GoalPledge.count" do
+      post goal_pledges_url(@goal), params: {
+        goal_pledge: { amount: "50", account_id: private_account.id }
+      }
+    end
+
+    assert_response :unprocessable_entity
+    assert_no_match(/Member Private Checking/, response.body)
+  end
+
+  test "renew and destroy refuse a pledge on an account the viewer cannot see" do
+    private_account = private_linked_account
+    pledge = @goal.goal_pledges.create!(
+      account: private_account, amount: 50, currency: @goal.currency,
+      kind: "transfer", status: "open", expires_at: 5.days.from_now
+    )
+
+    patch renew_goal_pledge_url(@goal, pledge)
+    assert_redirected_to goals_path
+    assert pledge.reload.status_open?
+
+    delete goal_pledge_url(@goal, pledge)
+    assert_redirected_to goals_path
+    assert pledge.reload.status_open?
   end
 
   test "extend pushes expires_at forward" do
@@ -102,4 +152,14 @@ class GoalPledgesControllerTest < ActionDispatch::IntegrationTest
     get new_goal_pledge_url(other_goal)
     assert_redirected_to goals_path
   end
+
+  private
+    def private_linked_account
+      account = Account.create!(
+        family: @user.family, owner: users(:family_member), accountable: Depository.new,
+        name: "Member Private Checking", currency: @goal.currency, balance: 1_000
+      )
+      @goal.goal_accounts.create!(account: account, allocated_amount: 500)
+      account
+    end
 end

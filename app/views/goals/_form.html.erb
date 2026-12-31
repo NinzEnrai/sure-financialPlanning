@@ -108,6 +108,30 @@
 
     <p class="text-xs text-secondary italic tabular-nums privacy-sensitive hidden" data-goal-form-target="suggested"></p>
 
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div>
+        <%= f.select :priority,
+                     Goal::PRIORITIES.map { |priority| [ t("goals.form.fields.priorities.#{priority}", default: priority.titleize), priority ] },
+                     { label: t("goals.form.fields.priority", default: "Priority") } %>
+        <p class="mt-1 text-xs text-secondary"><%= t("goals.form.fields.priority_hint", default: "Used when a funding plan has to choose which goal to fund first.") %></p>
+        <% if goal.errors[:priority].any? %>
+          <p class="mt-1.5 text-xs text-destructive"><%= goal.errors[:priority].to_sentence %></p>
+        <% end %>
+      </div>
+      <div>
+        <%= f.number_field :inflation_pct,
+                           label: t("goals.form.fields.inflation_pct", default: "Inflation assumption (%)"),
+                           min: 0,
+                           max: 50,
+                           step: "0.01",
+                           placeholder: "2.5" %>
+        <p class="mt-1 text-xs text-secondary"><%= t("goals.form.fields.inflation_pct_hint", default: "Optional. Raises a dated goal's future target and monthly requirement.") %></p>
+        <% if goal.errors[:inflation_pct].any? %>
+          <p class="mt-1.5 text-xs text-destructive"><%= goal.errors[:inflation_pct].to_sentence %></p>
+        <% end %>
+      </div>
+    </div>
+
     <div>
       <div class="mb-2">
         <span class="block text-sm font-medium text-primary"><%= t("goals.form.fields.funding_accounts") %></span>

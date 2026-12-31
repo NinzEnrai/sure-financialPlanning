@@ -55,6 +55,19 @@ class Insight::Generators::MaintainedGoalDepletedGeneratorTest < ActiveSupport::
     assert_empty generate
   end
 
+  test "does not expose a reserve backed by a private account to the family feed" do
+    private_owner = users(:family_member)
+    private_account = Account.create!(
+      family: @family, owner: private_owner, accountable: Depository.new,
+      name: "Private pot #{SecureRandom.hex(4)}", currency: "USD", balance: 1_000
+    )
+    @family.goals.create!(name: "Private reserve", target_amount: 6_000, currency: "USD", kind: "maintained") do |goal|
+      goal.goal_accounts.build(account: private_account)
+    end
+
+    assert_empty generate
+  end
+
   test "ignores one-off goals, however short they are" do
     account = fresh_account(0)
     @family.goals.create!(name: "Trip", target_amount: 5_000, currency: "USD") do |g|
@@ -95,10 +108,15 @@ class Insight::Generators::MaintainedGoalDepletedGeneratorTest < ActiveSupport::
     # `depository`, and a shared one would drag the pro-rata haircut into every
     # shortfall figure asserted here.
     def fresh_account(balance, currency: "USD")
-      Account.create!(
-        family: @family, accountable: Depository.new,
+      owner = users(:family_admin)
+      account = Account.create!(
+        family: @family, owner: owner, accountable: Depository.new,
         name: "Pot #{SecureRandom.hex(4)}", currency: currency, balance: balance
       )
+      @family.users.where(active: true).where.not(id: owner.id).find_each do |member|
+        account.account_shares.create!(user: member, permission: "read_only")
+      end
+      account
     end
 
     def reserve(name:, balance:, target:)

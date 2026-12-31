@@ -241,7 +241,7 @@ class Budget < ApplicationRecord
         # subtract euros from dollars: a fully earmarked EUR 1,000 account in
         # a USD budget would read 1,200 available, 1,000 earmarked and 200
         # free, when none of it is free.
-        Goal.prepared_for(family, scope: family.goals.where.not(state: Goal::RELEASED_STATES))
+        Goal.prepared_for(family, scope: family.goals.where.not(state: Goal::RELEASED_STATES), viewer: current_user)
             .sum { |goal| goal.backing_within(ids, currency: currency) }
       end
     end

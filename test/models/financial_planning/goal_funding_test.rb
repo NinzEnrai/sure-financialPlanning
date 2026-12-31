@@ -102,6 +102,37 @@ class FinancialPlanning::GoalFundingTest < ActiveSupport::TestCase
     assert_in_delta 6_666.67, paces.last, 0.01
   end
 
+  test "excludes another member's private linked account from pace and balances" do
+    visible_account = @family.accounts.create!(
+      family: @family, owner: @user, accountable: Depository.new,
+      name: "Visible Savings", currency: "USD", balance: 1_000
+    )
+    private_account = @family.accounts.create!(
+      family: @family, owner: users(:family_member), accountable: Depository.new,
+      name: "Private Savings", currency: "USD", balance: 9_000
+    )
+    create_transaction(account: visible_account, amount: -30_000, date: 30.days.ago.to_date)
+    create_transaction(account: private_account, amount: 30_000, date: 30.days.ago.to_date)
+    goal = @family.goals.create!(
+      name: "Privacy Goal", target_amount: 12_000,
+      target_date: 12.months.from_now.to_date, currency: "USD"
+    ) do |g|
+      g.goal_accounts.build(account: visible_account)
+      g.goal_accounts.build(account: private_account)
+    end
+
+    unscoped = Goal.active_prepared_for(@family).find { |candidate| candidate.id == goal.id }
+    scoped = Goal.active_prepared_for(@family, viewer: @user).find { |candidate| candidate.id == goal.id }
+    assert_in_delta 10_000, unscoped.current_balance.to_f, 0.01
+    assert_in_delta 1_000, scoped.current_balance.to_f, 0.01
+
+    funding = FinancialPlanning::GoalFunding.new(@family, user: @user, goals: [ goal ])
+
+    assert_equal 1, funding.rows.size
+    assert_in_delta 10_000, funding.rows.first.pace, 0.01
+    assert_in_delta 10_000, funding.total_pace, 0.01
+  end
+
   private
     def create_real_goal(family, name, account, allocated_amount)
       family.goals.create!(

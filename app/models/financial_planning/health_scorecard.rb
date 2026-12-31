@@ -163,6 +163,9 @@ class FinancialPlanning::HealthScorecard
     end
 
     def active_goals
-      @active_goals ||= Goal.prepared_for(family, scope: family.goals.where(state: "active"))
+      @viewer_goals ||= Goal.scope_to_viewer_accounts(
+        @active_goals || Goal.prepared_for(family, scope: family.goals.where(state: "active"), viewer: user),
+        user
+      )
     end
 end

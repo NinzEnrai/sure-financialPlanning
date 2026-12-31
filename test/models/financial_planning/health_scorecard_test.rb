@@ -106,6 +106,34 @@ class FinancialPlanning::HealthScorecardTest < ActiveSupport::TestCase
     assert_equal :unknown, goal_check.status
   end
 
+  test "goal check excludes another member's private linked account when judging pace" do
+    visible_account = @family.accounts.create!(
+      family: @family, owner: @user, accountable: Depository.new,
+      name: "Visible Savings", currency: "USD", balance: 1_000
+    )
+    private_account = @family.accounts.create!(
+      family: @family, owner: users(:family_member), accountable: Depository.new,
+      name: "Private Savings", currency: "USD", balance: 9_000
+    )
+    create_transaction(account: visible_account, amount: -30_000, date: 30.days.ago.to_date)
+    create_transaction(account: private_account, amount: 30_000, date: 30.days.ago.to_date)
+    goal = @family.goals.create!(
+      name: "Health Privacy Goal", target_amount: 12_000,
+      target_date: 12.months.from_now.to_date, currency: "USD"
+    ) do |g|
+      g.goal_accounts.build(account: visible_account)
+      g.goal_accounts.build(account: private_account)
+    end
+    stub_metrics(rate: 25.0, months: 7.0, dti: 10.0, high_interest: 0, debts: [ rated_debt(5) ])
+
+    scorecard = FinancialPlanning::HealthScorecard.new(@family, user: @user, goals: [ goal ])
+    goal_check = scorecard.checks.find { |check| check.key == :goals }
+
+    assert_equal :good, goal_check.status
+    assert_equal 1, goal_check.value
+    assert_equal 1, goal_check.total
+  end
+
   private
     def build_scorecard
       FinancialPlanning::HealthScorecard.new(@family, user: @user)

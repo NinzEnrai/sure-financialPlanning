@@ -14,7 +14,7 @@ class PlansController < ApplicationController
     @top_budget_categories = @budget.initialized? ? @budget.top_spending_categories : []
     @flex_view = @budget.initialized? ? Budget::FlexView.new(@budget, user: Current.user) : nil
 
-    @goals = Goal.active_prepared_for(Current.family)
+    @goals = Goal.active_prepared_for(Current.family, viewer: Current.user)
     @goals_summary = Goal.summary_for(@goals, currency: Current.family.primary_currency_code)
     # Includes completed/archived goals: the hub is the only route to the
     # goals index for preview users, so the "All goals" link must survive

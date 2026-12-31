@@ -63,8 +63,8 @@ class FinancialPlanningController < ApplicationController
     income_statement = family.income_statement(user: user)
     balance_sheet = family.balance_sheet(user: user)
     investment_statement = family.investment_statement(user: user)
-    active_goals = Goal.prepared_for(family, scope: family.goals.where(state: "active"))
-    funding_goals = Goal.active_prepared_for(family)
+    active_goals = Goal.prepared_for(family, scope: family.goals.where(state: "active"), viewer: user)
+    funding_goals = Goal.active_prepared_for(family, viewer: user)
     tax_lots = Portfolio::TaxLots.new(
       account_ids: family.accounts.visible.accessible_by(user).pluck(:id),
       as_of: Date.current
