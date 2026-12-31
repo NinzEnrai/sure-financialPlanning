@@ -1836,6 +1836,8 @@ end
     # the cached block itself would run instead of the whole table name.
     assert_empty queries.grep(/next_expected_date/i),
       "second request with unchanged data should reuse the cached projected recurring lookup"
+    assert_empty queries.grep(/SELECT "recurring_transactions"\.\* FROM "recurring_transactions"/),
+      "index only checks for projected ids; the Upcoming frame loads the records"
   ensure
     Rails.cache = original_cache
   end

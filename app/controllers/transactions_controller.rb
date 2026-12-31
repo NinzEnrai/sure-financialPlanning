@@ -80,7 +80,9 @@ class TransactionsController < ApplicationController
       Current.annotatable_entries.uncategorized_transactions.count
     end
 
-    load_projected_recurring
+    # The list only needs to know whether anything is projected; the Upcoming
+    # frame loads the full records in its own request.
+    @projected_recurring = projected_recurring_ids
 
     @breadcrumbs = [ [ t("breadcrumbs.home"), root_path ], [ t("breadcrumbs.transactions"), nil ] ]
   end
@@ -547,7 +549,17 @@ class TransactionsController < ApplicationController
     # cached: cached ActiveRecord objects outlive schema changes across
     # upgrades and raise MissingAttributeError for columns added since.
     def load_projected_recurring
-      projected_recurring_ids = Rails.cache.fetch(projected_recurring_cache_key, expires_in: 1.day) do
+      projected_ids = projected_recurring_ids
+      @projected_recurring = if projected_ids.empty?
+        []
+      else
+        Current.family.recurring_transactions.accessible_by(Current.user)
+                      .where(id: projected_ids).includes(merchant: { logo_attachment: :blob }).to_a
+      end
+    end
+
+    def projected_recurring_ids
+      Rails.cache.fetch(projected_recurring_cache_key, expires_in: 1.day) do
         Current.family.recurring_transactions
                       .accessible_by(Current.user)
                       .active
@@ -555,12 +567,6 @@ class TransactionsController < ApplicationController
                              10.days.from_now.to_date,
                              Date.current)
                       .pluck(:id)
-      end
-      @projected_recurring = if projected_recurring_ids.empty?
-        []
-      else
-        Current.family.recurring_transactions.accessible_by(Current.user)
-                      .where(id: projected_recurring_ids).includes(merchant: { logo_attachment: :blob }).to_a
       end
     end
     def uncategorized_count_cache_key
