@@ -85,14 +85,7 @@ class BankStatement::EmailImporter
     def apply_offline_parse(import, parsed)
       return if import.rows_count.positive? || parsed.nil?
 
-      if parsed
-        import.update!(
-          document_type: "bank_statement",
-          extracted_data: { "document_type" => "bank_statement", "transactions" => parsed[:transactions] },
-          ai_summary: "#{parsed[:bank]} statement parsed offline"
-        )
-        import.generate_rows_from_extracted_data
-      end
+      import.apply_offline_parse(parsed)
     end
 
     def parse_statement(attachment)

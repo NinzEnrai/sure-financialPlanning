@@ -2,6 +2,7 @@ require "test_helper"
 
 class BankStatement::EmailImporterTest < ActiveSupport::TestCase
   include ActiveJob::TestHelper
+  include EntriesTestHelper
 
   setup do
     @mailbox = bank_alert_mailboxes(:demo)
@@ -42,6 +43,79 @@ class BankStatement::EmailImporterTest < ActiveSupport::TestCase
     assert_equal 2, import.rows_count
     assert_equal 2, import.extracted_transactions.size
     assert_match(/parsed offline/, import.ai_summary)
+  end
+
+  test "an offline statement whose transactions are all already recorded completes" do
+    account = accounts(:depository)
+    BankAlertAccountMapping.create!(
+      family: @family, account: account, bank_key: "au", account_last4: "9012"
+    )
+    create_transaction(account: account, date: Date.new(2026, 11, 5), amount: 1250, name: "SWIGGY")
+    create_transaction(account: account, date: Date.new(2026, 11, 6), amount: -5000, name: "SALARY")
+
+    result = BankStatement::EmailImporter.new(
+      mailbox: @mailbox,
+      message: message_with_attachment(body: au_statement_pdf)
+    ).call
+
+    assert_equal 1, result.created
+    import = PdfImport.order(:created_at).last
+    assert_equal 0, import.rows_count
+    assert import.complete?, "expected complete status, got #{import.status}"
+    assert_equal 2, import.reconciled_entries.count
+  end
+
+  test "offline parsing keeps bank details so assigning an account learns the mapping" do
+    result = BankStatement::EmailImporter.new(
+      mailbox: @mailbox,
+      message: message_with_attachment(body: au_statement_pdf)
+    ).call
+
+    assert_equal 1, result.created
+    import = PdfImport.order(:created_at).last
+    assert_nil import.account
+    assert_equal "au", import.extracted_data["bank_key"]
+    assert_equal "9012", import.extracted_data["account_last4"]
+    assert_equal "pending", import.status
+    assert_equal 2, import.rows_count
+
+    account = accounts(:depository)
+    import.assign_account!(account)
+
+    mapping = @family.bank_alert_account_mappings.find_by!(bank_key: "au", account_last4: "9012")
+    assert_equal account, mapping.account
+  end
+
+  test "offline parsing syncs mappings so extracted categories are not dropped" do
+    parsed = {
+      bank: "AU Small Finance Bank",
+      bank_key: "au",
+      account_last4: "9012",
+      account_last3: "012",
+      transactions: [
+        {
+          "date" => "2026-11-05",
+          "name" => "SWIGGY",
+          "amount" => "-1250.00",
+          "category" => "Groceries",
+          "reference" => "ref",
+          "notes" => "",
+          "balance" => "24500.75"
+        }
+      ]
+    }
+    BankStatement::OfflineParser.stubs(:parse).returns(parsed)
+
+    result = BankStatement::EmailImporter.new(
+      mailbox: @mailbox,
+      message: message_with_attachment(body: au_statement_pdf)
+    ).call
+
+    assert_equal 1, result.created
+    import = PdfImport.order(:created_at).last
+    mapping = import.mappings.categories.find_by!(key: "Groceries")
+    assert mapping.create_when_empty?
+    assert_nil mapping.mappable
   end
 
   test "assigns the statement account from the bank and last four digits" do

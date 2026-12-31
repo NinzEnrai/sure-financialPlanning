@@ -160,6 +160,8 @@ class SureImport < Import
   end
 
   def publish_later
+    return false if publish_later_blocked?
+
     raise MaxRowCountExceededError if row_count_exceeded?
 
     validate_sure_preflight!
@@ -177,15 +179,13 @@ class SureImport < Import
   end
 
   def publish
+    return if publish_blocked?
+
     raise MaxRowCountExceededError if row_count_exceeded?
 
     validate_sure_preflight!
 
-    import!
-
-    family.sync_later
-
-    update! status: :complete
+    super
   rescue StandardError => error
     update! status: :failed, error: error.message
   end
@@ -262,6 +262,36 @@ class SureImport < Import
   end
 
   private
+
+    # A redelivered or stray ImportJob must not re-import data that already
+    # committed, and must not race a revert that owns the record. Mirrors
+    # Import#publish, which SureImport's preflight otherwise bypasses.
+    def publish_blocked?
+      return false unless complete? || reverting? || revert_failed?
+
+      log_publish_skipped!("job redelivered")
+      true
+    end
+
+    # Repeating publish_later on an import already complete or owned by a
+    # running job would enqueue duplicate work (or overwrite a terminal state).
+    def publish_later_blocked?
+      return false unless complete? || importing? || reverting? || revert_failed?
+
+      log_publish_skipped!("publish_later called")
+      true
+    end
+
+    def log_publish_skipped!(reason)
+      DebugLogEntry.capture(
+        category: "background_jobs",
+        level: "warn",
+        message: "Import publish skipped: #{reason} while record was #{status}",
+        source: self.class.name,
+        family: family,
+        metadata: { record_type: type, record_id: id, status: status }
+      )
+    end
 
     def sync_ndjson_counts!
       line_counts = self.class.ndjson_line_type_counts(ndjson_blob_string)

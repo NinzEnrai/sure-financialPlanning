@@ -276,6 +276,54 @@ class SureImportTest < ActiveSupport::TestCase
     assert_equal "Depository", account.accountable_type
   end
 
+  test "publish skips an already complete import without re-importing" do
+    attach_ndjson(build_ndjson([
+      { type: "Account", data: {
+        id: "uuid-1",
+        name: "Replay Account",
+        balance: "100.00",
+        currency: "USD",
+        accountable_type: "Depository"
+      } }
+    ]))
+
+    @import.publish
+    assert_equal "complete", @import.reload.status
+    assert_equal 1, @family.accounts.where(name: "Replay Account").count
+
+    assert_no_difference -> { @family.accounts.where(name: "Replay Account").count } do
+      @import.publish
+    end
+
+    assert_equal "complete", @import.reload.status
+    assert DebugLogEntry.where(family: @family, category: "background_jobs", level: "warn").any? do |entry|
+      entry.metadata["record_id"] == @import.id && entry.metadata["status"] == "complete"
+    end
+  end
+
+  test "publish skips imports in reverting and revert_failed statuses" do
+    ndjson = build_ndjson([
+      { type: "Account", data: {
+        id: "uuid-1",
+        name: "Locked Account",
+        balance: "100.00",
+        currency: "USD",
+        accountable_type: "Depository"
+      } }
+    ])
+
+    %w[reverting revert_failed].each do |terminal_status|
+      import = @family.imports.create!(type: "SureImport", status: terminal_status)
+      attach_ndjson(ndjson, import: import)
+
+      assert_no_difference -> { @family.accounts.where(name: "Locked Account").count } do
+        import.publish
+      end
+
+      assert_equal terminal_status, import.reload.status
+    end
+  end
+
   test "publish records matched readback verification from family-scoped deltas" do
     other_family = Family.create!(name: "Other Family", currency: "USD", locale: "en", date_format: "%m-%d-%Y")
     other_family.accounts.create!(
@@ -505,6 +553,28 @@ class SureImportTest < ActiveSupport::TestCase
     end
 
     assert_equal "importing", @import.status
+  end
+
+  test "publish_later does not enqueue repeated work for complete or in-progress imports" do
+    attach_ndjson(build_ndjson([
+      { type: "Account", data: {
+        id: "uuid-1",
+        name: "Async Account",
+        balance: "100",
+        currency: "USD",
+        accountable_type: "Depository"
+      } }
+    ]))
+
+    %w[complete importing reverting revert_failed].each do |locked_status|
+      @import.update_columns(status: locked_status)
+
+      assert_no_enqueued_jobs do
+        assert_equal false, @import.publish_later
+      end
+
+      assert_equal locked_status, @import.reload.status
+    end
   end
 
   test "publish_later raises custom error when preflight passes but import is not publishable" do
@@ -1110,13 +1180,13 @@ class SureImportTest < ActiveSupport::TestCase
 
   private
 
-    def attach_ndjson(ndjson)
-      @import.ndjson_file.attach(
+    def attach_ndjson(ndjson, import: @import)
+      import.ndjson_file.attach(
         io: StringIO.new(ndjson),
         filename: "all.ndjson",
         content_type: "application/x-ndjson"
       )
-      @import.sync_ndjson_rows_count!
+      import.sync_ndjson_rows_count!
     end
 
     def provider_merchant_ndjson(**merchant_attrs)

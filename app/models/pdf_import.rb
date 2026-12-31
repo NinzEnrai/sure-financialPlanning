@@ -179,11 +179,7 @@ class PdfImport < Import
       # Matching is per-account, so anything reconciled against the old account
       # is no longer evidence-backed, and the rows have to be judged again.
       release_reconciliations!(previous_account_id)
-      if has_extracted_transactions?
-        generate_rows_from_extracted_data
-        sync_mappings
-        refresh_status_after_regeneration!
-      end
+      regenerate_from_extracted_data! if has_extracted_transactions?
 
       true
     end
@@ -229,25 +225,24 @@ class PdfImport < Import
     parsed = parse_statement_offline
     return false unless parsed
 
-    update!(
-      document_type: "bank_statement",
-      extracted_data: {
-        "document_type" => "bank_statement",
-        "bank_key" => parsed[:bank_key],
-        "account_last4" => parsed[:account_last4],
-        "transactions" => parsed[:transactions]
-      },
-      ai_summary: "#{parsed[:bank]} statement parsed offline"
-    )
+    store_offline_parse!(parsed)
 
     mapped = mapped_account_for(parsed, user: user)
     if account.nil? && mapped
       assign_account!(mapped)
     else
-      generate_rows_from_extracted_data
-      sync_mappings
-      refresh_status_after_regeneration!
+      regenerate_from_extracted_data!
     end
+    true
+  end
+
+  # Stores offline-parsed bank data and rebuilds rows, mappings and status.
+  # Shared by PDF uploads and emailed statements so both resolve the same way.
+  def apply_offline_parse(parsed)
+    return false if parsed.nil? || rows_count.positive? || complete? || importing?
+
+    store_offline_parse!(parsed)
+    regenerate_from_extracted_data!
     true
   end
 
@@ -502,6 +497,25 @@ class PdfImport < Import
   end
 
   private
+
+    def store_offline_parse!(parsed)
+      update!(
+        document_type: "bank_statement",
+        extracted_data: {
+          "document_type" => "bank_statement",
+          "bank_key" => parsed[:bank_key],
+          "account_last4" => parsed[:account_last4],
+          "transactions" => parsed[:transactions]
+        },
+        ai_summary: "#{parsed[:bank]} statement parsed offline"
+      )
+    end
+
+    def regenerate_from_extracted_data!
+      generate_rows_from_extracted_data
+      sync_mappings
+      refresh_status_after_regeneration!
+    end
 
     def parse_statement_offline
       BankStatement::OfflineParser.parse(pdf_content_for_processing, password: pdf_password)
