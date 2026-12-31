@@ -1,0 +1,6 @@
+<%= turbo_frame_tag "transaction-filters" do %>
+  <% filter_object = ActiveSupport::OrderedOptions.new %>
+  <% filter_object.merge!(@q) %>
+  <% filter_form = ActionView::Helpers::FormBuilder.new("q", filter_object, self, {}) %>
+  <%= render "transactions/searches/menu", form: filter_form %>
+<% end %>

@@ -660,6 +660,7 @@ Rails.application.routes.draw do
       delete :clear_filter
       get :name_suggestions
       get :upcoming
+      get :filters
     end
 
     member do

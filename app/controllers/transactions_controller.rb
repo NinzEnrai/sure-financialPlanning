@@ -122,6 +122,13 @@ class TransactionsController < ApplicationController
     render layout: false
   end
 
+  # Filter controls are fetched when the popover opens, not rendered with
+  # every transactions page.
+  def filters
+    @q = search_params
+    render layout: false
+  end
+
   def create
     account = Current.user.accessible_accounts.find_by(id: params.dig(:entry, :account_id))
 

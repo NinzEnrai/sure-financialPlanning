@@ -17,7 +17,12 @@
       </div>
     </div>
 
-    <%= render DS::Popover.new(variant: "button", no_padding: true) do |popover| %>
+    <%= render DS::Popover.new(
+      variant: "button",
+      no_padding: true,
+      frame_id: "transaction-filters",
+      frame_src: filters_transactions_path(q: @q)
+    ) do |popover| %>
       <% popover.with_button(
         id: "transaction-filters-button",
         type: "button",
@@ -26,9 +31,6 @@
         icon: "list-filter"
       ) %>
 
-      <% popover.with_custom_content do %>
-        <%= render "transactions/searches/menu", form: form %>
-      <% end %>
     <% end %>
 
     <%= button_tag type: "button",

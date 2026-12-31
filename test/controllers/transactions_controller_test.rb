@@ -14,9 +14,13 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
   # of the preview-gated bills surface, so the viewer needs the flag.
   test "index loads the merchant list on demand and keeps selected merchants in the form" do
     get transactions_url(q: { merchants: [ "Amazon" ] })
-
     assert_response :success
-    assert_select "#transactions-search turbo-frame#merchant_filter_options[loading=lazy][data-action=?]", "turbo:frame-load->list-filter#filter" do
+    assert_select "#transaction-filters-menu", count: 0
+
+    get filters_transactions_url(q: { merchants: [ "Amazon" ] })
+    assert_response :success
+    assert_select "turbo-frame#transaction-filters"
+    assert_select "turbo-frame#merchant_filter_options[loading=lazy][data-action=?]", "turbo:frame-load->list-filter#filter" do
       assert_select "input[type=hidden][name='q[merchants][]'][value=?]", "Amazon"
     end
     assert_select "input[type=checkbox][name='q[merchants][]']", count: 0
@@ -143,7 +147,7 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "index groups subcategories immediately after their parent in the category filter" do
-    get transactions_url
+    get filters_transactions_url
     assert_response :success
 
     doc = Nokogiri::HTML::Document.parse(response.body)
@@ -2233,10 +2237,20 @@ end
   end
 
   test "index offers the attachment filter in the filter menu" do
+    get filters_transactions_url
+
+    assert_response :success
+    assert_select "turbo-frame#transaction-filters"
+    assert_select "#transaction-filters-menu input[type=checkbox][name='q[attachment_status][]']", count: 2
+  end
+
+  test "index defers the filter menu until the popover opens" do
     get transactions_url
 
     assert_response :success
-    assert_select "#transaction-filters-menu input[type=checkbox][name='q[attachment_status][]']", count: 2
+    assert_select "#transaction-filters-button"
+    assert_select "#transaction-filters-menu", count: 0
+    assert_includes response.body, filters_transactions_path
   end
 
   test "index ignores unsupported attachment_status values without rendering a badge" do
