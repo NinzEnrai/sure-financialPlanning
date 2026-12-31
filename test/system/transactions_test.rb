@@ -44,6 +44,30 @@ class TransactionsTest < ApplicationSystemTestCase
     end
   end
 
+  test "searching keeps active filters from before the filter menu opens" do
+    visit transactions_url(per_page: @page_size, q: { merchants: [ "Amazon" ] })
+
+    within "form#transactions-search" do
+      fill_in "Search transactions ...", with: @transaction.name
+      find("#q_search").send_keys(:tab)
+    end
+
+    assert_selector "#transaction-search-filters li", text: "Amazon"
+    assert_includes URI.decode_www_form_component(current_url), "merchants"
+  end
+
+  test "clear filters from the lazy menu leaves the frame" do
+    visit transactions_url(per_page: @page_size, q: { merchants: [ "Amazon" ] })
+
+    find("#transaction-filters-button").click
+    within "#transaction-filters-menu" do
+      click_link "Clear filters"
+    end
+
+    assert_current_path transactions_path(clear_filters: true)
+    assert_no_selector "#transaction-search-filters li"
+  end
+
   test "can open filters and apply one or more" do
     find("#transaction-filters-button").click
 

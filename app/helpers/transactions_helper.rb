@@ -51,6 +51,22 @@ module TransactionsHelper
     end
   end
 
+  # Active filters stay in the main search form before the lazy filter
+  # popover has ever been opened, so submitting a new search term does not
+  # drop them. The lazy popover removes these once its real inputs load.
+  def transaction_filter_fallback_fields(q)
+    fields = q.except("search").flat_map do |key, value|
+      next [] if value.blank?
+
+      Array(value).map do |item|
+        name = value.is_a?(Array) ? "q[#{key}][]" : "q[#{key}]"
+        hidden_field_tag(name, item, id: nil, data: { transaction_filter_fallback: true })
+      end
+    end
+
+    safe_join(fields)
+  end
+
   # A split child is only folded under its parent when the user asked for
   # grouping and the current view is rendering grouped.
   #

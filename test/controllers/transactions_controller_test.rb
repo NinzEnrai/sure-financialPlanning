@@ -16,6 +16,7 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     get transactions_url(q: { merchants: [ "Amazon" ] })
     assert_response :success
     assert_select "#transaction-filters-menu", count: 0
+    assert_select "form#transactions-search input[type=hidden][data-transaction-filter-fallback][name='q[merchants][]'][value='Amazon']"
 
     get filters_transactions_url(q: { merchants: [ "Amazon" ] })
     assert_response :success
@@ -24,6 +25,30 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
       assert_select "input[type=hidden][name='q[merchants][]'][value=?]", "Amazon"
     end
     assert_select "input[type=checkbox][name='q[merchants][]']", count: 0
+  end
+
+  test "index keeps active filters in the search form before the lazy menu loads" do
+    get transactions_url(q: {
+      categories: [ categories(:food_and_drink).id ],
+      start_date: "2026-01-01",
+      amount: "50",
+      amount_operator: "greater",
+      search: "coffee"
+    })
+
+    assert_response :success
+    assert_select "form#transactions-search input[type=hidden][data-transaction-filter-fallback][name='q[categories][]'][value=?]", categories(:food_and_drink).id.to_s
+    assert_select "form#transactions-search input[type=hidden][data-transaction-filter-fallback][name='q[start_date]'][value='2026-01-01']"
+    assert_select "form#transactions-search input[type=hidden][data-transaction-filter-fallback][name='q[amount]'][value='50']"
+    assert_select "form#transactions-search input[type=hidden][data-transaction-filter-fallback][name='q[amount_operator]'][value='greater']"
+    assert_select "form#transactions-search input[data-transaction-filter-fallback][name='q[search]']", count: 0
+  end
+
+  test "clear filters in the lazy filter menu escapes the frame" do
+    get filters_transactions_url(q: { merchants: [ "Amazon" ] })
+
+    assert_response :success
+    assert_select "a[data-turbo-frame='_top']", text: I18n.t("transactions.searches.menu.clear_filters")
   end
 
   test "a German transaction shows the bill it paid with localized copy" do
