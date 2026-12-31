@@ -1,19 +1,20 @@
 # Handoff — Sure Financial Planning
 
-Last updated: 2026-12-30 (Asia/Kolkata)
+Last updated: 2026-12-31 (Asia/Kolkata)
 
 ## Where things stand
 
 - Repository: `/root/Sure-FinancialPlanning`
-- Branch: `main`, pushed to `origin/main`; latest commit before this
-  optimization/fix pass was `f22c72362`. This pass is at the tip; check
-  `git log -1`.
-- Last full Rails suite: **14,985 runs, 94,951 assertions, 0 failures, 0 errors,
+- Branch: `main`, pushed to `origin/main`; latest commits include the
+  2026-12-31 bug fixes and test-suite cleanup. Check `git log -1` for the tip.
+- Last full Rails suite: **14,991 runs, 94,976 assertions, 0 failures, 0 errors,
   38 skips**. The previous year-end German date-test failure is fixed.
- - Latest integrated targeted unit tests: **589 runs, 2,812 assertions, 0 failures**.
-- Latest dashboard/mobile system tests: **14 runs, 62 assertions, 0 failures**.
-- Brakeman after the lazy-chart allow-list fix: **0 security warnings**.
-  RuboCop on changed files and ERB lint on touched templates: clean.
+- Refactored test scopes at final tip: provider controller **667 runs, 3,200
+  assertions**; data-driven **292 runs, 997 assertions**; model tables **192
+  runs, 532 assertions**; all green.
+- Latest affected browser tests: **37 runs, 157 assertions, 0 failures**.
+- Brakeman: **0 security warnings**. RuboCop: **3,410 files inspected, no
+  offenses**. ERB lint on touched templates and Biome on new JavaScript: clean.
 - **Do not run the unit suite and the system suite concurrently** in this environment: six
   unit workers plus Chromium produce false failures (timing/DB pressure). Run them one after
   the other.
@@ -101,12 +102,35 @@ Last updated: 2026-12-30 (Asia/Kolkata)
   writable last-3 mapping.
 - **Upcoming gate:** endpoint returns 404 when recurring transactions are off.
 
+### Follow-up fixes and test-suite trim (2026-12-31)
+
+- **Dashboard:** lazy sections with no data remove their card instead of
+  showing a 404 `Content missing`; the section endpoint rejects non-lazy keys.
+- **Sidebar:** the lazy mobile sidebar receives the active account id, so
+  highlight, expanded group and fragment cache key match the page it came from.
+- **Transactions:** active filters are serialized into the search form until
+  the lazy filter popover loads, then removed to avoid duplicates; Clear
+  filters now leaves the Turbo frame.
+- **Reports:** frame requests enforce the index's empty/inaccessible visibility
+  rules; multi-month and print tests use a six-month period so they pass in January.
+- **Test cleanup:** removed **1,333 lines** of test code (262,626 -> 261,293)
+  with identical test and assertion counts in every refactored scope:
+  - provider panel tests: 6 shared request/assertion helpers, 75 calls; 27
+    provider controller files 11,151 -> 10,809 (-342), net -286 including helper;
+  - table-driven cases: OAuth registration, Valuation::Name, QIF dates,
+    financial-planning card renders, Binance ticker parsing, Enable Banking
+    import/balance/dedup, SimpleFIN balance mapping, CoinStats matching (-1,047).
+  - Including 8 new regression tests from the bug fixes, the suite is **1,236
+    lines smaller** than before this round.
+- **Current size:** production source **287,278** lines, tests **261,293**
+  lines, total **548,571** lines (see `docs/codebase-review.md`).
+
 ### Verification gaps / next focus
 
 - Full suite is green at the integrated tip. Re-run once more only after any new edits.
 - The larger remaining performance lever is global app speed; mobile and desktop
   dashboard targets are met, but reports/transactions and other pages are not optimized.
-- Full context and open items: `PROJECT_DETAILS.md` §46.
+- Full context and open items: `PROJECT_DETAILS.md` §49.
 
 ## Critical fix already landed — do not regress
 

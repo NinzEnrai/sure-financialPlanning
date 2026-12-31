@@ -1,24 +1,25 @@
 # Codebase review and performance baseline
 
-Measured in the current checkout on 2026-12-30. These are working-tree numbers,
+Measured in the current checkout on 2026-12-31. These are working-tree numbers,
 not an external audit.
 
 ## Lines of code
 
 | Area | Lines |
 | --- | ---: |
-| Application Ruby | 207,215 |
-| ERB templates | 51,532 |
-| Application JavaScript | 18,804 |
+| Application Ruby | 207,549 |
+| ERB templates | 51,718 |
+| Application JavaScript | 20,395 |
 | Application CSS | 1,648 |
 | `lib/` Ruby | 2,030 |
-| `config/` Ruby | 3,933 |
-| **Production source total** | **285,162** |
-| Test Ruby | 261,956 |
-| **Repository total (source + tests)** | **547,118** |
+| `config/` Ruby | 3,938 |
+| **Production source total** | **287,278** |
+| Test Ruby | 261,293 |
+| **Repository total (source + tests)** | **548,571** |
 
-File counts: **2,768 Ruby files**, **861 ERB templates**, **148 JavaScript
-files**, **498 migrations** and **1,205 test files**.
+File counts: **2,770 Ruby files** across app, lib, config and test, **870 ERB
+templates**, **157 JavaScript files**, **498 migrations** and **1,205 test
+files** (plus one shared test support file).
 
 These counts include generated provider clients and historical migrations, so
 they overstate the amount of hand-maintained product code.
@@ -32,22 +33,21 @@ they overstate the amount of hand-maintained product code.
 | 1,603 | `app/models/demo/generator.rb` |
 | 1,553 | `app/models/goal.rb` |
 | 1,454 | `app/models/simplefin_item/importer.rb` |
+| 1,331 | `app/controllers/reports_controller.rb` |
 | 1,303 | `app/models/provider/yahoo_finance.rb` |
-| 1,281 | `app/controllers/reports_controller.rb` |
 | 1,247 | `app/models/account/provider_import_adapter.rb` |
 | 1,222 | `app/controllers/sophtron_items_controller.rb` |
-| 1,149 | `config/routes.rb` |
+| 1,175 | `app/models/enable_banking_item/importer.rb` |
 
 Tests add another layer: the largest single test is
 `test/models/family/data_importer_test.rb` at 3,273 lines.
 
 ## Static review
 
-- RuboCop: **3,411 files inspected, no offenses** after correcting three
-  trailing-newline issues.
+- RuboCop: **3,410 files inspected, no offenses**.
 - Brakeman: **0 security warnings**, 0 errors, 9 ignored warnings.
-- ERB lint: clean on the touched templates.
-- Full Rails suite: **14,985 runs, 94,951 assertions, 0 failures**.
+- ERB lint on touched templates and Biome on new JavaScript: clean.
+- Full Rails suite: **14,991 runs, 94,976 assertions, 0 failures**.
 
 ## Performance baseline
 
@@ -128,9 +128,11 @@ transactions p95 **under 300 ms**, with a query ceiling near 60.
    but this is a multi-file refactor with provider-specific test coverage.
 2. **Routes.** Provider resource blocks are repetitive. Route helpers or a
    small DSL can remove 100–200 lines without changing URLs.
-3. **Tests.** The 262k-line suite is larger than the production code. Shared
-   examples/table-driven tests could remove repetition, but only where it does
-   not hide intent. Tests are not dead weight by default.
+3. **Tests.** The 261k-line suite is still nearly as large as the production
+   code. A 2026-12-31 pass consolidated provider controller boilerplate and
+   table-driven cases, removing 1,333 lines without changing test or assertion
+   counts (see below). Further cuts would need shared examples or deleting
+   lower-value coverage; tests are not dead weight by default.
 4. **Disabled SMS path.** About 300 lines of controller/test/localization are
    behind `BANK_ALERTS_SMS_ENABLED=false`. Remove only if the second-device
    option is permanently rejected.
@@ -187,3 +189,37 @@ Also fixed:
 - Zero-row detected statement tables emit a DebugLogEntry.
 - Report preview frame requests enforce preview gating; spending changes links escape the Turbo frame.
 - The transactions upcoming endpoint respects the family recurring-transactions-off setting.
+
+## Test-suite trim and follow-up fixes (2026-12-31)
+
+A follow-up review found and fixed:
+
+- Lazy dashboard cards with no data now remove their card instead of returning
+  a 404 frame; the section endpoint rejects non-lazy keys.
+- The lazy mobile sidebar keeps the active account id, so active highlighting,
+  the open group and the fragment cache key match the page it was opened from.
+- Transaction search keeps active filters before the filter popover opens;
+  Clear filters now leaves the Turbo frame.
+- Report section frames apply the index's empty/inaccessible visibility rules,
+  and two report tests now use a six-month period instead of YTD so they still
+  pass in January.
+
+Test cleanup (no test or assertion removed):
+
+- Provider controller tests: six shared request/assertion helpers now cover 75
+  repeated panel checks. The 27 provider controller test files dropped from
+  11,151 to 10,809 lines (-342); the 54-line helper plus two setup lines in
+  `test/test_helper.rb` leave a net **-286**.
+- Table-driven cases: OAuth registration request setup, Valuation::Name
+  mappings, QIF date parsing, financial-planning card renders, Binance ticker
+  parsing, Enable Banking import/balance/dedup cases, SimpleFIN balance
+  mapping and CoinStats symbol matching were consolidated into generated
+  test cases. These account for **-1,047** lines.
+- Overall: test Ruby went from **262,626 to 261,293 lines** (**-1,333**) with
+  identical test and assertion counts in every refactored scope. Including the
+  eight regression tests added by the bug fixes above, the suite is **1,236
+  lines smaller** than before this round.
+- Verification: full Rails suite **14,991 runs, 94,976 assertions, 0 failures,
+  0 errors, 38 skips**; affected browser tests **37 runs, 157 assertions, 0
+  failures**; RuboCop 3,410 files, no offenses; Brakeman 0 warnings; ERB lint
+  and Biome clean.

@@ -98,17 +98,24 @@ above is the comparable pair.
 - Auto-publish handles oversized imports with an error instead of a 500.
 - Report preview frames are gated; report category links navigate full page.
 - Transaction Upcoming endpoint honors the recurring-transactions-disabled flag.
+- Empty lazy dashboard cards remove themselves instead of showing a 404 frame;
+  non-lazy keys are rejected by the section endpoint.
+- The lazy mobile sidebar keeps the active account for highlighting and cache keys.
+- Transaction search keeps active filters before the filter popover opens, and
+  Clear filters navigates outside the frame.
+- Report section frames match the index's empty/inaccessible visibility rules;
+  multi-month and print tests use a six-month period so they pass in January.
 
 ## Verification
 
-- Full Rails suite after all changes: **14,985 runs, 94,951 assertions,
+- Full Rails suite after all changes: **14,991 runs, 94,976 assertions,
   0 failures, 0 errors, 38 skips**.
 - Transactions controller tests after the lazy filter popover: **124 runs,
-  522 assertions, 0 failures**; transactions system tests: **17 runs, 71
-  assertions, 0 failures**.
-- RuboCop, ERB lint, and Brakeman: clean.
-- Reports system tests: 7 runs (one tooltip flake passed on rerun); transactions
-  system tests: 17 runs; bills/mobile system tests: 29 runs.
+  522 assertions, 0 failures**; transactions system tests: **19 runs**.
+- Affected browser suite at final tip: **37 runs, 157 assertions, 0 failures**.
+- RuboCop, ERB lint, Biome, and Brakeman: clean.
+- Test cleanup: **1,333 test lines removed** with identical test and assertion
+  counts in every refactored scope; see docs/codebase-review.md.
 
 ## What remains
 

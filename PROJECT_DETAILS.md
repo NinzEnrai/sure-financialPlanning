@@ -1,10 +1,11 @@
 # PROJECT DETAILS — Sure Finance (NinzEnrai/sure-financialPlanning)
 
-Comprehensive context document. Last updated: 2026-12-30.
+Comprehensive context document. Last updated: 2026-12-31.
 
-**Resuming? Read §46 first.** It describes the current state and points to the
-detailed roadmap, review and handoff artifacts. Sections H1 onwards are dated
-logs, kept because the mistakes in them were expensive to rediscover.
+**Resuming? Read §49 first.** It describes the latest fixes and test-suite
+trim. §46 points to the detailed roadmap, review and handoff artifacts.
+Sections H1 onwards are dated logs, kept because the mistakes in them were
+expensive to rediscover.
 
 ## 0. How to read this document
 
@@ -16,8 +17,9 @@ logs, kept because the mistakes in them were expensive to rediscover.
 | §22 | **Master gotcha list** — read before touching anything | Live |
 | §23 | Current state, the tax phase plan, owner actions | **Start here** |
 | §46 | Current state as of 2026-12-30: mobile/ADHD roadmap, performance, AU email and PDF import | Reference |
-| §47 | Latest 2026-12-30 optimization and bug-fix pass | **Start here** |
-| §48 | 2026-12-30 second parallel optimization pass: reports, bills, sidebar, transactions | **Start here** |
+| §47 | 2026-12-30 optimization and bug-fix pass | Reference |
+| §48 | 2026-12-30 second parallel optimization pass: reports, bills, sidebar, transactions | Reference |
+| §49 | 2026-12-31 follow-up bug fixes and test-suite trim | **Start here** |
 | H1 | Log: 2026-10-25 — wealth graph fix, INR formatting half-wired | History |
 | H2 | Log: 2026-10-25 later — INR complete, price providers wired | History |
 | H3 | Log: 2026-10-26 — production Zerodha bring-up, six bugs | History |
@@ -1881,3 +1883,41 @@ suite at the integrated tip: **14,984 runs, 94,940 assertions, 0 failures,
   docs/codebase-review.md and the commit history.
 - A transient system-test tooltip flake in the spending-vs-normal test passed
   on immediate rerun; the report-changes link test was added and passes.
+
+# 49. Follow-up fixes and test-suite trim (2026-12-31)
+
+## 49.1 Bugs fixed
+
+- Lazy dashboard sections with no data remove their card via a Turbo Stream
+  instead of returning 404 and showing "Content missing". The section
+  endpoint rejects non-lazy keys.
+- The mobile sidebar receives the active account id, keeping active highlight,
+  expanded group state and fragment cache key aligned with the page.
+- Transaction search keeps active filters before the lazy filter popover
+  opens; Clear filters leaves the Turbo frame.
+- Report section frames enforce the index's empty/inaccessible visibility
+  rules; report multi-month and print tests use `last_6_months` so they pass
+  in January.
+
+## 49.2 Test-suite trim
+
+- Removed **1,333 lines of test code** (262,626 -> 261,293) without dropping
+  any test or assertion in the refactored scopes.
+- Provider controller tests: six shared request/assertion helpers cover 75
+  repeated panel checks; 27 files went 11,151 -> 10,809 (-342); net -286 with
+  the 54-line helper and two setup lines.
+- Table-driven cases: OAuth registration requests, Valuation::Name, QIF dates,
+  financial-planning cards, Binance ticker parsing, Enable Banking
+  import/balance/dedup, SimpleFIN balance mapping, CoinStats matching (-1,047).
+- Eight regression tests were added alongside the bug fixes, so the suite is
+  1,236 lines smaller than before this round.
+
+## 49.3 Verification and size
+
+- Full Rails suite: **14,991 runs, 94,976 assertions, 0 failures, 0 errors,
+  38 skips**.
+- Affected browser tests: **37 runs, 157 assertions, 0 failures**.
+- RuboCop: 3,410 files inspected, no offenses. Brakeman: 0 security warnings.
+  ERB lint and Biome: clean on changed files.
+- Production source: **287,278** lines; test Ruby: **261,293** lines; total:
+  **548,571** lines. See `docs/codebase-review.md`.
