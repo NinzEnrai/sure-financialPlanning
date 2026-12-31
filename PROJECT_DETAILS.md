@@ -1844,8 +1844,8 @@ suite at the integrated tip: **14,984 runs, 94,940 assertions, 0 failures,
 
 ## 48.1 Performance
 
-- **Transactions:** the hidden Upcoming tab is lazy-loaded via the upcoming
-  endpoint; measured page average **399.5 -> 283.0 ms**, queries 85.5 -> 84.0.
+- **Transactions:** the hidden Upcoming tab and filter popover are lazy-loaded;
+  measured page average **399.5 -> 274.8 ms**, queries 85.5 -> 81.0.
 - **Bills:** eager-load recurrence rules/accounts. Overview **85 -> 56 queries**,
   all-bills **71 -> 41**, recurring settings **14 -> 9**.
 - **Sidebar:** each account-group body renders once and is reused in the
@@ -1874,7 +1874,7 @@ suite at the integrated tip: **14,984 runs, 94,940 assertions, 0 failures,
 
 ## 48.3 Verification notes
 
-- Full Rails suite at integrated tip: **14,984 runs, 94,940 assertions,
+- Full Rails suite at integrated tip: **14,985 runs, 94,951 assertions,
   0 failures, 0 errors, 38 skips**.
 - Integrated targeted unit run: **589 runs, 2,812 assertions, 0 failures**.
 - Each page lane ran its own targeted controller/helper/system tests; see

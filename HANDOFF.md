@@ -8,7 +8,7 @@ Last updated: 2026-12-30 (Asia/Kolkata)
 - Branch: `main`, pushed to `origin/main`; latest commit before this
   optimization/fix pass was `f22c72362`. This pass is at the tip; check
   `git log -1`.
- - Last full Rails suite: **14,984 runs, 94,940 assertions, 0 failures, 0 errors,
+- Last full Rails suite: **14,985 runs, 94,951 assertions, 0 failures, 0 errors,
   38 skips**. The previous year-end German date-test failure is fixed.
  - Latest integrated targeted unit tests: **589 runs, 2,812 assertions, 0 failures**.
 - Latest dashboard/mobile system tests: **14 runs, 62 assertions, 0 failures**.
@@ -86,7 +86,7 @@ Last updated: 2026-12-30 (Asia/Kolkata)
 ### Second parallel pass (same day)
 
 - **Transactions:** Upcoming tab lazy-loads through the upcoming endpoint
-  (page average 399.5 -> 283.0 ms).
+  and the filter popover loads on demand (page average 399.5 -> 274.8 ms).
 - **Bills:** recurrence rules/accounts eager-loaded (overview 85 -> 56 queries,
   all-bills 71 -> 41, settings 14 -> 9).
 - **Sidebar:** account-group bodies rendered once and reused (32.5 -> 26.2 ms;
