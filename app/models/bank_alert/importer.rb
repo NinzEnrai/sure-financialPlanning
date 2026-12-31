@@ -16,7 +16,7 @@ class BankAlert::Importer
     return alert unless alert.importable?
 
     entry = Account::ProviderImportAdapter.new(alert.account).import_transaction(
-      external_id: "bank_alert_#{alert.external_id}",
+      external_id: transaction_external_id,
       amount: alert.signed_amount,
       currency: alert.currency.presence || alert.account.currency.presence || "INR",
       date: alert.occurred_on,
@@ -37,6 +37,17 @@ class BankAlert::Importer
 
   private
     attr_reader :alert, :apply_rules
+
+    # The same payment often arrives over two channels (an SMS and the bank's
+    # email). The bank reference identifies the transaction across both, while
+    # a message id only identifies one envelope. Fall back to the alert's own id
+    # when no reference was parsed so unrelated alerts cannot collapse together.
+    def transaction_external_id
+      reference = alert.reference.to_s.strip
+      return "bank_alert_#{alert.external_id}" if reference.blank?
+
+      [ "bank_alert", alert.bank_key, alert.account_last4, reference ].compact_blank.join("_")
+    end
 
     def entry_name
       name = alert.payee.presence || alert.display_name

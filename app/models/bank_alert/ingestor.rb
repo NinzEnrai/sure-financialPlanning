@@ -19,15 +19,26 @@ class BankAlert::Ingestor
     @bank_alert_mailbox = bank_alert_mailbox
     @account = account
     @apply_rules = apply_rules
+    @redelivered = false
+  end
+
+  # True when call returned a previously imported alert without importing it
+  # again, so batch pollers can tell a redelivery from a new import.
+  def redelivered?
+    @redelivered
   end
 
   def call
+    @redelivered = false
     raise ArgumentError, "alert text is required" if text.blank?
     raise ArgumentError, "external_id is required" if external_id.blank?
 
     alert = family.bank_alerts.find_or_initialize_by(external_id: external_id)
     return alert if alert.persisted? && alert.ignored?
-    return redeliver(alert) if alert.persisted? && alert.imported?
+    if alert.persisted? && alert.imported?
+      @redelivered = true
+      return redeliver(alert)
+    end
 
     alert.assign_attributes(
       channel: channel,

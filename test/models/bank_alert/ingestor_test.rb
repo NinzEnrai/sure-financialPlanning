@@ -22,7 +22,7 @@ class BankAlert::IngestorTest < ActiveSupport::TestCase
     assert_equal Date.new(2026, 11, 28), entry.date
     assert_equal "swiggy@ybl", entry.name
     assert_equal "bank_alert", entry.source
-    assert_equal "bank_alert_email:hdfc-1", entry.external_id
+    assert_equal "bank_alert_hdfc_1234_123456789012", entry.external_id
     assert_equal "hdfc", entry.transaction.extra.dig("bank_alert", "bank_key")
     assert_equal "1234", entry.transaction.extra.dig("bank_alert", "account_last4")
   end
@@ -104,13 +104,57 @@ class BankAlert::IngestorTest < ActiveSupport::TestCase
     end
   end
 
+  test "imports the same transaction from SMS and email once using the bank reference" do
+    @family.bank_alert_account_mappings.create!(account: @account, bank_key: "hdfc", account_last4: "4321")
+    sms = fixture_alert("01_hdfc_sms_upi_debit.txt")
+    email = fixture_alert("06_hdfc_email_duplicate_of_01.txt")
+
+    assert_difference -> { Entry.count }, 1 do
+      sms_alert = ingest(
+        sms[:body], external_id: "sms:fixture-01", channel: "sms",
+        sender: sms[:sender], received_at: sms[:received_at]
+      )
+      email_alert = ingest(
+        email[:body], external_id: "email:fixture-06", channel: "email",
+        sender: email[:sender], received_at: email[:received_at]
+      )
+
+      assert_equal "imported", sms_alert.status
+      assert_equal "imported", email_alert.status
+      assert_equal sms_alert.entry_id, email_alert.entry_id
+    end
+  end
+
+  test "falls back to the alert id when no bank reference is available" do
+    alert = ingest(
+      "Rs. 40.00 debited from A/c XX1234 on 28-11-26 to chai@ybl",
+      external_id: "email:no-reference"
+    )
+
+    assert_equal "imported", alert.status
+    assert_equal "bank_alert_email:no-reference", alert.entry.external_id
+  end
+
   private
-    def ingest(text, external_id:, received_at: Time.zone.parse("2026-11-28 12:00:00"), sender: "alerts@hdfcbank.net")
+    def fixture_alert(name)
+      raw = file_fixture("bank_alerts/#{name}").read
+      envelope, body = raw.split("\n\n", 2)
+      sender = envelope[/^From:\s*(.+)$/, 1]&.strip
+      received_at = envelope[/^(?:Received|Date):\s*(.+)$/, 1]
+
+      {
+        body: body,
+        sender: sender,
+        received_at: (Time.zone.parse(received_at) rescue Time.zone.parse("2026-11-12 19:42:00"))
+      }
+    end
+
+    def ingest(text, external_id:, received_at: Time.zone.parse("2026-11-28 12:00:00"), sender: "alerts@hdfcbank.net", channel: "email")
       BankAlert::Ingestor.new(
         family: @family,
         text: text,
         external_id: external_id,
-        channel: "email",
+        channel: channel,
         sender: sender,
         received_at: received_at
       ).call

@@ -1,6 +1,8 @@
 require "test_helper"
 
 class BankAlert::MailboxSyncTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
   FakeClient = Struct.new(:messages, :error) do
     def fetch_unseen(limit: 50)
       raise error if error
@@ -45,12 +47,18 @@ class BankAlert::MailboxSyncTest < ActiveSupport::TestCase
   end
 
   test "does not re-import a message that was already synced" do
-    sync = BankAlert::MailboxSync.new(@mailbox, client: FakeClient.new([ sample_message ]))
-    sync.call
+    first_result = BankAlert::MailboxSync.new(@mailbox, client: FakeClient.new([ sample_message ])).call
+    assert_equal 1, first_result.imported
 
+    second_result = nil
     assert_no_difference -> { Entry.count } do
-      BankAlert::MailboxSync.new(@mailbox, client: FakeClient.new([ sample_message ])).call
+      assert_no_enqueued_jobs only: ApplyRulesJob do
+        second_result = BankAlert::MailboxSync.new(@mailbox, client: FakeClient.new([ sample_message ])).call
+      end
     end
+
+    assert_equal 0, second_result.imported
+    assert_equal 1, @family.bank_alerts.where(external_id: "message-1").count
   end
 
   test "records a connection error and a debug log entry" do
@@ -124,6 +132,26 @@ class BankAlert::MailboxSyncTest < ActiveSupport::TestCase
     end
 
     assert_equal 0, @family.bank_alerts.where(external_id: "message-1").count
+  end
+
+  test "counts a failed statement attachment and records the check error" do
+    broken = sample_message
+    broken.message_id = "message-broken-pdf"
+    broken.attachments = [
+      BankAlert::ImapClient::Attachment.new(filename: "statement.pdf", content_type: "application/pdf", body: "not a pdf")
+    ]
+
+    assert_no_difference -> { AccountStatement.count } do
+      result = BankAlert::MailboxSync.new(@mailbox, client: FakeClient.new([ broken ])).call
+
+      assert_equal 1, result.fetched
+      assert_equal 0, result.statements
+      assert_equal 1, result.failed
+    end
+
+    assert_includes @mailbox.reload.last_error.to_s, "could not be imported"
+    assert @mailbox.last_checked_at.present?
+    assert_equal 0, @family.bank_alerts.where(external_id: "message-broken-pdf").count
   end
 
   private

@@ -58,7 +58,9 @@ class BankAlert::MailboxSync
     # window and silently stop every later alert from importing.
     def process_message(message, result)
       if statement_message?(message)
-        result.statements += import_statements(message)
+        statements = import_statements(message)
+        result.statements += statements.created
+        result.failed += statements.failed
         return
       end
 
@@ -66,9 +68,10 @@ class BankAlert::MailboxSync
       # is nothing to import, and it is not a failure.
       return if message.body.blank?
 
-      alert = import_message(message)
+      ingestor = build_ingestor(message)
+      alert = ingestor.call
       case alert&.status
-      when "imported" then result.imported += 1
+      when "imported" then result.imported += 1 unless ingestor.redelivered?
       when "unmatched" then result.unmatched += 1
       when "failed" then result.failed += 1
       end
@@ -96,10 +99,10 @@ class BankAlert::MailboxSync
     end
 
     def import_statements(message)
-      BankStatement::EmailImporter.new(mailbox: mailbox, message: message).call.created
+      BankStatement::EmailImporter.new(mailbox: mailbox, message: message).call
     end
 
-    def import_message(message)
+    def build_ingestor(message)
       BankAlert::Ingestor.new(
         family: mailbox.family,
         text: message.body,
@@ -110,7 +113,7 @@ class BankAlert::MailboxSync
         received_at: message.received_at,
         bank_alert_mailbox: mailbox,
         apply_rules: false
-      ).call
+      )
     end
 
     def record_error(error)

@@ -130,6 +130,35 @@ class BankAlert::ParserTest < ActiveSupport::TestCase
     assert_equal "7890", parsed.account_last4
   end
 
+  test "takes the final group of a grouped masked card number" do
+    parsed = parse(
+      "Payment of INR 724.00 received on your card account 4001 XXXX XXXX 6002 on 15-JUL-26",
+      sender: "credit_cards@icici.bank.in"
+    )
+
+    assert_equal "credit", parsed.direction
+    assert_equal "6002", parsed.account_last4
+  end
+
+  test "handles masks longer than four characters" do
+    parsed = parse(
+      "Rs. 100.00 debited from A/c XXXXXXXX4321 on 28-11-26 to chai@ybl",
+      sender: "AD-HDFCBK"
+    )
+
+    assert_equal "4321", parsed.account_last4
+  end
+
+  test "prefers the credited account over a sender account mentioned later" do
+    parsed = parse(
+      "INR 1,000.00 credited to XXXX6785 on 27-11-26 by NEFT, Sender A/c XXXX9108",
+      sender: "VM-CANBNK-S"
+    )
+
+    assert_equal "credit", parsed.direction
+    assert_equal "6785", parsed.account_last4
+  end
+
   test "handles lakh grouping" do
     parsed = parse("Rs. 1,00,000.00 debited from A/c XX1234 on 05-11-26. Ref 111111111111.")
 

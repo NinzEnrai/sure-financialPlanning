@@ -74,10 +74,12 @@ class BankAlert::Parser
   DATE_MON_D_Y = /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[-\s](\d{1,2})[,\s-]+(\d{2,4})\b/i
 
   LAST4_PATTERNS = [
-    /\b(?:a\/c|ac|acc|account|card|ace)\b\s*(?:no\.?|number|num)?\s*[:#]?\s*[x*•]{0,4}\s*(\d{4})\b/i,
-    /\bending\s+(?:with\s+|in\s+)?[x*•]*\s*(\d{4})\b/i,
+    # A grouped masked number such as "4001 XXXX XXXX 6002" or a long mask
+    # such as "XXXXXXXX4321": capture the final group, not the leading digits.
+    /(?<![A-Za-z0-9])(?:\d{2,}[\s\-]?)?(?:[x*•]{2,}[\s\-]?)+(\d{4})(?![0-9A-Za-z])/i,
+    /\b(?:a\/c|ac|acc|account|card|ace)\b\s*(?:no\.?|number|num)?\s*[:#]?\s*(?:[x*•]+\s*)?(\d{4})\b(?![\s\-]*[x*•]{2,})/i,
+    /\bending\s+(?:with\s+|in\s+)?(?:[x*•]+\s*)*(\d{4})\b/i,
     /\b\d{3}x{3,}(\d{4})\b/i,
-    /\b(?:xx|XX|\*\*|••)\s*(\d{4})\b/,
     /\b(?:a\/c|ac|acc|account|card)\b\s*(?:no\.?|number|num)?\s*[:#]?\s*(\d{6,})\b/i
   ].freeze
 

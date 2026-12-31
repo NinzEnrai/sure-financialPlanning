@@ -68,6 +68,30 @@ class BankAlert::ParserFixtureTest < ActiveSupport::TestCase
     assert_equal "canara", parsed.bank_key
     assert_equal "credit", parsed.direction
     assert_equal BigDecimal("1330614.75"), parsed.amount
+    assert_equal "6785", parsed.account_last4
+    assert_equal BigDecimal("2679815.88"), parsed.balance_after
+  end
+
+  test "parses an ICICI card payment email and takes the final group of a grouped mask" do
+    parsed = parse_fixture("09_icici_email_card_payment_received.txt")
+
+    assert_equal "icici", parsed.bank_key
+    assert_equal "credit", parsed.direction
+    assert_equal BigDecimal("724"), parsed.amount
+    assert_equal Date.new(2026, 7, 15), parsed.occurred_on
+    assert_equal "6002", parsed.account_last4
+  end
+
+  test "parses an SBI NEFT credit email with a long account mask" do
+    parsed = parse_fixture("11_sbi_email_neft_credit_multiline.txt")
+
+    assert_equal "sbi", parsed.bank_key
+    assert_equal "credit", parsed.direction
+    assert_equal BigDecimal("250000"), parsed.amount
+    assert_equal Date.new(2026, 11, 16), parsed.occurred_on
+    assert_equal "4321", parsed.account_last4
+    assert_equal "123456789012", parsed.reference
+    assert_equal BigDecimal("372500.75"), parsed.balance_after
   end
 
   test "recognises Bank of Baroda and Union Bank sender ids" do
