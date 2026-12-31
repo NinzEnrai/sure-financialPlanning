@@ -176,7 +176,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     assert_select "section[data-section-key='trends_insights'] thead th", text: I18n.t("reports.trends.month")
     assert_select "turbo-frame#reports_section_trends_insights", count: 0
 
-    get reports_path(period_type: :ytd)
+    get reports_path(period_type: :last_6_months)
     assert_response :ok
     assert_nil controller.instance_variable_get(:@trends_data)
     assert_select "section[data-section-key='trends_insights'] turbo-frame#reports_section_trends_insights[src*=?]", "section=trends_insights"
@@ -199,7 +199,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
 
   test "print renders deferred sections inline" do
     @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true))
-    get print_reports_path(period_type: :ytd)
+    get print_reports_path(period_type: :last_6_months)
     assert_response :ok
     assert_not_nil controller.instance_variable_get(:@net_worth_metrics)
     assert_not_nil controller.instance_variable_get(:@trends_data)
@@ -299,6 +299,17 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     get reports_path
     assert_response :ok
     assert_select "h3", text: I18n.t("reports.empty_state.title")
+  end
+
+  test "report section frames are not found when the index would hide them" do
+    @family.accounts.each { |account| account.entries.destroy_all }
+
+    %w[net_worth trends_insights].each do |section|
+      get reports_path(period_type: :monthly, section: section),
+        headers: { "Turbo-Frame" => "reports_section_#{section}" }
+
+      assert_response :not_found, "#{section} should not render when the index is empty"
+    end
   end
 
   test "index with budget performance for current month" do

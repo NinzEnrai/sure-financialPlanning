@@ -170,6 +170,9 @@ class ReportsController < ApplicationController
     # section needs is built, so the frame request does not pay for the rest of
     # the report.
     def render_framed_section(section_key)
+      # The index hides every section when the family has no transactions or
+      # the viewer has no accessible accounts; the frame must match.
+      return head :not_found if !Current.family.transactions.any? || !accessible_accounts.any?
       return head :not_found if section_key == "spending_vs_normal" && !preview_features_enabled?
 
       setup_report_period
