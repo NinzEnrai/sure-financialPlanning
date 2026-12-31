@@ -1,0 +1,6 @@
+<%= turbo_frame_tag "dashboard-section-#{@section[:key]}" do %>
+  <%# A lazy section with nothing to show removes its card instead of
+      returning 404, which Turbo would replace with a "Content missing"
+      error. #section only serves keys in LAZY_DASHBOARD_SECTIONS. %>
+  <%= turbo_stream.remove "dashboard-section-card-#{@section[:key]}" %>
+<% end %>

@@ -79,14 +79,16 @@ class PagesController < ApplicationController
   # enters the viewport.
   def section
     section_key = params[:section_key]
+    return head :not_found unless LAZY_DASHBOARD_SECTIONS.include?(section_key)
+
     builder = dashboard_section_builders[section_key]
     return head :not_found unless builder
 
     load_dashboard_section_context(section_key)
     @section = builder.call
-    return head :not_found unless @section && @section[:visible]
+    return head :not_found unless @section
 
-    render :section, layout: false
+    render(@section[:visible] ? :section : :section_hidden, layout: false)
   end
 
   def intro

@@ -347,6 +347,27 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_select "section[data-section-key='balance_sheet'] button[data-balance-sheet-expand-all]"
   end
 
+  test "dashboard section endpoint rejects non-lazy cards" do
+    %w[cashflow_sankey insights_feed].each do |key|
+      get dashboard_section_path(key)
+
+      assert_response :not_found, "#{key} must not use the lazy section endpoint"
+    end
+  end
+
+  test "a lazy dashboard section with no data removes its card" do
+    empty_period = { start_date: "2000-01-01", end_date: "2000-01-02" }
+
+    get root_path, params: empty_period
+    assert_response :ok
+    assert_select "section#dashboard-section-card-outflows_donut[data-section-key='outflows_donut']"
+
+    get dashboard_section_path("outflows_donut"), params: empty_period
+
+    assert_response :success
+    assert_select "turbo-frame#dashboard-section-outflows_donut turbo-stream[action='remove'][target='dashboard-section-card-outflows_donut']"
+  end
+
   test "update_section_hidden rejects unknown sections" do
     patch dashboard_section_hidden_path("not_a_widget"), params: { hidden: true }
 
