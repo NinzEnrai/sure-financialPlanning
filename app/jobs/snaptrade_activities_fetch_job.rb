@@ -171,6 +171,9 @@ class SnaptradeActivitiesFetchJob < ApplicationJob
       Rails.logger.error(
         "SnaptradeActivitiesFetchJob - Failed to process activities for account #{snaptrade_account.id}: #{e.message}"
       )
+      # Propagate to perform's failure path so activities_fetch_pending is
+      # cleared and the sync-complete broadcast still fires.
+      raise
     end
 
     def update_sync_stats(snaptrade_account, result)

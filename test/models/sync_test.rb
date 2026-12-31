@@ -212,6 +212,54 @@ class SyncTest < ActiveSupport::TestCase
     assert_equal "provider blew up", sync.error
   end
 
+  test "repeated finalize does not re-run post-sync or broadcast for an already-completed sync" do
+    sync = Sync.create!(syncable: accounts(:depository), status: :syncing)
+
+    Account.any_instance.expects(:perform_post_sync).once
+    Account.any_instance.expects(:broadcast_sync_complete).once
+
+    sync.finalize_if_all_children_finalized
+
+    assert_equal "completed", sync.reload.status
+
+    Sync.find(sync.id).finalize_if_all_children_finalized
+
+    assert_equal "completed", sync.reload.status
+  end
+
+  test "repeated finalize does not re-run post-sync or broadcast for an already-failed sync" do
+    sync = Sync.create!(syncable: accounts(:depository), status: :syncing)
+    sync.fail!
+
+    Account.any_instance.expects(:perform_post_sync).once
+    Account.any_instance.expects(:broadcast_sync_complete).once
+
+    sync.finalize_if_all_children_finalized
+    Sync.find(sync.id).finalize_if_all_children_finalized
+
+    assert_equal "failed", sync.reload.status
+  end
+
+  test "a late child still finalizes a non-terminal parent without re-running post-sync" do
+    family = families(:dylan_family)
+    parent = Sync.create!(syncable: family, status: :syncing)
+    child = Sync.create!(syncable: accounts(:depository), parent: parent, status: :completed)
+
+    Account.any_instance.expects(:perform_post_sync).once
+    Account.any_instance.expects(:broadcast_sync_complete).once
+    Family.any_instance.expects(:perform_post_sync).once
+    Family.any_instance.expects(:broadcast_sync_complete).once
+
+    child.finalize_if_all_children_finalized
+
+    assert_equal "completed", parent.reload.status
+
+    # A repeated/late signal must propagate safely without re-running either side's post-sync
+    Sync.find(child.id).finalize_if_all_children_finalized
+
+    assert_equal "completed", parent.reload.status
+  end
+
   test "request_cancel! resolves a pending sync immediately" do
     sync = Sync.create!(syncable: accounts(:depository))
 

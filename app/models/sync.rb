@@ -284,11 +284,17 @@ class Sync < ApplicationRecord
         end
       end
 
-      # If we make it here, the sync is finalized.  Run post-sync, regardless of failure/success —
+      # Run post-sync once, on the call that finishes finalization (either this call transitioned
+      # the sync, or the sync was terminalized earlier and was only waiting for its children) —
       # unless the sync was terminalized externally (marked stale by SyncCleanerJob while its job
       # was still running). A stale sync's job has been written off: re-running transfer matching,
       # rules, and broadcasts for it would apply side effects for work the system already abandoned.
-      perform_post_sync unless stale?
+      # The completion is recorded under the row lock so repeated finalize calls and late children
+      # cannot re-run post-sync, rules, or broadcasts for an already-finalized sync.
+      if !stale? && !post_sync_completed?
+        perform_post_sync
+        mark_post_sync_completed!
+      end
     end
 
     # If this sync has a parent, try to finalize it so the child status propagates up the chain.
@@ -327,6 +333,16 @@ class Sync < ApplicationRecord
     end
 
   private
+    POST_SYNC_COMPLETED_KEY = "post_sync_completed_at".freeze
+
+    def post_sync_completed?
+      data.is_a?(Hash) && data[POST_SYNC_COMPLETED_KEY].present?
+    end
+
+    def mark_post_sync_completed!
+      update_columns(data: (data || {}).merge(POST_SYNC_COMPLETED_KEY => Time.current.iso8601))
+    end
+
     def log_status_change
       Rails.logger.info("changing from #{aasm.from_state} to #{aasm.to_state} (event: #{aasm.current_event})")
     end
