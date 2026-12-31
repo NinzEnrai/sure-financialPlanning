@@ -29,12 +29,22 @@ module AccountsHelper
     }
   end
 
-  # Returns the account id segment from `/accounts/<id>(/...)?`, or nil.
-  # Used as a cache-key component so the sidebar's active-link styling is
-  # correct without busting the cache for every unrelated path change.
+  # The account currently being viewed, or nil. The mobile sidebar loads in
+  # its own request, where the path is /accounts/sidebar; the layout forwards
+  # the active id so that request keeps the same active styling and cache key
+  # as the page it was opened from.
   def sidebar_active_account_id
+    supplied = params[:active_account_id].to_s
+    return supplied if supplied.match?(/\A[0-9A-Za-z_-]{1,64}\z/) && supplied != "sidebar"
+
     match = request.path.match(%r{\A/accounts/([\w-]+)})
-    match && match[1]
+    return nil if match.nil? || match[1] == "sidebar"
+
+    match[1]
+  end
+
+  def sidebar_account_active?(account)
+    sidebar_active_account_id == account.id.to_s
   end
 
   # Cache key for `accounts/_account_sidebar_tabs.html.erb`.

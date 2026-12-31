@@ -25,10 +25,12 @@ class MobileCorePagesTest < ApplicationSystemTestCase
   end
 
   test "mobile account sidebar loads on demand" do
-    visit root_path
+    account = accounts(:depository)
+    visit account_path(account)
 
     find("[data-action='app-layout#openMobileSidebar']").click
     assert_selector "#account-sidebar-tabs", visible: true
+    assert_selector "a[href='#{account_path(account)}'][data-active-account]", visible: true
   end
 
   test "transaction filters fit a 320px viewport" do

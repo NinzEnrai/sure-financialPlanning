@@ -421,6 +421,20 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-breadcrumbs] > span:last-child", text: @account.name
   end
 
+  test "mobile sidebar keeps the viewed account marked active" do
+    get account_url(@account)
+
+    assert_response :success
+    assert_select "turbo-frame#mobile-account-sidebar[src*='active_account_id=#{@account.id}']"
+
+    get sidebar_accounts_path(tab: "all", frame: "mobile-account-sidebar", active_account_id: @account.id)
+
+    assert_response :success
+    assert_select "a[href='#{account_path(@account)}'][data-active-account]", minimum: 1
+    assert_select "a[href='#{account_path(@account)}'].bg-container", minimum: 1
+    assert_select "details[open] a[href='#{account_path(@account)}']", minimum: 1
+  end
+
   test "the accounts list itself stays the unlinked current crumb" do
     get accounts_url
 

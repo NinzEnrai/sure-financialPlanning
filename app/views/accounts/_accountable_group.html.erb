@@ -1,7 +1,7 @@
 <%# locals: (account_group:, mobile: false, all_tab: false, open: nil, sortable: false, body_only: false, **args) %>
 
 <% body = capture do %>
-  <% is_open = open.nil? ? (account_group.accounts.any? { |account| page_active?(account_path(account)) } || Current.user.always_expanded_account_group?(account_group.key)) : open %>
+  <% is_open = open.nil? ? (account_group.accounts.any? { |account| sidebar_account_active?(account) } || Current.user.always_expanded_account_group?(account_group.key)) : open %>
   <%= render DS::Disclosure.new(align: :left, open: is_open) do |disclosure| %>
     <% disclosure.with_summary_content do %>
       <div class="flex items-center gap-3">
@@ -61,9 +61,9 @@
         <%= link_to account_path(account),
                   class: class_names(
                     "block flex items-center gap-2 px-3 py-2 rounded-lg min-w-0 grow",
-                    page_active?(account_path(account)) ? "bg-container" : "hover:bg-surface-hover"
+                    sidebar_account_active?(account) ? "bg-container" : "hover:bg-surface-hover"
                   ),
-                  data: page_active?(account_path(account)) ? { active_account: true } : {},
+                  data: sidebar_account_active?(account) ? { active_account: true } : {},
                   title: account.name do %>
           <%= render "accounts/logo", account: account, size: "sm", color: account_group.color %>
 
