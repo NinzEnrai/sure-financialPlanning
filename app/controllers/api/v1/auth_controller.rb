@@ -59,6 +59,7 @@ module Api
         # failure (e.g., racing uniqueness) would leave the user/invite/family
         # committed while the client got a 422 "Failed to register device".
         token_response = nil
+        invite_code_invalid = false
         begin
           ActiveRecord::Base.transaction do
             User.lock_first_user_role!
@@ -68,13 +69,28 @@ module Api
               render json: { errors: user.errors.full_messages }, status: :unprocessable_entity
               raise ActiveRecord::Rollback
             end
-            InviteCode.claim!(params[:invite_code]) if params[:invite_code].present?
+
+            if params[:invite_code].present?
+              # Lock the row so concurrent signups cannot both read and then
+              # destroy the same code; claim! must still succeed or we roll back.
+              invite_code = InviteCode.lock.find_by(token: params[:invite_code].downcase)
+              unless invite_code && InviteCode.claim!(params[:invite_code])
+                invite_code_invalid = true
+                raise ActiveRecord::Rollback
+              end
+            end
+
             device = MobileDevice.upsert_device!(user, device_params)
             token_response = device.issue_token!
           end
         rescue ActiveRecord::RecordInvalid, User::InactiveError => e
           Rails.logger.error("[Auth] Device registration failed: #{e.class} - #{e.message}")
           render json: { error: "Failed to register device" }, status: :unprocessable_entity
+          return
+        end
+
+        if invite_code_invalid
+          render json: { error: "Invalid invite code" }, status: :forbidden
           return
         end
 

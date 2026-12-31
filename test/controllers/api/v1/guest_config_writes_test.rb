@@ -69,6 +69,34 @@ class Api::V1::GuestConfigWritesTest < ActionDispatch::IntegrationTest
     assert_response :created
   end
 
+  test "guest api keys cannot auto-publish transaction imports that create categories" do
+    category_name = "Guest Import Category #{SecureRandom.hex(4)}"
+    csv_content = "date,amount,name,category\n2023-01-01,-10.00,Coffee,#{category_name}"
+
+    assert_difference("Import.count", 1) do
+      assert_no_enqueued_jobs only: ImportJob do
+        post api_v1_imports_url,
+          params: {
+            type: "TransactionImport",
+            raw_file_content: csv_content,
+            date_col_label: "date",
+            amount_col_label: "amount",
+            name_col_label: "name",
+            category_col_label: "category",
+            date_format: "%Y-%m-%d",
+            publish: "true"
+          },
+          headers: @headers
+      end
+    end
+
+    assert_response :forbidden
+    json_response = JSON.parse(response.body)
+    assert_equal "forbidden", json_response["error"]
+    assert_equal "Guests cannot create categories or tags", json_response["message"]
+    assert_equal "pending", Import.find(json_response["import_id"]).status
+  end
+
   private
 
     def guest_api_key

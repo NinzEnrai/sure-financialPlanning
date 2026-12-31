@@ -1380,7 +1380,176 @@ class Api::V1::ImportsControllerTest < ActionDispatch::IntegrationTest
     assert_response :created
   end
 
+  test "should reject creating an import for accounts the user cannot write" do
+    private_account = create_member_account(name: "Member Private Import #{SecureRandom.hex(4)}")
+    read_only_account = create_member_account(name: "Member Read Only Import #{SecureRandom.hex(4)}", shared_permission: "read_only")
+    csv_content = "date,amount,name\n2023-01-01,-10.00,Test Transaction"
+
+    [ private_account, read_only_account ].each do |account|
+      assert_no_difference("Import.count") do
+        post api_v1_imports_url,
+             params: {
+               raw_file_content: csv_content,
+               date_col_label: "date",
+               amount_col_label: "amount",
+               name_col_label: "name",
+               account_id: account.id
+             },
+             headers: api_headers(@api_key)
+      end
+
+      assert_response :forbidden
+      assert_equal "forbidden", JSON.parse(response.body)["error"]
+    end
+  end
+
+  test "should not auto-publish an import targeting an account the user cannot write" do
+    private_account = create_member_account(name: "Member Private Publish #{SecureRandom.hex(4)}")
+    csv_content = "date,amount,name,account\n2023-01-01,-10.00,Test Transaction,#{private_account.name}"
+
+    assert_difference("Import.count", 1) do
+      assert_no_enqueued_jobs only: ImportJob do
+        post api_v1_imports_url,
+             params: {
+               raw_file_content: csv_content,
+               date_col_label: "date",
+               amount_col_label: "amount",
+               name_col_label: "name",
+               account_col_label: "account",
+               date_format: "%Y-%m-%d",
+               publish: "true"
+             },
+             headers: api_headers(@api_key)
+      end
+    end
+
+    assert_response :forbidden
+    json_response = JSON.parse(response.body)
+    assert_equal "forbidden", json_response["error"]
+    assert_equal "You do not have write access to this import's accounts", json_response["message"]
+    import = Import.find(json_response["import_id"])
+    assert_equal "pending", import.status
+    assert_equal private_account.id, import.mappings.accounts.find_by(key: private_account.name).mappable_id
+  end
+
+  test "should forbid auto-publishing a Sure import when its accounts are not writable" do
+    ndjson_content = {
+      type: "Account",
+      data: {
+        id: "account_1",
+        name: "Checking",
+        balance: "100",
+        currency: "USD",
+        accountable_type: "Depository"
+      }
+    }.to_json
+    SureImport.any_instance.stubs(:accounts_writable_by?).returns(false)
+
+    assert_difference("Import.count") do
+      assert_no_enqueued_jobs only: ImportJob do
+        post api_v1_imports_url,
+             params: {
+               type: "SureImport",
+               raw_file_content: ndjson_content,
+               publish: "true"
+             },
+             headers: api_headers(@api_key)
+      end
+    end
+
+    assert_response :forbidden
+    json_response = JSON.parse(response.body)
+    assert_equal "forbidden", json_response["error"]
+    assert_equal "pending", Import.find(json_response["import_id"]).status
+  end
+
+  test "should not preflight an account outside the user's accessible accounts" do
+    private_account = create_member_account(name: "Member Private Preflight #{SecureRandom.hex(4)}")
+
+    assert_no_difference("Import.count") do
+      post preflight_api_v1_imports_url,
+           params: {
+             raw_file_content: "date,amount,name\n2023-01-01,-10.00,Test Transaction",
+             date_col_label: "date",
+             amount_col_label: "amount",
+             name_col_label: "name",
+             account_id: private_account.id
+           },
+           headers: api_headers(@api_key)
+    end
+
+    assert_response :not_found
+    assert_equal "record_not_found", JSON.parse(response.body)["error"]
+  end
+
+  test "should allow preflighting a read-only shared account" do
+    read_only_account = create_member_account(name: "Member Read Only Preflight #{SecureRandom.hex(4)}", shared_permission: "read_only")
+
+    assert_no_difference("Import.count") do
+      post preflight_api_v1_imports_url,
+           params: {
+             raw_file_content: "date,amount,name\n2023-01-01,-10.00,Test Transaction",
+             date_col_label: "date",
+             amount_col_label: "amount",
+             name_col_label: "name",
+             account_id: read_only_account.id
+           },
+           headers: api_headers(@api_key)
+    end
+
+    assert_response :success
+  end
+
+  test "should sync mappings after creating an import and preserve family categories" do
+    category = categories(:food_and_drink)
+    tag = tags(:one)
+    csv_content = "date,amount,name,category,tags\n2023-01-15,-10.00,Coffee,Food & Drink,Trips"
+
+    assert_difference([ "Import.count", "Import::Row.count" ], 1) do
+      post api_v1_imports_url,
+           params: {
+             raw_file_content: csv_content,
+             date_col_label: "date",
+             amount_col_label: "amount",
+             name_col_label: "name",
+             category_col_label: "category",
+             tags_col_label: "tags",
+             date_format: "%Y-%m-%d",
+             account_id: @account.id
+           },
+           headers: api_headers(@api_key)
+    end
+
+    assert_response :created
+    import = Import.find(JSON.parse(response.body).dig("data", "id"))
+    category_mapping = import.mappings.categories.find_by(key: "Food & Drink")
+    assert_not_nil category_mapping
+    assert_equal category.id, category_mapping.mappable_id
+    tag_mapping = import.mappings.tags.find_by(key: "Trips")
+    assert_not_nil tag_mapping
+    assert_equal tag.id, tag_mapping.mappable_id
+
+    import.publish
+    import.reload
+    assert_equal "complete", import.status
+    transaction = Transaction.joins(:entry).find_by!(entries: { import_id: import.id })
+    assert_equal category.id, transaction.category_id
+    assert_equal [ tag.id ], transaction.tag_ids
+  end
+
   private
+
+    def create_member_account(name:, shared_permission: nil)
+      account = @family.accounts.create!(
+        owner: users(:family_member),
+        name: name,
+        accountable: Depository.new,
+        balance: 0,
+        currency: "USD"
+      )
+      account.account_shares.create!(user: @user, permission: shared_permission) if shared_permission
+      account
+    end
 
     def build_ndjson(records)
       records.map(&:to_json).join("\n")

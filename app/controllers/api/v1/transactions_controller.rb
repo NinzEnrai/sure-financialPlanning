@@ -3,6 +3,7 @@
 class Api::V1::TransactionsController < Api::V1::BaseController
   include Pagy::Backend
   include Api::V1::TransactionLookup
+  include Api::V1::AccountAuthorization
 
   # Ensure proper scope authorization for read vs write access
   before_action :ensure_read_scope, only: [ :index, :show ]
@@ -99,6 +100,8 @@ class Api::V1::TransactionsController < Api::V1::BaseController
       return render_existing_idempotent_entry(existing_entry)
     end
 
+    return unless valid_transaction_references!
+
     @entry = account.entries.new(entry_params_for_create)
 
     if @entry.save
@@ -123,6 +126,8 @@ class Api::V1::TransactionsController < Api::V1::BaseController
     else
       raise
     end
+  rescue ActiveRecord::RecordNotFound
+    render json: { error: "not_found", message: "Account not found" }, status: :not_found
   rescue => e
     Rails.logger.error "TransactionsController#create error: #{e.message}"
     Rails.logger.error e.backtrace.join("\n")
@@ -134,6 +139,8 @@ class Api::V1::TransactionsController < Api::V1::BaseController
   end
 
   def update
+    return unless require_account_annotation_permission!(@entry.account)
+
     if @entry.split_child?
       render json: { error: "validation_failed", message: "Split child transactions cannot be edited directly. Use the split editor." }, status: :unprocessable_entity
       return
@@ -144,6 +151,8 @@ class Api::V1::TransactionsController < Api::V1::BaseController
       return
     end
 
+    return unless valid_transaction_references!
+
     Entry.transaction do
       if @entry.update(entry_params_for_update)
         sync_needed = @entry.saved_changes_affect_balances?
@@ -151,7 +160,7 @@ class Api::V1::TransactionsController < Api::V1::BaseController
         # Handle tags separately - only when explicitly provided in the request
         # This allows clearing tags with tag_ids: [] while preserving tags when not specified
         if tags_provided?
-          @entry.transaction.tag_ids = transaction_params[:tag_ids] || []
+          @entry.transaction.tag_ids = scoped_transaction_references(tag_ids: transaction_params[:tag_ids])[:tag_ids]
           @entry.transaction.save!
           @entry.transaction.lock_attr!(:tag_ids) if @entry.transaction.tags.any?
         end
@@ -183,6 +192,8 @@ class Api::V1::TransactionsController < Api::V1::BaseController
   end
 
   def destroy
+    return unless require_account_write_permission!(@entry.account)
+
     if @entry.split_child?
       render json: { error: "validation_failed", message: "Split child transactions cannot be deleted individually." }, status: :unprocessable_entity
       return
@@ -324,6 +335,12 @@ class Api::V1::TransactionsController < Api::V1::BaseController
     end
 
     def entry_params_for_create
+      references = scoped_transaction_references(
+        category_id: transaction_params[:category_id],
+        merchant_id: transaction_params[:merchant_id],
+        tag_ids: transaction_params[:tag_ids]
+      )
+
       entry_params = {
         name: transaction_params[:name] || transaction_params[:description],
         date: transaction_params[:date],
@@ -332,9 +349,9 @@ class Api::V1::TransactionsController < Api::V1::BaseController
         notes: transaction_params[:notes],
         entryable_type: "Transaction",
         entryable_attributes: {
-          category_id: transaction_params[:category_id],
-          merchant_id: transaction_params[:merchant_id],
-          tag_ids: transaction_params[:tag_ids] || []
+          category_id: references[:category_id],
+          merchant_id: references[:merchant_id],
+          tag_ids: references[:tag_ids]
         }
       }
       if idempotency_key_requested?
@@ -346,25 +363,70 @@ class Api::V1::TransactionsController < Api::V1::BaseController
     end
 
     def entry_params_for_update
+      permitted = permitted_update_params
+      references = scoped_transaction_references(
+        category_id: permitted[:category_id],
+        merchant_id: permitted[:merchant_id]
+      )
+
       entry_params = {
-        name: transaction_params[:name] || transaction_params[:description],
-        date: transaction_params[:date],
-        notes: transaction_params[:notes],
+        name: permitted[:name] || permitted[:description],
+        date: permitted[:date],
+        notes: permitted[:notes],
         entryable_attributes: {
           id: @entry.entryable_id,
-          category_id: transaction_params[:category_id],
-          merchant_id: transaction_params[:merchant_id]
+          category_id: references[:category_id],
+          merchant_id: references[:merchant_id]
           # Note: tag_ids handled separately in update action to distinguish
           # "not provided" from "explicitly set to empty"
         }.compact_blank
       }
 
       # Only update amount if provided
-      if transaction_params[:amount].present?
-        entry_params[:amount] = calculate_signed_amount
+      if permitted[:amount].present?
+        entry_params[:amount] = calculate_signed_amount(permitted)
       end
 
       entry_params.compact
+    end
+
+    # read_write shares may annotate only; owner and full_control keep full edit access.
+    def permitted_update_params
+      return transaction_params unless annotate_only_transaction?
+
+      transaction_params.slice(:notes, :category_id, :merchant_id)
+    end
+
+    def annotate_only_transaction?
+      @entry.account.permission_for(current_resource_owner) == :read_write
+    end
+
+    def transaction_references
+      @transaction_references ||= Entry::SplitReferences.for_user(current_resource_owner.family, current_resource_owner)
+    end
+
+    def scoped_transaction_references(category_id: nil, merchant_id: nil, tag_ids: nil)
+      transaction_references.scope(category_id: category_id, merchant_id: merchant_id, tag_ids: tag_ids)
+    end
+
+    # Transaction's belongs_to :category and :merchant are unscoped, so a known
+    # id from another family would be accepted if passed straight through.
+    def valid_transaction_references!
+      unknown = transaction_references.unknown(
+        category_id: transaction_params[:category_id],
+        merchant_id: transaction_params[:merchant_id],
+        tag_ids: transaction_params[:tag_ids]
+      )
+      return true if unknown.empty?
+
+      kind, id = unknown.first
+      message = "Unknown #{kind}: #{id}"
+      render json: {
+        error: "validation_failed",
+        message: message,
+        errors: [ message ]
+      }, status: :unprocessable_entity
+      false
     end
 
     # Check if tag_ids was explicitly provided in the request.
@@ -422,9 +484,9 @@ class Api::V1::TransactionsController < Api::V1::BaseController
       render :show, status: :ok
     end
 
-    def calculate_signed_amount
-      amount = transaction_params[:amount].to_f
-      nature = transaction_params[:nature]
+    def calculate_signed_amount(permitted_params = transaction_params)
+      amount = permitted_params[:amount].to_f
+      nature = permitted_params[:nature]
 
       case nature&.downcase
       when "income", "inflow"

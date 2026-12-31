@@ -1000,7 +1000,113 @@ class Api::V1::TradesControllerTest < ActionDispatch::IntegrationTest
     assert trade_data.key?("notes")
   end
 
+  test "index and show only expose trades on accounts the user can access" do
+    @user = users(:family_member)
+    shared_trade = create_account_with_trade(owner: users(:family_admin), share_for: @user, permission: "full_control")
+    private_trade = create_account_with_trade(owner: users(:family_admin))
+
+    get api_v1_trades_url, headers: api_headers(read_write_api_key)
+    assert_response :success
+    trade_ids = JSON.parse(response.body).fetch("trades").map { |trade| trade["id"] }
+    assert_includes trade_ids, shared_trade.id
+    assert_not_includes trade_ids, private_trade.id
+    assert_not_includes trade_ids, trades(:one).id
+
+    get api_v1_trade_url(shared_trade), headers: api_headers(read_write_api_key)
+    assert_response :success
+
+    get api_v1_trade_url(private_trade), headers: api_headers(read_write_api_key)
+    assert_response :not_found
+  end
+
+  test "create rejects accounts the user cannot write" do
+    @user = users(:family_member)
+    private_account = create_account_with_trade(owner: users(:family_admin)).entry.account
+    security = Security.create!(ticker: "NOWRITE", name: "No Write Security", country_code: "US")
+
+    [ private_account, accounts(:credit_card) ].each do |account|
+      assert_no_difference([ "Entry.count", "Trade.count" ]) do
+        post "/api/v1/trades",
+          params: { trade: {
+            account_id: account.id,
+            type: "buy",
+            date: Date.current,
+            qty: 1,
+            price: 10,
+            security_id: security.id
+          } },
+          headers: api_headers(read_write_api_key)
+      end
+
+      assert_response :not_found
+      assert_equal "Account not found", JSON.parse(response.body)["message"]
+    end
+  end
+
+  test "update and destroy reject read-only and read-write shares but allow full control" do
+    @user = users(:family_member)
+
+    %w[read_only read_write].each do |permission|
+      trade = create_account_with_trade(owner: users(:family_admin), share_for: @user, permission: permission)
+
+      patch api_v1_trade_url(trade),
+        params: { trade: { notes: "Should not save" } },
+        headers: api_headers(read_write_api_key)
+      assert_response :forbidden
+      assert_nil trade.entry.reload.notes
+
+      assert_no_difference("Entry.count") do
+        delete api_v1_trade_url(trade), headers: api_headers(read_write_api_key)
+      end
+      assert_response :forbidden
+    end
+
+    trade = create_account_with_trade(owner: users(:family_admin), share_for: @user, permission: "full_control")
+    entry_id = trade.entry.id
+
+    patch api_v1_trade_url(trade),
+      params: { trade: { notes: "Shared edit" } },
+      headers: api_headers(read_write_api_key)
+    assert_response :success
+    assert_equal "Shared edit", trade.entry.reload.notes
+
+    delete api_v1_trade_url(trade), headers: api_headers(read_write_api_key)
+    assert_response :success
+    assert_not Entry.exists?(entry_id)
+  end
+
+  test "update rejects a category from another family" do
+    trade = trades(:one)
+    foreign_category = families(:empty).categories.create!(name: "Foreign Category", color: "#123456", lucide_icon: "circle")
+
+    patch api_v1_trade_url(trade),
+      params: { trade: { category_id: foreign_category.id, notes: "Should not save" } },
+      headers: api_headers(read_write_api_key)
+    assert_response :unprocessable_entity
+    assert_equal "validation_failed", JSON.parse(response.body)["error"]
+    assert_nil trade.entry.reload.notes
+  end
+
   private
+
+    def create_account_with_trade(owner:, share_for: nil, permission: nil)
+      account = @user.family.accounts.create!(
+        owner: owner,
+        name: "Permission Brokerage #{SecureRandom.hex(4)}",
+        accountable: Investment.new,
+        balance: 0,
+        currency: "USD"
+      )
+      account.account_shares.create!(user: share_for, permission: permission) if share_for
+
+      account.entries.create!(
+        name: "Buy 1 share of AAPL",
+        date: Date.current,
+        amount: 100,
+        currency: "USD",
+        entryable: Trade.new(security: securities(:aapl), qty: 1, price: 100, currency: "USD")
+      ).trade
+    end
 
     def read_write_api_key
       @read_write_api_key ||= ApiKey.create!(

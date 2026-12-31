@@ -229,6 +229,28 @@ class Api::V1::AuthControllerTest < ActionDispatch::IntegrationTest
     assert_response :created
   end
 
+  test "signup rolls back and rejects the invite code when claiming it fails" do
+    invite_code = InviteCode.create!
+    InviteCode.stubs(:claim!).returns(false)
+
+    assert_no_difference([ "User.count", "Family.count" ]) do
+      post "/api/v1/auth/signup", params: {
+        user: {
+          email: "raced-invite@example.com",
+          password: "SecurePass123!",
+          first_name: "Raced",
+          last_name: "Invite"
+        },
+        device: @device_info,
+        invite_code: invite_code.token
+      }
+    end
+
+    assert_response :forbidden
+    assert_equal "Invalid invite code", JSON.parse(response.body)["error"]
+    assert InviteCode.exists?(invite_code.id)
+  end
+
   test "should reject invalid invite code" do
     # Mock invite code requirement
     Api::V1::AuthController.any_instance.stubs(:invite_code_required?).returns(false)

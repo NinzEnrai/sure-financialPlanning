@@ -366,7 +366,99 @@ class Api::V1::ValuationsControllerTest < ActionDispatch::IntegrationTest
     assert valuation_data.key?("notes")
   end
 
+  test "should scope index and show to accounts the user can access" do
+    @user = users(:family_member)
+    private_account = create_account(owner: users(:family_admin))
+    private_entry = create_valuation_entry(private_account)
+    shared_account = create_account(owner: users(:family_admin), share_for: @user, permission: "read_only")
+    shared_entry = create_valuation_entry(shared_account)
+    key = api_key_for(@user)
+
+    get api_v1_valuations_url, headers: api_headers(key)
+    assert_response :success
+    valuation_ids = JSON.parse(response.body).fetch("valuations").map { |valuation| valuation["id"] }
+    assert_includes valuation_ids, shared_entry.id
+    assert_not_includes valuation_ids, private_entry.id
+
+    get api_v1_valuation_url(private_entry), headers: api_headers(key)
+    assert_response :not_found
+
+    get api_v1_valuation_url(shared_entry), headers: api_headers(key)
+    assert_response :success
+  end
+
+  test "should reject create on inaccessible accounts and require write access on shared accounts" do
+    @user = users(:family_member)
+    private_account = create_account(owner: users(:family_admin))
+    read_only_account = create_account(owner: users(:family_admin), share_for: @user, permission: "read_only")
+    read_write_account = create_account(owner: users(:family_admin), share_for: @user, permission: "read_write")
+    key = api_key_for(@user)
+
+    [ [ private_account, :not_found ], [ read_only_account, :forbidden ], [ read_write_account, :forbidden ] ].each do |account, status|
+      assert_no_difference("Entry.count") do
+        post api_v1_valuations_url,
+             params: { valuation: { account_id: account.id, amount: 1000, date: Date.current } },
+             headers: api_headers(key)
+      end
+      assert_response status
+    end
+  end
+
+  test "should reject update on inaccessible accounts and require write access on shared accounts" do
+    @user = users(:family_member)
+    private_account = create_account(owner: users(:family_admin))
+    private_entry = create_valuation_entry(private_account)
+    read_only_account = create_account(owner: users(:family_admin), share_for: @user, permission: "read_only")
+    read_only_entry = create_valuation_entry(read_only_account)
+    read_write_account = create_account(owner: users(:family_admin), share_for: @user, permission: "read_write")
+    read_write_entry = create_valuation_entry(read_write_account)
+    key = api_key_for(@user)
+
+    put api_v1_valuation_url(private_entry), params: { valuation: { notes: "Nope" } }, headers: api_headers(key)
+    assert_response :not_found
+
+    [ read_only_entry, read_write_entry ].each do |entry|
+      put api_v1_valuation_url(entry), params: { valuation: { notes: "Nope" } }, headers: api_headers(key)
+      assert_response :forbidden
+      assert_nil entry.reload.notes
+    end
+  end
+
   private
+
+    def api_key_for(user)
+      ApiKey.create!(
+        user: user,
+        name: "Test RW #{SecureRandom.hex(4)}",
+        scopes: [ "read_write" ],
+        source: "web",
+        display_key: "test_#{SecureRandom.hex(8)}"
+      ).tap do |key|
+        Redis.new.del("api_rate_limit:#{key.id}")
+      end
+    end
+
+    def create_account(owner:, share_for: nil, permission: nil)
+      account = @family.accounts.create!(
+        owner: owner,
+        name: "Valuation Account #{SecureRandom.hex(4)}",
+        accountable: Depository.new,
+        balance: 0,
+        currency: "USD"
+      )
+      account.account_shares.create!(user: share_for, permission: permission) if share_for
+      account
+    end
+
+    def create_valuation_entry(account)
+      account.entries.create!(
+        name: "Stored valuation",
+        date: Date.current - 2.days,
+        amount: 321.45,
+        currency: "USD",
+        entryable: Valuation.new(kind: "reconciliation")
+      )
+    end
 
     def api_headers(api_key)
       { "X-Api-Key" => api_key.plain_key }

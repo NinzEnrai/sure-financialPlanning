@@ -1072,7 +1072,214 @@ end
     assert_equal false, row["excluded"]
   end
 
+  test "read-only share cannot update or destroy a transaction" do
+    @user = users(:family_member)
+    account = create_shared_account(share_for: @user, permission: "read_only")
+    entry = create_transaction_entry_on(account, name: "Read only target", notes: "Original")
+    key = api_key_for(@user)
+
+    patch api_v1_transaction_url(entry.transaction),
+      params: { transaction: { notes: "Nope", name: "Nope" } },
+      headers: api_headers(key)
+    assert_response :forbidden
+    entry.reload
+    assert_equal "Original", entry.notes
+    assert_equal "Read only target", entry.name
+
+    assert_no_difference("Entry.count") do
+      delete api_v1_transaction_url(entry.transaction), headers: api_headers(key)
+    end
+    assert_response :forbidden
+
+    assert_no_difference("Entry.count") do
+      post api_v1_transactions_url,
+        params: { transaction: { account_id: account.id, name: "Nope", amount: 10, date: Date.current } },
+        headers: api_headers(key)
+    end
+    assert_response :not_found
+  end
+
+  test "read-write share can annotate but cannot change financial fields or destroy" do
+    @user = users(:family_member)
+    account = create_shared_account(share_for: @user, permission: "read_write")
+    entry = create_transaction_entry_on(account, name: "Original name", notes: "Original note")
+    key = api_key_for(@user)
+    category = @family.categories.first
+    merchant = @family.merchants.first
+    tag = @family.tags.first
+
+    patch api_v1_transaction_url(entry.transaction),
+      params: { transaction: { notes: "Annotated", category_id: category.id, merchant_id: merchant.id, tag_ids: [ tag.id ] } },
+      headers: api_headers(key)
+    assert_response :success
+    entry.reload
+    assert_equal "Annotated", entry.notes
+    transaction = entry.transaction.reload
+    assert_equal category.id, transaction.category_id
+    assert_equal merchant.id, transaction.merchant_id
+    assert_equal [ tag.id ], transaction.tag_ids
+
+    patch api_v1_transaction_url(transaction),
+      params: { transaction: { name: "Hacked", amount: 999, date: Date.current - 30, currency: "EUR", notes: "Still annotatable" } },
+      headers: api_headers(key)
+    assert_response :success
+    entry.reload
+    assert_equal "Original name", entry.name
+    assert_equal BigDecimal("25"), entry.amount
+    assert_equal Date.current, entry.date
+    assert_equal "USD", entry.currency
+    assert_equal "Still annotatable", entry.notes
+
+    assert_no_difference("Entry.count") do
+      delete api_v1_transaction_url(entry.transaction), headers: api_headers(key)
+    end
+    assert_response :forbidden
+  end
+
+  test "full-control share can update financial fields and destroy" do
+    @user = users(:family_member)
+    account = create_shared_account(share_for: @user, permission: "full_control")
+    entry = create_transaction_entry_on(account, name: "Original name")
+    key = api_key_for(@user)
+
+    patch api_v1_transaction_url(entry.transaction),
+      params: { transaction: { name: "Updated name", amount: 42, date: Date.current - 2.days, notes: "Updated note" } },
+      headers: api_headers(key)
+    assert_response :success
+    entry.reload
+    assert_equal "Updated name", entry.name
+    assert_equal BigDecimal("42"), entry.amount
+    assert_equal Date.current - 2.days, entry.date
+
+    transaction = entry.transaction
+    assert_difference("Entry.count", -1) do
+      delete api_v1_transaction_url(transaction), headers: api_headers(key)
+    end
+    assert_response :success
+  end
+
+  test "create rejects category, merchant and tag ids from another family" do
+    other_family = families(:empty)
+    foreign_category = other_family.categories.create!(name: "Foreign Category", color: "#123456", lucide_icon: "circle")
+    foreign_merchant = other_family.merchants.create!(name: "Foreign Merchant")
+    foreign_tag = other_family.tags.create!(name: "Foreign Tag", color: "#123456")
+    base_params = {
+      transaction: {
+        account_id: @account.id,
+        name: "Foreign references",
+        amount: 12,
+        date: Date.current,
+        currency: "USD"
+      }
+    }
+
+    [
+      [ { category_id: foreign_category.id }, "category" ],
+      [ { merchant_id: foreign_merchant.id }, "merchant" ],
+      [ { tag_ids: [ foreign_tag.id ] }, "tag" ]
+    ].each do |reference, kind|
+      assert_no_difference("Entry.count") do
+        post api_v1_transactions_url,
+          params: base_params.deep_merge(transaction: reference),
+          headers: api_headers(@api_key)
+      end
+      assert_response :unprocessable_entity
+      body = JSON.parse(response.body)
+      assert_equal "validation_failed", body["error"]
+      expected_id = reference[:category_id] || reference[:merchant_id] || reference[:tag_ids].first
+      assert_equal "Unknown #{kind}: #{expected_id}", body["message"]
+    end
+  end
+
+  test "update rejects foreign references without changing the transaction" do
+    other_family = families(:empty)
+    foreign_category = other_family.categories.create!(name: "Foreign Category", color: "#123456", lucide_icon: "circle")
+    foreign_merchant = other_family.merchants.create!(name: "Foreign Merchant")
+    foreign_tag = other_family.tags.create!(name: "Foreign Tag", color: "#123456")
+    original_category_id = @transaction.category_id
+    original_merchant_id = @transaction.merchant_id
+    original_tag_ids = @transaction.tag_ids
+    original_notes = @transaction.entry.notes
+
+    [
+      { category_id: foreign_category.id },
+      { merchant_id: foreign_merchant.id },
+      { tag_ids: [ foreign_tag.id ] }
+    ].each do |reference|
+      patch api_v1_transaction_url(@transaction),
+        params: { transaction: { notes: "Should not save", **reference } },
+        headers: api_headers(@api_key)
+      assert_response :unprocessable_entity
+      assert_equal "validation_failed", JSON.parse(response.body)["error"]
+
+      @transaction.reload
+      assert_equal original_category_id, @transaction.category_id
+      assert_equal original_merchant_id, @transaction.merchant_id
+      assert_equal original_tag_ids, @transaction.tag_ids
+      assert_equal original_notes, @transaction.entry.notes
+    end
+  end
+
+  test "create attaches family category, merchant and tags" do
+    category = @family.categories.first
+    merchant = @family.merchants.first
+    tag = @family.tags.first
+
+    post api_v1_transactions_url,
+      params: { transaction: {
+        account_id: @account.id,
+        name: "Family references",
+        amount: 12,
+        date: Date.current,
+        currency: "USD",
+        category_id: category.id,
+        merchant_id: merchant.id,
+        tag_ids: [ tag.id ]
+      } },
+      headers: api_headers(@api_key)
+    assert_response :created
+    transaction = Transaction.find(JSON.parse(response.body)["id"])
+    assert_equal category.id, transaction.category_id
+    assert_equal merchant.id, transaction.merchant_id
+    assert_equal [ tag.id ], transaction.tag_ids
+  end
+
   private
+
+    def api_key_for(user)
+      ApiKey.create!(
+        user: user,
+        name: "Test RW #{SecureRandom.hex(4)}",
+        scopes: [ "read_write" ],
+        source: "web",
+        display_key: "test_#{SecureRandom.hex(8)}"
+      ).tap do |key|
+        Redis.new.del("api_rate_limit:#{key.id}")
+      end
+    end
+
+    def create_shared_account(share_for:, permission:)
+      account = @family.accounts.create!(
+        owner: users(:family_admin),
+        name: "Shared Write Account #{SecureRandom.hex(4)}",
+        accountable: Depository.new,
+        balance: 0,
+        currency: "USD"
+      )
+      account.account_shares.create!(user: share_for, permission: permission)
+      account
+    end
+
+    def create_transaction_entry_on(account, name: "Test transaction", amount: 25, notes: nil, date: Date.current)
+      account.entries.create!(
+        name: name,
+        date: date,
+        amount: amount,
+        currency: "USD",
+        notes: notes,
+        entryable: Transaction.new
+      )
+    end
 
     def api_headers(api_key)
       { "X-Api-Key" => api_key.display_key }

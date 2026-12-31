@@ -72,7 +72,7 @@ class Api::V1::ImportsController < Api::V1::BaseController
 
     # 2. Build the import object with permitted config attributes
     @import = family.imports.build(import_config_params.merge(type: type))
-    @import.account_id = params[:account_id] if params[:account_id].present?
+    return unless assign_import_account(@import)
 
     # 3. Attach the uploaded file if present (with validation)
     if params[:file].present?
@@ -110,7 +110,7 @@ class Api::V1::ImportsController < Api::V1::BaseController
       if @import.uploaded?
         begin
           @import.generate_rows_from_csv
-          @import.reload
+          @import.reload.sync_mappings
         rescue StandardError => e
           Rails.logger.error "Row generation failed for import #{@import.id}: #{e.message}"
         end
@@ -120,9 +120,7 @@ class Api::V1::ImportsController < Api::V1::BaseController
       # For API simplicity, if enough info is provided, we might want to trigger processing
 
       if @import.configured? && params[:publish] == "true"
-        if current_resource_owner.guest? && @import.creates_categories_or_tags?
-          return render_json({ error: "forbidden", message: "Guests cannot create categories or tags", import_id: @import.id }, status: :forbidden)
-        end
+        return unless authorize_import_publish!
 
         @import.publish_later
       end
@@ -142,7 +140,11 @@ class Api::V1::ImportsController < Api::V1::BaseController
   end
 
   def preflight
-    preflight_result = Import::Preflight.new(family: current_resource_owner.family, params: preflight_params).call
+    preflight_result = Import::Preflight.new(
+      family: current_resource_owner.family,
+      user: current_resource_owner,
+      params: preflight_params
+    ).call
     render json: preflight_result.payload, status: preflight_result.status
   rescue ActiveRecord::RecordNotFound
     render json: {
@@ -166,6 +168,55 @@ class Api::V1::ImportsController < Api::V1::BaseController
   end
 
   private
+
+    # Resolve an optional target account only from accounts the caller may
+    # write to, keeping the existing validation response for other families'
+    # accounts while denying accounts in this family that are only readable.
+    def assign_import_account(import)
+      return true if params[:account_id].blank?
+
+      account_id = params[:account_id]
+      family = current_resource_owner.family
+      account = family.accounts.writable_by(current_resource_owner).find_by(id: account_id) if valid_uuid?(account_id)
+
+      if account
+        import.account_id = account.id
+        return true
+      end
+
+      if valid_uuid?(account_id) && family.accounts.exists?(id: account_id)
+        render_json({ error: "forbidden", message: "You do not have write access to this account" }, status: :forbidden)
+      else
+        render_json({
+          error: "validation_failed",
+          message: "Import could not be created",
+          errors: [ "Account must belong to your family" ]
+        }, status: :unprocessable_entity)
+      end
+      false
+    end
+
+    def authorize_import_publish!
+      unless @import.accounts_writable_by?(current_resource_owner)
+        render_json({
+          error: "forbidden",
+          message: "You do not have write access to this import's accounts",
+          import_id: @import.id
+        }, status: :forbidden)
+        return false
+      end
+
+      if current_resource_owner.guest? && @import.creates_categories_or_tags?
+        render_json({
+          error: "forbidden",
+          message: "Guests cannot create categories or tags",
+          import_id: @import.id
+        }, status: :forbidden)
+        return false
+      end
+
+      true
+    end
 
     def reject_guest_family_config_import!
       return true unless Import::FAMILY_CONFIG_TYPES.include?(params[:type].to_s)
@@ -252,40 +303,44 @@ class Api::V1::ImportsController < Api::V1::BaseController
         return
       end
 
-      begin
-        @import.publish_later if params[:publish] == "true"
-      rescue Import::MaxRowCountExceededError
-        render json: {
-          error: "max_row_count_exceeded",
-          message: "Import was uploaded but has too many rows to publish automatically.",
-          import_id: @import.id
-        }, status: :unprocessable_entity
-        return
-      rescue SureImport::PreflightError
-        render json: {
-          error: "preflight_failed",
-          message: "Import was uploaded but did not pass Sure NDJSON preflight.",
-          errors: sure_import_error_lines,
-          import_id: @import.id
-        }, status: :unprocessable_entity
-        return
-      rescue SureImport::NotPublishableError => e
-        Rails.logger.warn "Sure import not publishable for import #{@import.id}: #{e.message}"
-        render json: {
-          error: "not_publishable",
-          message: "Import was uploaded but has no publishable records.",
-          import_id: @import.id
-        }, status: :unprocessable_entity
-        return
-      rescue StandardError => e
-        Rails.logger.error "Sure import publish failed for import #{@import.id}: #{e.message}"
-        restore_pending_sure_import_after_publish_failure
-        render json: {
-          error: "publish_failed",
-          message: "Import was uploaded but could not be queued for processing.",
-          import_id: @import.id
-        }, status: :internal_server_error
-        return
+      if params[:publish] == "true"
+        return unless authorize_import_publish!
+
+        begin
+          @import.publish_later
+        rescue Import::MaxRowCountExceededError
+          render json: {
+            error: "max_row_count_exceeded",
+            message: "Import was uploaded but has too many rows to publish automatically.",
+            import_id: @import.id
+          }, status: :unprocessable_entity
+          return
+        rescue SureImport::PreflightError
+          render json: {
+            error: "preflight_failed",
+            message: "Import was uploaded but did not pass Sure NDJSON preflight.",
+            errors: sure_import_error_lines,
+            import_id: @import.id
+          }, status: :unprocessable_entity
+          return
+        rescue SureImport::NotPublishableError => e
+          Rails.logger.warn "Sure import not publishable for import #{@import.id}: #{e.message}"
+          render json: {
+            error: "not_publishable",
+            message: "Import was uploaded but has no publishable records.",
+            import_id: @import.id
+          }, status: :unprocessable_entity
+          return
+        rescue StandardError => e
+          Rails.logger.error "Sure import publish failed for import #{@import.id}: #{e.message}"
+          restore_pending_sure_import_after_publish_failure
+          render json: {
+            error: "publish_failed",
+            message: "Import was uploaded but could not be queued for processing.",
+            import_id: @import.id
+          }, status: :internal_server_error
+          return
+        end
       end
 
       render :show, status: :created

@@ -2,6 +2,7 @@
 
 class Api::V1::ValuationsController < Api::V1::BaseController
   include Pagy::Backend
+  include Api::V1::AccountAuthorization
 
   InvalidFilterError = Class.new(StandardError)
   BOOLEAN_PARAM = ActiveModel::Type::Boolean.new
@@ -9,6 +10,7 @@ class Api::V1::ValuationsController < Api::V1::BaseController
   before_action :ensure_read_scope, only: [ :index, :show ]
   before_action :ensure_write_scope, only: [ :create, :update ]
   before_action :set_valuation, only: [ :show, :update ]
+  before_action :require_valuation_write_permission, only: [ :update ]
 
   def index
     family = current_resource_owner.family
@@ -83,7 +85,11 @@ class Api::V1::ValuationsController < Api::V1::BaseController
       return
     end
 
-    account = current_resource_owner.family.accounts.find(valuation_account_id)
+    account = current_resource_owner.family.accounts
+      .accessible_by(current_resource_owner)
+      .find(valuation_account_id)
+    return unless require_account_write_permission!(account)
+
     requested_upsert = upsert_requested?
     existing_write = false
 
@@ -232,16 +238,23 @@ class Api::V1::ValuationsController < Api::V1::BaseController
   private
 
     def set_valuation
-      @entry = current_resource_owner.family
-                 .entries
-                 .where(entryable_type: "Valuation")
-                 .find(params[:id])
+      family = current_resource_owner.family
+      accessible_account_ids = family.accounts.accessible_by(current_resource_owner).select(:id)
+      @entry = family.entries
+        .where(entryable_type: "Valuation", account_id: accessible_account_ids)
+        .find(params[:id])
       @valuation = @entry.entryable
     rescue ActiveRecord::RecordNotFound
       render json: {
         error: "not_found",
         message: "Valuation not found"
       }, status: :not_found
+    end
+
+    def require_valuation_write_permission
+      return if performed?
+
+      require_account_write_permission!(@entry.account)
     end
 
     def ensure_read_scope

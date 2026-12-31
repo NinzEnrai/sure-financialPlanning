@@ -2,14 +2,17 @@
 
 class Api::V1::TradesController < Api::V1::BaseController
   include Pagy::Backend
+  include Api::V1::AccountAuthorization
 
   before_action :ensure_read_scope, only: [ :index, :show ]
   before_action :ensure_write_scope, only: [ :create, :update, :destroy ]
   before_action :set_trade, only: [ :show, :update, :destroy ]
+  before_action :require_trade_write_permission, only: [ :update, :destroy ]
 
   def index
     family = current_resource_owner.family
-    trades_query = family.trades.visible
+    accessible_account_ids = family.accounts.accessible_by(current_resource_owner).select(:id)
+    trades_query = family.trades.visible.where(entries: { account_id: accessible_account_ids })
 
     trades_query = apply_filters(trades_query)
     trades_query = trades_query.includes({ entry: :account }, :security, :category).reverse_chronological
@@ -39,7 +42,7 @@ class Api::V1::TradesController < Api::V1::BaseController
       return render_validation_error("Account ID is required", [ "Account ID is required" ])
     end
 
-    account = current_resource_owner.family.accounts.visible.find(trade_params[:account_id])
+    account = current_resource_owner.family.accounts.writable_by(current_resource_owner).find(trade_params[:account_id])
 
     unless account.supports_trades?
       return render_validation_error(
@@ -98,6 +101,7 @@ class Api::V1::TradesController < Api::V1::BaseController
     return unless valid_trade_update_semantics?
 
     updatable = build_entry_params_for_update
+    return if performed?
 
     if @entry.update(updatable.except(:nature))
       @entry.lock_saved_attributes!
@@ -126,10 +130,19 @@ class Api::V1::TradesController < Api::V1::BaseController
 
     def set_trade
       family = current_resource_owner.family
-      @trade = family.trades.visible.find(params[:id])
+      @trade = family.trades.visible
+        .joins(entry: :account)
+        .merge(Account.accessible_by(current_resource_owner))
+        .find(params[:id])
       @entry = @trade.entry
     rescue ActiveRecord::RecordNotFound
       render json: { error: "not_found", message: "Trade not found" }, status: :not_found
+    end
+
+    def require_trade_write_permission
+      return if performed?
+
+      require_account_write_permission!(@trade.entry.account)
     end
 
     def ensure_read_scope
@@ -177,6 +190,9 @@ class Api::V1::TradesController < Api::V1::BaseController
 
     def build_entry_params_for_update
       flat = trade_update_params.to_h
+      category_id = scoped_family_category_id(flat[:category_id])
+      return if performed?
+
       entry_params = {
         name: flat[:name],
         date: flat[:date],
@@ -187,7 +203,7 @@ class Api::V1::TradesController < Api::V1::BaseController
         entryable_attributes: {
           id: @trade.id,
           investment_activity_label: flat[:investment_activity_label],
-          category_id: flat[:category_id]
+          category_id: category_id
         }.compact_blank
       }.compact
 
@@ -392,14 +408,24 @@ class Api::V1::TradesController < Api::V1::BaseController
         attrs[:investment_activity_label] = label
       end
       if trade_params[:category_id].present?
-        category = current_resource_owner.family.categories.find_by(id: trade_params[:category_id])
-        unless category
-          render_validation_error("Category not found or does not belong to your family", [ "category_id is invalid" ])
-          return {}
-        end
-        attrs[:category_id] = category.id
+        category_id = scoped_family_category_id(trade_params[:category_id])
+        return {} if performed?
+
+        attrs[:category_id] = category_id
       end
       attrs
+    end
+
+    # Category ids arrive as a bare parameter; only the caller's family
+    # categories may be attached, on create and update alike.
+    def scoped_family_category_id(raw_id)
+      return if raw_id.blank?
+
+      category = valid_uuid?(raw_id) ? current_resource_owner.family.categories.find_by(id: raw_id) : nil
+      return category.id if category
+
+      render_validation_error("Category not found or does not belong to your family", [ "category_id is invalid" ])
+      nil
     end
 
     def trade_from_created_model(model)
