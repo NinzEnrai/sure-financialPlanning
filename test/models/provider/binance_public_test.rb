@@ -6,6 +6,38 @@ class Provider::BinancePublicTest < ActiveSupport::TestCase
     @provider.stubs(:throttle_request)
   end
 
+  PARSE_TICKER_CASES = [
+    [ "parse_ticker maps USD suffix to USDT pair", "BTCUSD", "BTCUSDT", "BTC", "USD" ],
+    [ "parse_ticker keeps EUR suffix as-is", "ETHEUR", "ETHEUR", "ETH", "EUR" ],
+    [ "parse_ticker strips CRYPTO: prefix from holdings processors", "CRYPTO:BTCUSD", "BTCUSDT", "BTC", "USD" ],
+    [ "parse_ticker defaults prefixed bare base assets to the USDT pair", "CRYPTO:SOL", "SOLUSDT", "SOL", "USD" ],
+    [ "parse_ticker maps JPY pair", "BTCJPY", "BTCJPY", "BTC", "JPY" ],
+    [ "parse_ticker maps BRL pair", "ETHBRL", "ETHBRL", "ETH", "BRL" ]
+  ].freeze
+
+  UNPARSEABLE_TICKER_CASES = [
+    [ "parse_ticker returns nil for unsupported suffix", [ "BTCBNB", "GIBBERISH" ] ],
+    # No CRYPTO: prefix -> behaves like a Binance-search ticker (must end in a
+    # supported fiat). Protects against false defaults like "BTCBNB" -> "BTCBNBUSDT".
+    [ "parse_ticker still rejects unprefixed malformed tickers", [ "SOL", "BTCBNB" ] ],
+    [ "parse_ticker rejects GBP (unsupported)", [ "BTCGBP" ] ]
+  ].freeze
+
+  PARSE_TICKER_CASES.each do |name, ticker, binance_pair, base, display_currency|
+    test name do
+      parsed = parse_ticker(ticker)
+      assert_equal binance_pair, parsed[:binance_pair]
+      assert_equal base, parsed[:base]
+      assert_equal display_currency, parsed[:display_currency]
+    end
+  end
+
+  UNPARSEABLE_TICKER_CASES.each do |name, tickers|
+    test name do
+      tickers.each { |ticker| assert_nil parse_ticker(ticker) }
+    end
+  end
+
   # ================================
   #       Search
   # ================================
@@ -93,7 +125,7 @@ class Provider::BinancePublicTest < ActiveSupport::TestCase
   end
 
   test "parse_ticker treats stablecoin/USD search-result form as stablecoin" do
-    parsed = @provider.send(:parse_ticker, "USDTUSD")
+    parsed = parse_ticker("USDTUSD")
     assert parsed[:stablecoin]
     assert_nil parsed[:binance_pair]
     assert_equal "USDT", parsed[:base]
@@ -101,7 +133,7 @@ class Provider::BinancePublicTest < ActiveSupport::TestCase
   end
 
   test "parse_ticker strips a separator before the quote (TRX-USD)" do
-    parsed = @provider.send(:parse_ticker, "TRX-USD")
+    parsed = parse_ticker("TRX-USD")
     refute parsed[:stablecoin]
     # Without separator handling this would build the invalid pair "TRX-USDT".
     assert_equal "TRXUSDT", parsed[:binance_pair]
@@ -110,7 +142,7 @@ class Provider::BinancePublicTest < ActiveSupport::TestCase
   end
 
   test "parse_ticker treats a separated stablecoin (USDT-USD) as stablecoin" do
-    parsed = @provider.send(:parse_ticker, "USDT-USD")
+    parsed = parse_ticker("USDT-USD")
     assert parsed[:stablecoin]
     assert_nil parsed[:binance_pair]
     assert_equal "USDT", parsed[:base]
@@ -247,35 +279,9 @@ class Provider::BinancePublicTest < ActiveSupport::TestCase
   #       Ticker parsing
   # ================================
 
-  test "parse_ticker maps USD suffix to USDT pair" do
-    parsed = @provider.send(:parse_ticker, "BTCUSD")
-    assert_equal "BTCUSDT", parsed[:binance_pair]
-    assert_equal "BTC", parsed[:base]
-    assert_equal "USD", parsed[:display_currency]
-  end
-
-  test "parse_ticker keeps EUR suffix as-is" do
-    parsed = @provider.send(:parse_ticker, "ETHEUR")
-    assert_equal "ETHEUR", parsed[:binance_pair]
-    assert_equal "ETH", parsed[:base]
-    assert_equal "EUR", parsed[:display_currency]
-  end
-
-  test "parse_ticker returns nil for unsupported suffix" do
-    assert_nil @provider.send(:parse_ticker, "BTCBNB")
-    assert_nil @provider.send(:parse_ticker, "GIBBERISH")
-  end
-
-  test "parse_ticker strips CRYPTO: prefix from holdings processors" do
-    parsed = @provider.send(:parse_ticker, "CRYPTO:BTCUSD")
-    assert_equal "BTCUSDT", parsed[:binance_pair]
-    assert_equal "BTC", parsed[:base]
-    assert_equal "USD", parsed[:display_currency]
-  end
-
   test "parse_ticker flags USD stablecoins for synthetic pricing" do
     %w[USDT USDC BUSD DAI FDUSD TUSD USDP PYUSD].each do |stable|
-      parsed = @provider.send(:parse_ticker, "CRYPTO:#{stable}")
+      parsed = parse_ticker("CRYPTO:#{stable}")
       assert parsed[:stablecoin], "expected #{stable} to be flagged as stablecoin"
       assert_nil parsed[:binance_pair]
       assert_equal stable, parsed[:base]
@@ -283,30 +289,11 @@ class Provider::BinancePublicTest < ActiveSupport::TestCase
     end
   end
 
-  test "parse_ticker defaults prefixed bare base assets to the USDT pair" do
-    parsed = @provider.send(:parse_ticker, "CRYPTO:SOL")
-    assert_equal "SOLUSDT", parsed[:binance_pair]
-    assert_equal "SOL", parsed[:base]
-    assert_equal "USD", parsed[:display_currency]
-  end
-
-  test "parse_ticker still rejects unprefixed malformed tickers" do
-    # No CRYPTO: prefix → behaves like a Binance-search ticker (must end in a
-    # supported fiat). Protects against false defaults like "BTCBNB" → "BTCBNBUSDT".
-    assert_nil @provider.send(:parse_ticker, "SOL")
-    assert_nil @provider.send(:parse_ticker, "BTCBNB")
-  end
-
   test "fetch_security_prices returns synthetic 1.0 USD prices for stablecoins" do
     # No HTTP call expected — short-circuited entirely.
     @provider.expects(:client).never
 
-    response = @provider.fetch_security_prices(
-      symbol: "CRYPTO:USDT",
-      exchange_operating_mic: "BNCX",
-      start_date: Date.parse("2026-01-01"),
-      end_date: Date.parse("2026-01-03")
-    )
+    response = fetch_prices("CRYPTO:USDT", "2026-01-01", "2026-01-03")
 
     assert response.success?
     assert_equal 3, response.data.size
@@ -318,11 +305,7 @@ class Provider::BinancePublicTest < ActiveSupport::TestCase
   test "fetch_security_price returns 1.0 USD for a stablecoin single day" do
     @provider.expects(:client).never
 
-    response = @provider.fetch_security_price(
-      symbol: "CRYPTO:USDT",
-      exchange_operating_mic: "BNCX",
-      date: Date.parse("2026-01-15")
-    )
+    response = fetch_price("CRYPTO:USDT", "2026-01-15")
 
     assert response.success?
     assert_equal 1.0, response.data.price
@@ -342,12 +325,7 @@ class Provider::BinancePublicTest < ActiveSupport::TestCase
     rows = [ kline_row("2026-01-15", "150.25") ]
     mock_client_returning_klines(rows)
 
-    response = @provider.fetch_security_prices(
-      symbol: "CRYPTO:SOL",
-      exchange_operating_mic: "BNCX",
-      start_date: Date.parse("2026-01-15"),
-      end_date: Date.parse("2026-01-15")
-    )
+    response = fetch_prices("CRYPTO:SOL", "2026-01-15", "2026-01-15")
 
     assert response.success?
     assert_equal 1, response.data.size
@@ -364,11 +342,7 @@ class Provider::BinancePublicTest < ActiveSupport::TestCase
       kline_row("2026-01-15", "42000.50")
     ])
 
-    response = @provider.fetch_security_price(
-      symbol: "BTCUSD",
-      exchange_operating_mic: "BNCX",
-      date: Date.parse("2026-01-15")
-    )
+    response = fetch_price("BTCUSD", "2026-01-15")
 
     assert response.success?
     assert_equal Date.parse("2026-01-15"), response.data.date
@@ -380,22 +354,14 @@ class Provider::BinancePublicTest < ActiveSupport::TestCase
   test "fetch_security_price raises InvalidSecurityPriceError for empty response" do
     mock_client_returning_klines([])
 
-    response = @provider.fetch_security_price(
-      symbol: "BTCUSD",
-      exchange_operating_mic: "BNCX",
-      date: Date.parse("2026-01-15")
-    )
+    response = fetch_price("BTCUSD", "2026-01-15")
 
     assert_not response.success?
     assert_instance_of Provider::BinancePublic::InvalidSecurityPriceError, response.error
   end
 
   test "fetch_security_price fails for unsupported ticker" do
-    response = @provider.fetch_security_price(
-      symbol: "NOPE",
-      exchange_operating_mic: "BNCX",
-      date: Date.current
-    )
+    response = fetch_price("NOPE", Date.current)
 
     assert_not response.success?
     assert_instance_of Provider::BinancePublic::InvalidSecurityPriceError, response.error
@@ -409,12 +375,7 @@ class Provider::BinancePublicTest < ActiveSupport::TestCase
     rows = (0..4).map { |i| kline_row(Date.parse("2026-01-01") + i.days, (40000 + i).to_s) }
     mock_client_returning_klines(rows)
 
-    response = @provider.fetch_security_prices(
-      symbol: "BTCUSD",
-      exchange_operating_mic: "BNCX",
-      start_date: Date.parse("2026-01-01"),
-      end_date: Date.parse("2026-01-05")
-    )
+    response = fetch_prices("BTCUSD", "2026-01-01", "2026-01-05")
 
     assert response.success?
     assert_equal 5, response.data.size
@@ -431,12 +392,7 @@ class Provider::BinancePublicTest < ActiveSupport::TestCase
     ]
     mock_client_returning_klines(rows)
 
-    response = @provider.fetch_security_prices(
-      symbol: "BTCUSD",
-      exchange_operating_mic: "BNCX",
-      start_date: Date.parse("2026-01-01"),
-      end_date: Date.parse("2026-01-03")
-    )
+    response = fetch_prices("BTCUSD", "2026-01-01", "2026-01-03")
 
     assert_equal 2, response.data.size
   end
@@ -444,22 +400,9 @@ class Provider::BinancePublicTest < ActiveSupport::TestCase
   test "fetch_security_prices paginates when range exceeds KLINE_MAX_LIMIT" do
     first_batch  = Array.new(1000) { |i| kline_row(Date.parse("2022-01-01") + i.days, "40000") }
     second_batch = Array.new(200)  { |i| kline_row(Date.parse("2024-09-27") + i.days, "42000") }
+    stub_kline_pages(first_batch, second_batch)
 
-    mock_response_1 = mock
-    mock_response_1.stubs(:body).returns(first_batch.to_json)
-    mock_response_2 = mock
-    mock_response_2.stubs(:body).returns(second_batch.to_json)
-
-    mock_client = mock
-    mock_client.expects(:get).twice.returns(mock_response_1).then.returns(mock_response_2)
-    @provider.stubs(:client).returns(mock_client)
-
-    response = @provider.fetch_security_prices(
-      symbol: "BTCUSD",
-      exchange_operating_mic: "BNCX",
-      start_date: Date.parse("2022-01-01"),
-      end_date: Date.parse("2025-04-14")
-    )
+    response = fetch_prices("BTCUSD", "2022-01-01", "2025-04-14")
 
     assert response.success?
     assert_equal 1200, response.data.size
@@ -474,27 +417,9 @@ class Provider::BinancePublicTest < ActiveSupport::TestCase
     first_batch  = Array.new(638) { |i| kline_row(Date.parse("2020-01-03") + i.days, "7000") }
     second_batch = Array.new(800) { |i| kline_row(Date.parse("2021-10-02") + i.days, "40000") }
     third_batch  = Array.new(300) { |i| kline_row(Date.parse("2024-06-28") + i.days, "62000") }
+    stub_kline_pages(first_batch, second_batch, third_batch)
 
-    mock_response_1 = mock
-    mock_response_1.stubs(:body).returns(first_batch.to_json)
-    mock_response_2 = mock
-    mock_response_2.stubs(:body).returns(second_batch.to_json)
-    mock_response_3 = mock
-    mock_response_3.stubs(:body).returns(third_batch.to_json)
-
-    mock_client = mock
-    mock_client.expects(:get).times(3)
-      .returns(mock_response_1).then
-      .returns(mock_response_2).then
-      .returns(mock_response_3)
-    @provider.stubs(:client).returns(mock_client)
-
-    response = @provider.fetch_security_prices(
-      symbol: "BTCUSD",
-      exchange_operating_mic: "BNCX",
-      start_date: Date.parse("2019-01-05"),
-      end_date: Date.parse("2026-04-10")
-    )
+    response = fetch_prices("BTCUSD", "2019-01-05", "2026-04-10")
 
     assert response.success?
     assert_equal 1738, response.data.size
@@ -506,24 +431,9 @@ class Provider::BinancePublicTest < ActiveSupport::TestCase
     # window tripped `break if batch.blank?`.
     empty_batch = []
     real_batch  = (0..4).map { |i| kline_row(Date.parse("2020-01-03") + i.days, "6568") }
+    stub_kline_pages(empty_batch, real_batch)
 
-    mock_response_empty = mock
-    mock_response_empty.stubs(:body).returns(empty_batch.to_json)
-    mock_response_real = mock
-    mock_response_real.stubs(:body).returns(real_batch.to_json)
-
-    mock_client = mock
-    mock_client.expects(:get).twice
-      .returns(mock_response_empty).then
-      .returns(mock_response_real)
-    @provider.stubs(:client).returns(mock_client)
-
-    response = @provider.fetch_security_prices(
-      symbol: "BTCEUR",
-      exchange_operating_mic: "BNCX",
-      start_date: Date.parse("2017-01-01"),
-      end_date: Date.parse("2020-01-07")
-    )
+    response = fetch_prices("BTCEUR", "2017-01-01", "2020-01-07")
 
     assert response.success?
     assert_equal 5, response.data.size
@@ -536,24 +446,9 @@ class Provider::BinancePublicTest < ActiveSupport::TestCase
     # second window returns empty → stop to avoid wasting calls.
     first_batch = (0..2).map { |i| kline_row(Date.parse("2017-08-17") + i.days, "4500") }
     empty_batch = []
+    stub_kline_pages(first_batch, empty_batch)
 
-    mock_response_1 = mock
-    mock_response_1.stubs(:body).returns(first_batch.to_json)
-    mock_response_2 = mock
-    mock_response_2.stubs(:body).returns(empty_batch.to_json)
-
-    mock_client = mock
-    mock_client.expects(:get).twice
-      .returns(mock_response_1).then
-      .returns(mock_response_2)
-    @provider.stubs(:client).returns(mock_client)
-
-    response = @provider.fetch_security_prices(
-      symbol: "BTCUSD",
-      exchange_operating_mic: "BNCX",
-      start_date: Date.parse("2017-08-17"),
-      end_date: Date.parse("2024-09-24")
-    )
+    response = fetch_prices("BTCUSD", "2017-08-17", "2024-09-24")
 
     assert response.success?
     assert_equal 3, response.data.size
@@ -563,23 +458,13 @@ class Provider::BinancePublicTest < ActiveSupport::TestCase
     rows = [ kline_row("2026-01-15", "38000.12") ]
     mock_client_returning_klines(rows)
 
-    response = @provider.fetch_security_prices(
-      symbol: "BTCEUR",
-      exchange_operating_mic: "BNCX",
-      start_date: Date.parse("2026-01-15"),
-      end_date: Date.parse("2026-01-15")
-    )
+    response = fetch_prices("BTCEUR", "2026-01-15", "2026-01-15")
 
     assert_equal "EUR", response.data.first.currency
   end
 
   test "fetch_security_prices returns empty array for unsupported ticker wrapped as error" do
-    response = @provider.fetch_security_prices(
-      symbol: "NOPE",
-      exchange_operating_mic: "BNCX",
-      start_date: Date.current - 5,
-      end_date: Date.current
-    )
+    response = fetch_prices("NOPE", Date.current - 5, Date.current)
 
     assert_not response.success?
     assert_instance_of Provider::BinancePublic::InvalidSecurityPriceError, response.error
@@ -606,34 +491,11 @@ class Provider::BinancePublicTest < ActiveSupport::TestCase
   #       Quote currency coverage
   # ================================
 
-  test "parse_ticker rejects GBP (unsupported)" do
-    assert_nil @provider.send(:parse_ticker, "BTCGBP")
-  end
-
-  test "parse_ticker maps JPY pair" do
-    parsed = @provider.send(:parse_ticker, "BTCJPY")
-    assert_equal "BTCJPY", parsed[:binance_pair]
-    assert_equal "BTC", parsed[:base]
-    assert_equal "JPY", parsed[:display_currency]
-  end
-
-  test "parse_ticker maps BRL pair" do
-    parsed = @provider.send(:parse_ticker, "ETHBRL")
-    assert_equal "ETHBRL", parsed[:binance_pair]
-    assert_equal "ETH", parsed[:base]
-    assert_equal "BRL", parsed[:display_currency]
-  end
-
   test "fetch_security_prices returns JPY currency for a BTCJPY range" do
     rows = [ kline_row("2026-01-15", "10800000") ]
     mock_client_returning_klines(rows)
 
-    response = @provider.fetch_security_prices(
-      symbol: "BTCJPY",
-      exchange_operating_mic: "BNCX",
-      start_date: Date.parse("2026-01-15"),
-      end_date: Date.parse("2026-01-15")
-    )
+    response = fetch_prices("BTCJPY", "2026-01-15", "2026-01-15")
 
     assert_equal "JPY", response.data.first.currency
     assert_in_delta 10_800_000.0, response.data.first.price
@@ -643,12 +505,7 @@ class Provider::BinancePublicTest < ActiveSupport::TestCase
     rows = [ kline_row("2026-01-15", "350000") ]
     mock_client_returning_klines(rows)
 
-    response = @provider.fetch_security_prices(
-      symbol: "BTCBRL",
-      exchange_operating_mic: "BNCX",
-      start_date: Date.parse("2026-01-15"),
-      end_date: Date.parse("2026-01-15")
-    )
+    response = fetch_prices("BTCBRL", "2026-01-15", "2026-01-15")
 
     assert_equal "BRL", response.data.first.currency
   end
@@ -682,6 +539,43 @@ class Provider::BinancePublicTest < ActiveSupport::TestCase
   # ================================
 
   private
+
+    def parse_ticker(ticker)
+      @provider.send(:parse_ticker, ticker)
+    end
+
+    def fetch_prices(symbol, start_date, end_date, exchange_operating_mic: "BNCX")
+      @provider.fetch_security_prices(
+        symbol: symbol,
+        exchange_operating_mic: exchange_operating_mic,
+        start_date: to_date(start_date),
+        end_date: to_date(end_date)
+      )
+    end
+
+    def fetch_price(symbol, date, exchange_operating_mic: "BNCX")
+      @provider.fetch_security_price(
+        symbol: symbol,
+        exchange_operating_mic: exchange_operating_mic,
+        date: to_date(date)
+      )
+    end
+
+    def to_date(value)
+      value.is_a?(String) ? Date.parse(value) : value
+    end
+
+    def stub_kline_pages(*batches)
+      responses = batches.map do |batch|
+        response = mock
+        response.stubs(:body).returns(batch.to_json)
+        response
+      end
+
+      client = mock
+      client.expects(:get).times(batches.size).returns(*responses)
+      @provider.stubs(:client).returns(client)
+    end
 
     def sample_exchange_info
       [

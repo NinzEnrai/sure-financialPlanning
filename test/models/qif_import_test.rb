@@ -489,22 +489,19 @@ class QifImportTest < ActiveSupport::TestCase
   end
 
   test "generates rows from QIF content" do
-    @import.update!(raw_file_str: SAMPLE_QIF)
-    @import.generate_rows_from_csv
+    generate_rows(SAMPLE_QIF)
 
     assert_equal 3, @import.rows.count
   end
 
   test "rows_count is updated after generate_rows_from_csv" do
-    @import.update!(raw_file_str: SAMPLE_QIF)
-    @import.generate_rows_from_csv
+    generate_rows(SAMPLE_QIF)
 
     assert_equal 3, @import.reload.rows_count
   end
 
   test "generates row with correct date and amount" do
-    @import.update!(raw_file_str: SAMPLE_QIF)
-    @import.generate_rows_from_csv
+    generate_rows(SAMPLE_QIF)
 
     row = @import.rows.find_by(name: "Merchant A")
     assert_equal "2020-06-04", row.date
@@ -512,32 +509,28 @@ class QifImportTest < ActiveSupport::TestCase
   end
 
   test "generates row with category" do
-    @import.update!(raw_file_str: SAMPLE_QIF)
-    @import.generate_rows_from_csv
+    generate_rows(SAMPLE_QIF)
 
     row = @import.rows.find_by(name: "Merchant A")
     assert_equal "Fees & Charges", row.category
   end
 
   test "generates row with tags stored as pipe-separated string" do
-    @import.update!(raw_file_str: SAMPLE_QIF)
-    @import.generate_rows_from_csv
+    generate_rows(SAMPLE_QIF)
 
     row = @import.rows.find_by(name: "Payment Received")
     assert_equal "TRIP2025", row.tags
   end
 
   test "transfer rows have blank category" do
-    @import.update!(raw_file_str: SAMPLE_QIF)
-    @import.generate_rows_from_csv
+    generate_rows(SAMPLE_QIF)
 
     row = @import.rows.find_by(name: "Transfer Out")
     assert row.category.blank?
   end
 
   test "generates rows with QIF account metadata" do
-    @import.update!(account: nil, raw_file_str: QIF_WITH_ACCOUNTS)
-    @import.generate_rows_from_csv
+    generate_rows(QIF_WITH_ACCOUNTS, account: nil)
 
     coffee = @import.rows.find_by!(name: "Coffee Shop")
     grocery = @import.rows.find_by!(name: "Grocery Store")
@@ -549,8 +542,7 @@ class QifImportTest < ActiveSupport::TestCase
   end
 
   test "generates rows for mixed transaction and investment QIF sections" do
-    @import.update!(account: nil, raw_file_str: QIF_WITH_MIXED_ACCOUNT_TYPES)
-    @import.generate_rows_from_csv
+    generate_rows(QIF_WITH_MIXED_ACCOUNT_TYPES, account: nil)
 
     assert_equal 2, @import.rows.count
 
@@ -574,8 +566,7 @@ class QifImportTest < ActiveSupport::TestCase
   end
 
   test "row_categories excludes blank categories" do
-    @import.update!(raw_file_str: SAMPLE_QIF)
-    @import.generate_rows_from_csv
+    generate_rows(SAMPLE_QIF)
 
     cats = @import.row_categories
     assert_includes cats, "Fees & Charges"
@@ -584,8 +575,7 @@ class QifImportTest < ActiveSupport::TestCase
   end
 
   test "row_tags excludes blank tags" do
-    @import.update!(raw_file_str: SAMPLE_QIF)
-    @import.generate_rows_from_csv
+    generate_rows(SAMPLE_QIF)
 
     tags = @import.row_tags
     assert_includes tags, "TRIP2025"
@@ -593,8 +583,7 @@ class QifImportTest < ActiveSupport::TestCase
   end
 
   test "split_categories returns categories from split transactions" do
-    @import.update!(raw_file_str: QIF_WITH_SPLITS)
-    @import.generate_rows_from_csv
+    generate_rows(QIF_WITH_SPLITS)
 
     split_cats = @import.split_categories
     assert_includes split_cats, "Food & Dining"
@@ -602,8 +591,7 @@ class QifImportTest < ActiveSupport::TestCase
   end
 
   test "split_categories returns empty when no splits" do
-    @import.update!(raw_file_str: SAMPLE_QIF)
-    @import.generate_rows_from_csv
+    generate_rows(SAMPLE_QIF)
 
     assert_empty @import.split_categories
   end
@@ -624,8 +612,7 @@ class QifImportTest < ActiveSupport::TestCase
   end
 
   test "split_categories uses split line categories when splits use --Split-- placeholder" do
-    @import.update!(raw_file_str: QIF_WITH_SPLIT_PLACEHOLDER)
-    @import.generate_rows_from_csv
+    generate_rows(QIF_WITH_SPLIT_PLACEHOLDER)
 
     assert_equal [ "Clothing", "Food", "Home Improvement" ], @import.split_categories
     assert_includes @import.row_categories, "Clothing"
@@ -635,9 +622,7 @@ class QifImportTest < ActiveSupport::TestCase
   end
 
   test "import! creates split children from QIF split lines" do
-    @import.update!(raw_file_str: QIF_WITH_SPLITS)
-    @import.generate_rows_from_csv
-    @import.sync_mappings
+    prepare_import(QIF_WITH_SPLITS)
 
     assert_difference "Entry.count", 4 do
       @import.import!
@@ -684,9 +669,7 @@ class QifImportTest < ActiveSupport::TestCase
       ^
     QIF
 
-    @import.update!(raw_file_str: qif)
-    @import.generate_rows_from_csv
-    @import.sync_mappings
+    prepare_import(qif)
 
     assert_equal "%d/%m/%Y", @import.reload.qif_date_format
 
@@ -700,15 +683,13 @@ class QifImportTest < ActiveSupport::TestCase
   end
 
   test "import! preserves deselected split categories and tags" do
-    @import.update!(
-      raw_file_str: QIF_WITH_SPLIT_TAGS,
+    prepare_import(
+      QIF_WITH_SPLIT_TAGS,
       column_mappings: (@import.column_mappings || {}).merge(
         "qif_selected_categories" => [ "Travel" ],
         "qif_selected_tags" => [ "KEEP" ]
       )
     )
-    @import.generate_rows_from_csv
-    @import.sync_mappings
 
     @import.import!
 
@@ -723,9 +704,7 @@ class QifImportTest < ActiveSupport::TestCase
   end
 
   test "import! skips split creation when split line totals do not match parent" do
-    @import.update!(raw_file_str: QIF_WITH_ROUNDING_SPLIT_MISMATCH)
-    @import.generate_rows_from_csv
-    @import.sync_mappings
+    prepare_import(QIF_WITH_ROUNDING_SPLIT_MISMATCH)
 
     assert_difference "Transaction.count", 2 do
       @import.import!
@@ -740,16 +719,13 @@ class QifImportTest < ActiveSupport::TestCase
   end
 
   test "categories_selected? is false before sync_mappings" do
-    @import.update!(raw_file_str: SAMPLE_QIF)
-    @import.generate_rows_from_csv
+    generate_rows(SAMPLE_QIF)
 
     refute @import.categories_selected?
   end
 
   test "categories_selected? is true after sync_mappings" do
-    @import.update!(raw_file_str: SAMPLE_QIF)
-    @import.generate_rows_from_csv
-    @import.sync_mappings
+    prepare_import(SAMPLE_QIF)
 
     assert @import.categories_selected?
   end
@@ -770,9 +746,7 @@ class QifImportTest < ActiveSupport::TestCase
   end
 
   test "import! creates accounts from QIF metadata and routes transactions" do
-    @import.update!(account: nil, raw_file_str: QIF_WITH_ACCOUNTS)
-    @import.generate_rows_from_csv
-    @import.sync_mappings
+    prepare_import(QIF_WITH_ACCOUNTS, account: nil)
 
     assert_difference "Account.count", 2 do
       @import.import!
@@ -794,9 +768,7 @@ class QifImportTest < ActiveSupport::TestCase
   end
 
   test "import! routes mixed transaction and investment sections independently" do
-    @import.update!(account: nil, raw_file_str: QIF_WITH_MIXED_ACCOUNT_TYPES)
-    @import.generate_rows_from_csv
-    @import.sync_mappings
+    prepare_import(QIF_WITH_MIXED_ACCOUNT_TYPES, account: nil)
 
     assert_difference "Transaction.count", 1 do
       assert_difference "Trade.count", 1 do
@@ -814,17 +786,14 @@ class QifImportTest < ActiveSupport::TestCase
   # ── Opening balance handling ─────────────────────────────────────────────────
 
   test "Opening Balance row is not generated as a transaction row" do
-    @import.update!(raw_file_str: QIF_WITH_OPENING_BALANCE)
-    @import.generate_rows_from_csv
+    generate_rows(QIF_WITH_OPENING_BALANCE)
 
     assert_equal 2, @import.rows.count
     refute @import.rows.exists?(name: "Opening Balance")
   end
 
   test "import! sets opening anchor from QIF Opening Balance entry" do
-    @import.update!(raw_file_str: QIF_WITH_OPENING_BALANCE)
-    @import.generate_rows_from_csv
-    @import.sync_mappings
+    prepare_import(QIF_WITH_OPENING_BALANCE)
     @import.import!
 
     manager = Account::OpeningBalanceManager.new(@account)
@@ -834,9 +803,7 @@ class QifImportTest < ActiveSupport::TestCase
   end
 
   test "import! creates declared account that only has an opening balance" do
-    @import.update!(account: nil, raw_file_str: QIF_WITH_BALANCE_ONLY_ACCOUNT)
-    @import.generate_rows_from_csv
-    @import.sync_mappings
+    prepare_import(QIF_WITH_BALANCE_ONLY_ACCOUNT, account: nil)
 
     assert_difference "Account.count", 2 do
       @import.import!
@@ -860,9 +827,7 @@ class QifImportTest < ActiveSupport::TestCase
       entryable: Valuation.new(kind: "opening_anchor")
     )
 
-    @import.update!(raw_file_str: SAMPLE_QIF)
-    @import.generate_rows_from_csv
-    @import.sync_mappings
+    prepare_import(SAMPLE_QIF)
     @import.import!
 
     manager = Account::OpeningBalanceManager.new(@account.reload)
@@ -881,9 +846,7 @@ class QifImportTest < ActiveSupport::TestCase
       entryable: Valuation.new(kind: "opening_anchor")
     )
 
-    @import.update!(raw_file_str: SAMPLE_QIF)
-    @import.generate_rows_from_csv
-    @import.sync_mappings
+    prepare_import(SAMPLE_QIF)
     @import.import!
 
     assert_equal anchor_date, Account::OpeningBalanceManager.new(@account.reload).opening_date
@@ -898,9 +861,7 @@ class QifImportTest < ActiveSupport::TestCase
       entryable: Valuation.new(kind: "opening_anchor")
     )
 
-    @import.update!(raw_file_str: QIF_WITH_OPENING_BALANCE)
-    @import.generate_rows_from_csv
-    @import.sync_mappings
+    prepare_import(QIF_WITH_OPENING_BALANCE)
     @import.import!
 
     manager = Account::OpeningBalanceManager.new(@account.reload)
@@ -917,8 +878,7 @@ class QifImportTest < ActiveSupport::TestCase
       entryable: Valuation.new(kind: "opening_anchor")
     )
 
-    @import.update!(raw_file_str: SAMPLE_QIF)
-    @import.generate_rows_from_csv
+    generate_rows(SAMPLE_QIF)
 
     assert @import.will_adjust_opening_anchor?
   end
@@ -932,15 +892,13 @@ class QifImportTest < ActiveSupport::TestCase
       entryable: Valuation.new(kind: "opening_anchor")
     )
 
-    @import.update!(raw_file_str: QIF_WITH_OPENING_BALANCE)
-    @import.generate_rows_from_csv
+    generate_rows(QIF_WITH_OPENING_BALANCE)
 
     refute @import.will_adjust_opening_anchor?
   end
 
   test "adjusted_opening_anchor_date is one day before earliest transaction" do
-    @import.update!(raw_file_str: SAMPLE_QIF)
-    @import.generate_rows_from_csv
+    generate_rows(SAMPLE_QIF)
 
     assert_equal Date.new(2020, 6, 3), @import.adjusted_opening_anchor_date
   end
@@ -948,17 +906,14 @@ class QifImportTest < ActiveSupport::TestCase
   # ── Hierarchical category (Parent:Child) ─────────────────────────────────────
 
   test "generates rows with hierarchical category stored as-is" do
-    @import.update!(raw_file_str: QIF_WITH_HIERARCHICAL_CATEGORIES)
-    @import.generate_rows_from_csv
+    generate_rows(QIF_WITH_HIERARCHICAL_CATEGORIES)
 
     row = @import.rows.find_by(name: "Hardware Store")
     assert_equal "Home:Home Improvement", row.category
   end
 
   test "create_mappable! creates parent and child categories for hierarchical key" do
-    @import.update!(raw_file_str: QIF_WITH_HIERARCHICAL_CATEGORIES)
-    @import.generate_rows_from_csv
-    @import.sync_mappings
+    prepare_import(QIF_WITH_HIERARCHICAL_CATEGORIES)
 
     mapping = @import.mappings.categories.find_by(key: "Home:Home Improvement")
     mapping.update!(create_when_empty: true)
@@ -975,9 +930,7 @@ class QifImportTest < ActiveSupport::TestCase
       name: "Home", color: "#aabbcc", lucide_icon: "house"
     )
 
-    @import.update!(raw_file_str: QIF_WITH_HIERARCHICAL_CATEGORIES)
-    @import.generate_rows_from_csv
-    @import.sync_mappings
+    prepare_import(QIF_WITH_HIERARCHICAL_CATEGORIES)
 
     mapping = @import.mappings.categories.find_by(key: "Home:Home Improvement")
     mapping.update!(create_when_empty: true)
@@ -999,8 +952,7 @@ class QifImportTest < ActiveSupport::TestCase
       parent: parent
     )
 
-    @import.update!(raw_file_str: QIF_WITH_HIERARCHICAL_CATEGORIES)
-    @import.generate_rows_from_csv
+    generate_rows(QIF_WITH_HIERARCHICAL_CATEGORIES)
 
     mappables = Import::CategoryMapping.mappables_by_key(@import)
     assert_equal child, mappables["Home:Home Improvement"]
@@ -1063,15 +1015,13 @@ class QifImportTest < ActiveSupport::TestCase
   end
 
   test "generates correct number of rows from investment QIF" do
-    @import.update!(raw_file_str: SAMPLE_INVST_QIF)
-    @import.generate_rows_from_csv
+    generate_rows(SAMPLE_INVST_QIF)
 
     assert_equal 4, @import.rows.count
   end
 
   test "generates trade rows with correct entity_type, ticker, qty, and price" do
-    @import.update!(raw_file_str: SAMPLE_INVST_QIF)
-    @import.generate_rows_from_csv
+    generate_rows(SAMPLE_INVST_QIF)
 
     buy_row = @import.rows.find_by(entity_type: "Buy")
     assert_not_nil buy_row
@@ -1082,8 +1032,7 @@ class QifImportTest < ActiveSupport::TestCase
   end
 
   test "generates sell row with negative qty" do
-    @import.update!(raw_file_str: SAMPLE_INVST_QIF)
-    @import.generate_rows_from_csv
+    generate_rows(SAMPLE_INVST_QIF)
 
     sell_row = @import.rows.find_by(entity_type: "Sell")
     assert_not_nil sell_row
@@ -1092,8 +1041,7 @@ class QifImportTest < ActiveSupport::TestCase
   end
 
   test "generates transaction row for Div with security name in row name" do
-    @import.update!(raw_file_str: SAMPLE_INVST_QIF)
-    @import.generate_rows_from_csv
+    generate_rows(SAMPLE_INVST_QIF)
 
     div_row = @import.rows.find_by(entity_type: "Div")
     assert_not_nil div_row
@@ -1102,8 +1050,7 @@ class QifImportTest < ActiveSupport::TestCase
   end
 
   test "generates transaction row for XIn using payee as name" do
-    @import.update!(raw_file_str: SAMPLE_INVST_QIF)
-    @import.generate_rows_from_csv
+    generate_rows(SAMPLE_INVST_QIF)
 
     xin_row = @import.rows.find_by(entity_type: "XIn")
     assert_not_nil xin_row
@@ -1113,12 +1060,7 @@ class QifImportTest < ActiveSupport::TestCase
   # ── Investment (Invst) QIF: import! ─────────────────────────────────────────
 
   test "import! creates Trade records for buy and sell rows" do
-    import = QifImport.create!(family: @family, account: accounts(:investment))
-    import.update!(raw_file_str: SAMPLE_INVST_QIF)
-    import.generate_rows_from_csv
-    import.sync_mappings
-
-    Security::Resolver.any_instance.stubs(:resolve).returns(securities(:aapl))
+    import = prepared_investment_import
 
     assert_difference "Trade.count", 2 do
       import.import!
@@ -1126,12 +1068,7 @@ class QifImportTest < ActiveSupport::TestCase
   end
 
   test "import! creates Transaction records for dividend and cash rows" do
-    import = QifImport.create!(family: @family, account: accounts(:investment))
-    import.update!(raw_file_str: SAMPLE_INVST_QIF)
-    import.generate_rows_from_csv
-    import.sync_mappings
-
-    Security::Resolver.any_instance.stubs(:resolve).returns(securities(:aapl))
+    import = prepared_investment_import
 
     assert_difference "Transaction.count", 2 do
       import.import!
@@ -1139,12 +1076,7 @@ class QifImportTest < ActiveSupport::TestCase
   end
 
   test "import! creates inflow Entry for Div (negative amount)" do
-    import = QifImport.create!(family: @family, account: accounts(:investment))
-    import.update!(raw_file_str: SAMPLE_INVST_QIF)
-    import.generate_rows_from_csv
-    import.sync_mappings
-
-    Security::Resolver.any_instance.stubs(:resolve).returns(securities(:aapl))
+    import = prepared_investment_import
     import.import!
 
     div_entry = accounts(:investment).entries.find_by(name: "Dividend: ACME")
@@ -1154,12 +1086,7 @@ class QifImportTest < ActiveSupport::TestCase
   end
 
   test "import! creates outflow Entry for Buy (positive amount)" do
-    import = QifImport.create!(family: @family, account: accounts(:investment))
-    import.update!(raw_file_str: SAMPLE_INVST_QIF)
-    import.generate_rows_from_csv
-    import.sync_mappings
-
-    Security::Resolver.any_instance.stubs(:resolve).returns(securities(:aapl))
+    import = prepared_investment_import
     import.import!
 
     buy_entry = accounts(:investment)
@@ -1171,12 +1098,7 @@ class QifImportTest < ActiveSupport::TestCase
   end
 
   test "import! creates inflow Entry for Sell (negative amount)" do
-    import = QifImport.create!(family: @family, account: accounts(:investment))
-    import.update!(raw_file_str: SAMPLE_INVST_QIF)
-    import.generate_rows_from_csv
-    import.sync_mappings
-
-    Security::Resolver.any_instance.stubs(:resolve).returns(securities(:aapl))
+    import = prepared_investment_import
     import.import!
 
     sell_entry = accounts(:investment)
@@ -1197,40 +1119,20 @@ class QifImportTest < ActiveSupport::TestCase
 
   # ── QifParser: normalize_qif_date ──────────────────────────────────────────
 
-  test "normalize_qif_date preserves single spaces for month-name dates" do
-    assert_equal "26 Jan 2026", QifParser.send(:normalize_qif_date, "26 Jan 2026")
-  end
-
-  test "normalize_qif_date collapses multiple spaces in month-name dates" do
-    assert_equal "26 Jan 2026", QifParser.send(:normalize_qif_date, "26  Jan  2026")
-  end
-
-  test "normalize_qif_date still strips spaces from numeric dates" do
-    assert_equal "6/4/2020", QifParser.send(:normalize_qif_date, "6/ 4/2020")
-  end
-
-  test "normalize_qif_date expands 2-digit year for month-name dates" do
-    assert_equal "26 Jan 2026", QifParser.send(:normalize_qif_date, "26 Jan 26")
-  end
-
-  test "normalize_qif_date converts apostrophe 2-digit year" do
-    assert_equal "6/4/2020", QifParser.send(:normalize_qif_date, "6/ 4'20")
-  end
-
-  test "normalize_qif_date converts apostrophe 4-digit year" do
-    assert_equal "6/4/2020", QifParser.send(:normalize_qif_date, "6/ 4'2020")
-  end
-
-  test "normalize_qif_date handles dot-separated dates" do
-    assert_equal "04.06.2020", QifParser.send(:normalize_qif_date, "04.06.2020")
-  end
-
-  test "normalize_qif_date handles dot with apostrophe year" do
-    assert_equal "04.06.2020", QifParser.send(:normalize_qif_date, "04.06'20")
-  end
-
-  test "normalize_qif_date handles dash-separated dates" do
-    assert_equal "2020-06-04", QifParser.send(:normalize_qif_date, "2020-06-04")
+  [
+    [ "normalize_qif_date preserves single spaces for month-name dates", "26 Jan 2026", "26 Jan 2026" ],
+    [ "normalize_qif_date collapses multiple spaces in month-name dates", "26  Jan  2026", "26 Jan 2026" ],
+    [ "normalize_qif_date still strips spaces from numeric dates", "6/ 4/2020", "6/4/2020" ],
+    [ "normalize_qif_date expands 2-digit year for month-name dates", "26 Jan 26", "26 Jan 2026" ],
+    [ "normalize_qif_date converts apostrophe 2-digit year", "6/ 4'20", "6/4/2020" ],
+    [ "normalize_qif_date converts apostrophe 4-digit year", "6/ 4'2020", "6/4/2020" ],
+    [ "normalize_qif_date handles dot-separated dates", "04.06.2020", "04.06.2020" ],
+    [ "normalize_qif_date handles dot with apostrophe year", "04.06'20", "04.06.2020" ],
+    [ "normalize_qif_date handles dash-separated dates", "2020-06-04", "2020-06-04" ]
+  ].each do |name, input, expected|
+    test name do
+      assert_equal expected, QifParser.send(:normalize_qif_date, input)
+    end
   end
 
   test "normalize_qif_date returns nil for blank input" do
@@ -1240,29 +1142,18 @@ class QifImportTest < ActiveSupport::TestCase
 
   # ── QifParser: parse_qif_date with different formats ───────────────────────
 
-  test "parse_qif_date parses US format (MM/DD/YYYY)" do
-    assert_equal "2020-06-04", QifParser.send(:parse_qif_date, "6/ 4'20", date_format: "%m/%d/%Y")
-  end
-
-  test "parse_qif_date parses European slash format (DD/MM/YYYY)" do
-    # 4/ 6'20 → day=4, month=6 → June 4th
-    assert_equal "2020-06-04", QifParser.send(:parse_qif_date, "4/ 6'20", date_format: "%d/%m/%Y")
-  end
-
-  test "parse_qif_date parses European dot format (DD.MM.YYYY)" do
-    assert_equal "2020-06-04", QifParser.send(:parse_qif_date, "04.06.2020", date_format: "%d.%m.%Y")
-  end
-
-  test "parse_qif_date parses ISO format (YYYY-MM-DD)" do
-    assert_equal "2020-06-04", QifParser.send(:parse_qif_date, "2020-06-04", date_format: "%Y-%m-%d")
-  end
-
-  test "parse_qif_date parses month-name format (DD MMM YYYY)" do
-    assert_equal "2026-01-26", QifParser.send(:parse_qif_date, "26 Jan 2026", date_format: "%d %b %Y")
-  end
-
-  test "parse_qif_date parses month-name format with 2-digit year" do
-    assert_equal "2026-01-26", QifParser.send(:parse_qif_date, "26 Jan 26", date_format: "%d %b %Y")
+  [
+    [ "parse_qif_date parses US format (MM/DD/YYYY)", "6/ 4'20", "%m/%d/%Y", "2020-06-04" ],
+    # 4/ 6'20 -> day=4, month=6 -> June 4th
+    [ "parse_qif_date parses European slash format (DD/MM/YYYY)", "4/ 6'20", "%d/%m/%Y", "2020-06-04" ],
+    [ "parse_qif_date parses European dot format (DD.MM.YYYY)", "04.06.2020", "%d.%m.%Y", "2020-06-04" ],
+    [ "parse_qif_date parses ISO format (YYYY-MM-DD)", "2020-06-04", "%Y-%m-%d", "2020-06-04" ],
+    [ "parse_qif_date parses month-name format (DD MMM YYYY)", "26 Jan 2026", "%d %b %Y", "2026-01-26" ],
+    [ "parse_qif_date parses month-name format with 2-digit year", "26 Jan 26", "%d %b %Y", "2026-01-26" ]
+  ].each do |name, input, format, expected|
+    test name do
+      assert_equal expected, QifParser.send(:parse_qif_date, input, date_format: format)
+    end
   end
 
   test "parse_qif_date returns nil for invalid date" do
@@ -1307,48 +1198,26 @@ class QifImportTest < ActiveSupport::TestCase
 
   # ── Import.detect_date_format ──────────────────────────────────────────────
 
-  test "detect_date_format identifies US slash format" do
-    samples = %w[6/4/2020 3/29/2021 10/1/2020]
+  [
     # 3/29 cannot be DD/MM (month 29 invalid), so must be MM/DD
-    assert_equal "%m/%d/%Y", Import.detect_date_format(samples)
-  end
-
-  test "detect_date_format identifies European slash format" do
-    samples = %w[04/06/2020 29/03/2021 01/10/2020]
+    [ "detect_date_format identifies US slash format", [ %w[6/4/2020 3/29/2021 10/1/2020] ], "%m/%d/%Y" ],
     # 29/03 cannot be MM/DD (month 29 invalid), so must be DD/MM
-    assert_equal "%d/%m/%Y", Import.detect_date_format(samples)
-  end
-
-  test "detect_date_format identifies European dot format" do
-    samples = %w[04.06.2020 29.03.2021 01.10.2020]
-    assert_equal "%d.%m.%Y", Import.detect_date_format(samples)
-  end
-
-  test "detect_date_format identifies ISO format" do
-    samples = %w[2020-06-04 2021-03-29 2020-10-01]
-    assert_equal "%Y-%m-%d", Import.detect_date_format(samples)
-  end
-
-  test "detect_date_format identifies month-name DD MMM YYYY format" do
-    samples = [ "26 Jan 2026", "23 Jan 2026", "02 Feb 2026" ]
-    assert_equal "%d %b %Y", Import.detect_date_format(samples)
-  end
-
-  test "detect_date_format returns fallback for blank samples" do
-    assert_equal "%Y-%m-%d", Import.detect_date_format([])
-    assert_equal "%Y-%m-%d", Import.detect_date_format(nil)
-  end
-
-  test "detect_date_format returns fallback when no format matches" do
-    samples = %w[not-a-date garbage]
-    assert_equal "%Y-%m-%d", Import.detect_date_format(samples)
+    [ "detect_date_format identifies European slash format", [ %w[04/06/2020 29/03/2021 01/10/2020] ], "%d/%m/%Y" ],
+    [ "detect_date_format identifies European dot format", [ %w[04.06.2020 29.03.2021 01.10.2020] ], "%d.%m.%Y" ],
+    [ "detect_date_format identifies ISO format", [ %w[2020-06-04 2021-03-29 2020-10-01] ], "%Y-%m-%d" ],
+    [ "detect_date_format identifies month-name DD MMM YYYY format", [ [ "26 Jan 2026", "23 Jan 2026", "02 Feb 2026" ] ], "%d %b %Y" ],
+    [ "detect_date_format returns fallback for blank samples", [ [], nil ], "%Y-%m-%d" ],
+    [ "detect_date_format returns fallback when no format matches", [ %w[not-a-date garbage] ], "%Y-%m-%d" ]
+  ].each do |name, sample_sets, expected|
+    test name do
+      sample_sets.each { |samples| assert_equal expected, Import.detect_date_format(samples) }
+    end
   end
 
   # ── QifImport: auto-detection integration ──────────────────────────────────
 
   test "generate_rows_from_csv auto-detects US date format" do
-    @import.update!(raw_file_str: SAMPLE_QIF)
-    @import.generate_rows_from_csv
+    generate_rows(SAMPLE_QIF)
 
     assert_equal "%m/%d/%Y", @import.reload.qif_date_format
     row = @import.rows.find_by(name: "Merchant A")
@@ -1370,8 +1239,7 @@ class QifImportTest < ActiveSupport::TestCase
   QIF
 
   test "generate_rows_from_csv auto-detects European DD/MM/YYYY format" do
-    @import.update!(raw_file_str: EUROPEAN_BANK_QIF)
-    @import.generate_rows_from_csv
+    generate_rows(EUROPEAN_BANK_QIF)
 
     assert_equal "%d/%m/%Y", @import.reload.qif_date_format
     row = @import.rows.find_by(name: "European Store")
@@ -1408,8 +1276,7 @@ class QifImportTest < ActiveSupport::TestCase
   QIF
 
   test "generate_rows_from_csv auto-detects DD MMM YYYY format" do
-    @import.update!(raw_file_str: AMEX_DDD_MMM_YYYY_QIF)
-    @import.generate_rows_from_csv
+    generate_rows(AMEX_DDD_MMM_YYYY_QIF)
 
     assert_equal "%d %b %Y", @import.reload.qif_date_format
     row = @import.rows.find_by(name: "AMAZON.COM.CA           WWW.AMAZON.CO")
@@ -1419,8 +1286,7 @@ class QifImportTest < ActiveSupport::TestCase
   end
 
   test "DD MMM YYYY format appears in valid_date_formats_with_preview for Amex QIF" do
-    @import.update!(raw_file_str: AMEX_DDD_MMM_YYYY_QIF)
-    @import.generate_rows_from_csv
+    generate_rows(AMEX_DDD_MMM_YYYY_QIF)
 
     formats = @import.valid_date_formats_with_preview
     format_strs = formats.map { |f| f[:format] }
@@ -1466,4 +1332,24 @@ class QifImportTest < ActiveSupport::TestCase
 
     assert_empty formats
   end
+
+  private
+    def generate_rows(content, **attrs)
+      @import.update!(raw_file_str: content, **attrs)
+      @import.generate_rows_from_csv
+    end
+
+    def prepare_import(content, **attrs)
+      generate_rows(content, **attrs)
+      @import.sync_mappings
+    end
+
+    def prepared_investment_import
+      import = QifImport.create!(family: @family, account: accounts(:investment))
+      import.update!(raw_file_str: SAMPLE_INVST_QIF)
+      import.generate_rows_from_csv
+      import.sync_mappings
+      Security::Resolver.any_instance.stubs(:resolve).returns(securities(:aapl))
+      import
+    end
 end

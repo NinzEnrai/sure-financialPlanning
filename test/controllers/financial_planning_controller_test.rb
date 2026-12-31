@@ -2,6 +2,60 @@ require "test_helper"
 require "tempfile"
 
 class FinancialPlanningControllerTest < ActionDispatch::IntegrationTest
+  CARD_HEADING_RENDERS = [
+    [ "renders the tax harvesting card", "tax-harvesting", "tax_harvesting" ],
+    [ "renders the capital gains estimate card", "capital-gains-estimate", "capital_gains_estimate" ],
+    [ "renders the realised gains card", "realised-gains", "realised_gains" ],
+    [ "renders the coaching card", "coaching", "coaching" ],
+    [ "renders the cash-flow forecast card", "cash-flow-forecast", "cash_flow_forecast" ],
+    [ "renders the allocation and concentration card", "allocation", "allocation" ]
+  ].freeze
+
+  CARD_BODY_TITLE_RENDERS = [
+    [ "renders the emergency fund card", "emergency-fund", "emergency_fund" ],
+    [ "renders the debt summary card", "debt-summary", "debt_summary" ],
+    [ "renders the portfolio return card", "portfolio-return", "portfolio_return" ],
+    [ "renders the goal funding card", "goal-funding", "goal_funding" ],
+    [ "renders the data confidence card", "data-confidence", "data_confidence" ],
+    [ "renders the tax readiness card", "tax-readiness", "tax_readiness" ]
+  ].freeze
+
+  CONTROL_RENDERS = [
+    [ "renders the risk profile control", [ "select[name='planning_setting[risk_profile]']" ] ],
+    [ "renders the budget split form with the family's targets", [ "input[name='planning_setting[needs_target_pct]']", "input[name='planning_setting[savings_target_pct]']" ] ],
+    [ "renders the tradebook import form", [ "input[name='tradebook']", "select[name='account_id']" ] ],
+    [ "renders the emergency target control", [ "select[name='planning_setting[emergency_target_months]']" ] ]
+  ].freeze
+
+  CARD_HEADING_RENDERS.each do |name, test_id, title_key|
+    test name do
+      get financial_planning_url
+
+      assert_response :success
+      assert_select "[data-testid='#{test_id}']"
+      assert_select "[data-testid='#{test_id}'] h2", text: I18n.t("financial_planning.#{title_key}.title")
+    end
+  end
+
+  CARD_BODY_TITLE_RENDERS.each do |name, test_id, title_key|
+    test name do
+      get financial_planning_url
+
+      assert_response :success
+      assert_select "[data-testid='#{test_id}']"
+      assert_match I18n.t("financial_planning.#{title_key}.title"), response.body
+    end
+  end
+
+  CONTROL_RENDERS.each do |name, selectors|
+    test name do
+      get financial_planning_url
+
+      assert_response :success
+      selectors.each { |selector| assert_select selector }
+    end
+  end
+
   setup do
     @user = users(:family_admin)
     @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true))
@@ -238,13 +292,6 @@ class FinancialPlanningControllerTest < ActionDispatch::IntegrationTest
     assert_equal "aggressive", @family.reload.planning_setting.risk_profile
   end
 
-  test "renders the risk profile control" do
-    get financial_planning_url
-
-    assert_response :success
-    assert_select "select[name='planning_setting[risk_profile]']"
-  end
-
   test "renders the year in review" do
     get review_financial_planning_url
 
@@ -269,14 +316,6 @@ class FinancialPlanningControllerTest < ActionDispatch::IntegrationTest
     assert_match I18n.t("financial_planning.household.title"), response.body
     assert_select "input[name='household_member[name]']"
     assert_match household_members(:self_member).name, response.body
-  end
-
-  test "renders the budget split form with the family's targets" do
-    get financial_planning_url
-
-    assert_response :success
-    assert_select "input[name='planning_setting[needs_target_pct]']"
-    assert_select "input[name='planning_setting[savings_target_pct]']"
   end
 
   test "imports an uploaded Console tradebook" do
@@ -327,62 +366,6 @@ class FinancialPlanningControllerTest < ActionDispatch::IntegrationTest
     assert_predicate flash[:alert], :present?
   end
 
-  test "renders the tradebook import form" do
-    get financial_planning_url
-
-    assert_response :success
-    assert_select "input[name='tradebook']"
-    assert_select "select[name='account_id']"
-  end
-
-  test "renders the tax harvesting card" do
-    get financial_planning_url
-
-    assert_response :success
-    assert_select "[data-testid='tax-harvesting']"
-    assert_select "[data-testid='tax-harvesting'] h2", text: I18n.t("financial_planning.tax_harvesting.title")
-  end
-
-  test "renders the capital gains estimate card" do
-    get financial_planning_url
-
-    assert_response :success
-    assert_select "[data-testid='capital-gains-estimate']"
-    assert_select "[data-testid='capital-gains-estimate'] h2", text: I18n.t("financial_planning.capital_gains_estimate.title")
-  end
-
-  test "renders the realised gains card" do
-    get financial_planning_url
-
-    assert_response :success
-    assert_select "[data-testid='realised-gains']"
-    assert_select "[data-testid='realised-gains'] h2", text: I18n.t("financial_planning.realised_gains.title")
-  end
-
-  test "renders the coaching card" do
-    get financial_planning_url
-
-    assert_response :success
-    assert_select "[data-testid='coaching']"
-    assert_select "[data-testid='coaching'] h2", text: I18n.t("financial_planning.coaching.title")
-  end
-
-  test "renders the cash-flow forecast card" do
-    get financial_planning_url
-
-    assert_response :success
-    assert_select "[data-testid='cash-flow-forecast']"
-    assert_select "[data-testid='cash-flow-forecast'] h2", text: I18n.t("financial_planning.cash_flow_forecast.title")
-  end
-
-  test "renders the allocation and concentration card" do
-    get financial_planning_url
-
-    assert_response :success
-    assert_select "[data-testid='allocation']"
-    assert_select "[data-testid='allocation'] h2", text: I18n.t("financial_planning.allocation.title")
-  end
-
   test "renders the protection card and the add form" do
     get financial_planning_url
 
@@ -392,14 +375,6 @@ class FinancialPlanningControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[name='insurance_policy[provider]']"
   end
 
-  test "renders the emergency fund card" do
-    get financial_planning_url
-
-    assert_response :success
-    assert_select "[data-testid='emergency-fund']"
-    assert_match I18n.t("financial_planning.emergency_fund.title"), response.body
-  end
-
   test "renders the emergency fund placeholder without spending history" do
     Entry.where(account: @family.accounts).destroy_all
 
@@ -407,14 +382,6 @@ class FinancialPlanningControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_match I18n.t("financial_planning.emergency_fund.unavailable"), response.body
-  end
-
-  test "renders the debt summary card" do
-    get financial_planning_url
-
-    assert_response :success
-    assert_select "[data-testid='debt-summary']"
-    assert_match I18n.t("financial_planning.debt_summary.title"), response.body
   end
 
   test "renders the debt placeholder when no liabilities are visible" do
@@ -453,45 +420,6 @@ class FinancialPlanningControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to financial_planning_path
     assert_equal 9, @family.reload.planning_setting.emergency_target_months
-  end
-
-  test "renders the emergency target control" do
-    get financial_planning_url
-
-    assert_response :success
-    assert_select "select[name='planning_setting[emergency_target_months]']"
-  end
-
-  test "renders the portfolio return card" do
-    get financial_planning_url
-
-    assert_response :success
-    assert_select "[data-testid='portfolio-return']"
-    assert_match I18n.t("financial_planning.portfolio_return.title"), response.body
-  end
-
-  test "renders the goal funding card" do
-    get financial_planning_url
-
-    assert_response :success
-    assert_select "[data-testid='goal-funding']"
-    assert_match I18n.t("financial_planning.goal_funding.title"), response.body
-  end
-
-  test "renders the data confidence card" do
-    get financial_planning_url
-
-    assert_response :success
-    assert_select "[data-testid='data-confidence']"
-    assert_match I18n.t("financial_planning.data_confidence.title"), response.body
-  end
-
-  test "renders the tax readiness card" do
-    get financial_planning_url
-
-    assert_response :success
-    assert_select "[data-testid='tax-readiness']"
-    assert_match I18n.t("financial_planning.tax_readiness.title"), response.body
   end
 
   test "renders the financial health scorecard" do
