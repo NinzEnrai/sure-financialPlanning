@@ -566,180 +566,158 @@ class EnableBankingEntry::ProcessorTest < ActiveSupport::TestCase
     assert_equal "A+B (Café)", name
   end
 
-  test "stores exchange_rate in extra when present" do
-    tx = {
-      entry_reference: "ref_fx",
-      transaction_id: nil,
-      booking_date: Date.current.to_s,
-      transaction_amount: { amount: "100.00", currency: "EUR" },
-      credit_debit_indicator: "DBIT",
-      exchange_rate: {
-        unit_currency: "USD",
-        exchange_rate: "1.0821",
-        rate_type: "SPOT",
-        instructed_amount: { amount: "108.21", currency: "USD" }
+  extra_cases = [
+    {
+      name: "stores exchange_rate in extra when present",
+      ref: "ref_fx",
+      amount: "100.00",
+      tx_overrides: {
+        exchange_rate: {
+          unit_currency: "USD",
+          exchange_rate: "1.0821",
+          rate_type: "SPOT",
+          instructed_amount: { amount: "108.21", currency: "USD" }
+        }
       },
-      status: "BOOK"
-    }
-
-    EnableBankingEntry::Processor.new(tx, enable_banking_account: @enable_banking_account).process
-    entry = @account.entries.find_by!(external_id: "enable_banking_ref_fx")
-    eb_extra = entry.transaction&.extra&.dig("enable_banking")
-    assert_equal "1.0821", eb_extra["fx_rate"]
-    assert_equal "USD", eb_extra["fx_unit_currency"]
-    assert_equal "108.21", eb_extra["fx_instructed_amount"]
-  end
-
-  test "stores merchant_category_code in extra when present" do
-    tx = {
-      entry_reference: "ref_mcc",
-      transaction_id: nil,
-      booking_date: Date.current.to_s,
-      transaction_amount: { amount: "25.00", currency: "EUR" },
-      credit_debit_indicator: "DBIT",
-      merchant_category_code: "5411",
-      status: "BOOK"
-    }
-
-    EnableBankingEntry::Processor.new(tx, enable_banking_account: @enable_banking_account).process
-    entry = @account.entries.find_by!(external_id: "enable_banking_ref_mcc")
-    eb_extra = entry.transaction&.extra&.dig("enable_banking")
-    assert_equal "5411", eb_extra["merchant_category_code"]
-  end
-
-  test "stores pending true in extra for PDNG-tagged transactions" do
-    tx = {
-      entry_reference: "ref_pdng",
-      transaction_id: nil,
-      booking_date: Date.current.to_s,
-      transaction_amount: { amount: "15.00", currency: "EUR" },
-      credit_debit_indicator: "DBIT",
+      expected_extra: {
+        "fx_rate" => "1.0821",
+        "fx_unit_currency" => "USD",
+        "fx_instructed_amount" => "108.21"
+      }
+    },
+    {
+      name: "stores merchant_category_code in extra when present",
+      ref: "ref_mcc",
+      amount: "25.00",
+      tx_overrides: { merchant_category_code: "5411" },
+      expected_extra: { "merchant_category_code" => "5411" }
+    },
+    {
+      name: "stores pending true in extra for PDNG-tagged transactions",
+      ref: "ref_pdng",
+      amount: "15.00",
       status: "PDNG",
-      _pending: true
+      tx_overrides: { _pending: true },
+      expected_extra: { "pending" => true }
+    },
+    {
+      name: "does not add enable_banking extra key when no extra data present",
+      ref: "ref_noextra",
+      amount: "5.00"
     }
+  ]
 
-    EnableBankingEntry::Processor.new(tx, enable_banking_account: @enable_banking_account).process
-    entry = @account.entries.find_by!(external_id: "enable_banking_ref_pdng")
-    eb_extra = entry.transaction&.extra&.dig("enable_banking")
-    assert_equal true, eb_extra["pending"]
+  extra_cases.each do |extra_case|
+    test extra_case[:name] do
+      tx = {
+        entry_reference: extra_case[:ref],
+        transaction_id: nil,
+        booking_date: Date.current.to_s,
+        transaction_amount: { amount: extra_case[:amount], currency: "EUR" },
+        credit_debit_indicator: "DBIT",
+        status: extra_case[:status] || "BOOK"
+      }.merge(extra_case[:tx_overrides] || {})
+
+      EnableBankingEntry::Processor.new(tx, enable_banking_account: @enable_banking_account).process
+      entry = @account.entries.find_by!(external_id: "enable_banking_#{extra_case[:ref]}")
+      eb_extra = entry.transaction&.extra&.dig("enable_banking")
+
+      if extra_case[:expected_extra]
+        extra_case[:expected_extra].each { |key, value| assert_equal value, eb_extra[key] }
+      else
+        assert_nil eb_extra
+      end
+    end
   end
 
   # --- unidentified_hold? unit tests ---
 
-  test "unidentified_hold? returns true when counterparty is absent and remittance has masked card descriptor" do
-    tx = {
+  hold_tx = lambda do |**overrides|
+    {
       entry_reference: nil,
-      transaction_id: nil,
-      booking_date: "2026-08-01",
-      transaction_amount: { amount: "26.57", currency: "EUR" },
-      credit_debit_indicator: "DBIT",
-      creditor: nil,
-      remittance_information: [ "474836xxxxxx6879 003015315475" ],
-      status: "BOOK"
-    }
-    assert_equal true, EnableBankingEntry::Processor.unidentified_hold?(tx)
-  end
-
-  test "unidentified_hold? returns false when remittance lacks masked card descriptor" do
-    tx = {
-      entry_reference: nil,
-      transaction_id: nil,
-      booking_date: "2026-08-01",
-      transaction_amount: { amount: "26.57", currency: "EUR" },
-      credit_debit_indicator: "DBIT",
-      creditor: nil,
-      remittance_information: [ "Arbitrary transfer" ],
-      status: "BOOK"
-    }
-    assert_equal false, EnableBankingEntry::Processor.unidentified_hold?(tx)
-  end
-
-  test "unidentified_hold? returns true when creditor has empty or blank name and remittance has masked card descriptor" do
-    tx = {
-      entry_reference: nil,
-      transaction_id: nil,
-      credit_debit_indicator: "DBIT",
-      creditor: { name: "" },
-      remittance_information: [ "474836xxxxxx6879" ]
-    }
-    assert_equal true, EnableBankingEntry::Processor.unidentified_hold?(tx)
-
-    tx2 = {
-      entry_reference: nil,
-      transaction_id: nil,
-      credit_debit_indicator: "DBIT",
-      creditor: { name: nil },
-      remittance_information: [ "474836xxxxxx6879" ]
-    }
-    assert_equal true, EnableBankingEntry::Processor.unidentified_hold?(tx2)
-  end
-
-  test "unidentified_hold? returns false when transaction_id is present" do
-    tx = {
-      entry_reference: nil,
-      transaction_id: "txn_123",
-      credit_debit_indicator: "DBIT",
-      creditor: nil,
-      remittance_information: [ "474836xxxxxx6879" ]
-    }
-    assert_equal false, EnableBankingEntry::Processor.unidentified_hold?(tx)
-  end
-
-  test "unidentified_hold? returns false when entry_reference is present" do
-    tx = {
-      entry_reference: "ref_123",
       transaction_id: nil,
       credit_debit_indicator: "DBIT",
       creditor: nil,
       remittance_information: [ "474836xxxxxx6879" ]
-    }
-    assert_equal false, EnableBankingEntry::Processor.unidentified_hold?(tx)
+    }.merge(overrides)
   end
 
-  test "unidentified_hold? returns false when creditor name is present" do
-    tx = {
-      entry_reference: nil,
-      transaction_id: nil,
-      credit_debit_indicator: "DBIT",
-      creditor: { name: "Kaufland" },
-      remittance_information: [ "474836xxxxxx6879" ]
+  unidentified_hold_cases = [
+    {
+      name: "unidentified_hold? returns true when counterparty is absent and remittance has masked card descriptor",
+      transactions: [
+        hold_tx.call(
+          booking_date: "2026-08-01",
+          transaction_amount: { amount: "26.57", currency: "EUR" },
+          remittance_information: [ "474836xxxxxx6879 003015315475" ],
+          status: "BOOK"
+        )
+      ],
+      expected: true
+    },
+    {
+      name: "unidentified_hold? returns false when remittance lacks masked card descriptor",
+      transactions: [
+        hold_tx.call(
+          booking_date: "2026-08-01",
+          transaction_amount: { amount: "26.57", currency: "EUR" },
+          remittance_information: [ "Arbitrary transfer" ],
+          status: "BOOK"
+        )
+      ],
+      expected: false
+    },
+    {
+      name: "unidentified_hold? returns true when creditor has empty or blank name and remittance has masked card descriptor",
+      transactions: [
+        hold_tx.call(creditor: { name: "" }),
+        hold_tx.call(creditor: { name: nil })
+      ],
+      expected: true
+    },
+    {
+      name: "unidentified_hold? returns false when transaction_id is present",
+      transactions: [ hold_tx.call(transaction_id: "txn_123") ],
+      expected: false
+    },
+    {
+      name: "unidentified_hold? returns false when entry_reference is present",
+      transactions: [ hold_tx.call(entry_reference: "ref_123") ],
+      expected: false
+    },
+    {
+      name: "unidentified_hold? returns false when creditor name is present",
+      transactions: [ hold_tx.call(creditor: { name: "Kaufland" }) ],
+      expected: false
+    },
+    {
+      name: "unidentified_hold? returns false when creditor_name string is present",
+      transactions: [ hold_tx.call(creditor_name: "Kaufland") ],
+      expected: false
+    },
+    {
+      name: "unidentified_hold? returns false for incoming CRDT when debtor is present",
+      transactions: [
+        hold_tx.call(credit_debit_indicator: "CRDT", debtor: { name: "Alice" })
+      ],
+      expected: false
+    },
+    {
+      name: "unidentified_hold? returns true for incoming CRDT when debtor is absent and remittance has masked card descriptor",
+      transactions: [
+        hold_tx.call(credit_debit_indicator: "CRDT", debtor: nil)
+      ],
+      expected: true
     }
-    assert_equal false, EnableBankingEntry::Processor.unidentified_hold?(tx)
-  end
+  ]
 
-  test "unidentified_hold? returns false when creditor_name string is present" do
-    tx = {
-      entry_reference: nil,
-      transaction_id: nil,
-      credit_debit_indicator: "DBIT",
-      creditor_name: "Kaufland",
-      remittance_information: [ "474836xxxxxx6879" ]
-    }
-    assert_equal false, EnableBankingEntry::Processor.unidentified_hold?(tx)
-  end
-
-  test "unidentified_hold? returns false for incoming CRDT when debtor is present" do
-    tx = {
-      entry_reference: nil,
-      transaction_id: nil,
-      credit_debit_indicator: "CRDT",
-      creditor: nil,
-      debtor: { name: "Alice" },
-      remittance_information: [ "474836xxxxxx6879" ]
-    }
-    assert_equal false, EnableBankingEntry::Processor.unidentified_hold?(tx)
-  end
-
-  test "unidentified_hold? returns true for incoming CRDT when debtor is absent and remittance has masked card descriptor" do
-    tx = {
-      entry_reference: nil,
-      transaction_id: nil,
-      credit_debit_indicator: "CRDT",
-      creditor: nil,
-      debtor: nil,
-      remittance_information: [ "474836xxxxxx6879" ]
-    }
-    assert_equal true, EnableBankingEntry::Processor.unidentified_hold?(tx)
+  unidentified_hold_cases.each do |hold_case|
+    test hold_case[:name] do
+      hold_case[:transactions].each do |tx|
+        assert_equal hold_case[:expected], EnableBankingEntry::Processor.unidentified_hold?(tx),
+          "tx #{tx.inspect} expected #{hold_case[:expected]}"
+      end
+    end
   end
 
   test "pending_payload? returns true for an unidentified hold" do
@@ -1000,21 +978,6 @@ class EnableBankingEntry::ProcessorTest < ActiveSupport::TestCase
     assert_equal 1, @account.entries.where(source: "enable_banking").count
   end
 
-  test "does not add enable_banking extra key when no extra data present" do
-    tx = {
-      entry_reference: "ref_noextra",
-      transaction_id: nil,
-      booking_date: Date.current.to_s,
-      transaction_amount: { amount: "5.00", currency: "EUR" },
-      credit_debit_indicator: "DBIT",
-      status: "BOOK"
-    }
-
-    EnableBankingEntry::Processor.new(tx, enable_banking_account: @enable_banking_account).process
-    entry = @account.entries.find_by!(external_id: "enable_banking_ref_noextra")
-    assert_nil entry.transaction&.extra&.dig("enable_banking")
-  end
-
   def build_processor(data)
     # A minimal stand-in that responds to current_account (real EnableBankingAccount
     # always does) so `account`/`known_merchant_names` resolve safely to nil/[] instead
@@ -1034,26 +997,33 @@ class EnableBankingEntry::ProcessorTest < ActiveSupport::TestCase
     EnableBankingEntry::Processor.new(data, enable_banking_account: @enable_banking_account).send(:name)
   end
 
-  test "skips technical card counterparty and falls back to remittance_information" do
-    name = build_name(
-      credit_debit_indicator: "CRDT",
-      debtor_name: "CARD-1234",
-      remittance_information: [ "ACME SHOP" ],
-      bank_transaction_code: { description: "Card Purchase" }
-    )
+  name_cases = [
+    {
+      name: "skips technical card counterparty and falls back to remittance_information",
+      data: {
+        credit_debit_indicator: "CRDT",
+        debtor_name: "CARD-1234",
+        remittance_information: [ "ACME SHOP" ],
+        bank_transaction_code: { description: "Card Purchase" }
+      },
+      expected: "ACME SHOP"
+    },
+    {
+      name: "uses counterparty when it is human readable",
+      data: {
+        credit_debit_indicator: "CRDT",
+        debtor_name: "ACME SHOP",
+        remittance_information: [ "Receipt #42" ],
+        bank_transaction_code: { description: "Transfer" }
+      },
+      expected: "ACME SHOP"
+    }
+  ]
 
-    assert_equal "ACME SHOP", name
-  end
-
-  test "uses counterparty when it is human readable" do
-    name = build_name(
-      credit_debit_indicator: "CRDT",
-      debtor_name: "ACME SHOP",
-      remittance_information: [ "Receipt #42" ],
-      bank_transaction_code: { description: "Transfer" }
-    )
-
-    assert_equal "ACME SHOP", name
+  name_cases.each do |name_case|
+    test name_case[:name] do
+      assert_equal name_case[:expected], build_name(name_case[:data])
+    end
   end
 
   test "falls back to top-level counterparty name when nested name is blank" do
@@ -1177,97 +1147,74 @@ class EnableBankingEntry::ProcessorTest < ActiveSupport::TestCase
   end
 
   # --- technical remittance line skip (issue #2935) ---
-
-  test "skips generic POS terminal line and uses real merchant from remittance_information" do
-    name = build_name(
+  technical_name_data = lambda do |remittance_information|
+    {
       credit_debit_indicator: "DBIT",
       creditor: { name: "" },
       bank_transaction_code: nil,
-      remittance_information: [
+      remittance_information: remittance_information
+    }
+  end
+
+  technical_name_cases = [
+    {
+      name: "skips generic POS terminal line and uses real merchant from remittance_information",
+      data: technical_name_data.call([
         "POS          45,13 AT  D6   31.07. 10:27",
         "BILLA DANKT 0007114"
-      ]
-    )
-
-    assert_equal "BILLA DANKT 0007114", name
-  end
-
-  test "skips generic ATM terminal line and uses real merchant from remittance_information" do
-    name = build_name(
-      credit_debit_indicator: "DBIT",
-      creditor: { name: "" },
-      bank_transaction_code: nil,
-      remittance_information: [
+      ]),
+      expected: "BILLA DANKT 0007114"
+    },
+    {
+      name: "skips generic ATM terminal line and uses real merchant from remittance_information",
+      data: technical_name_data.call([
         "ATM          50,00 AT  D6   31.07. 10:27",
         "SPARKASSE EISENSTADT 7000"
-      ]
-    )
-
-    assert_equal "SPARKASSE EISENSTADT 7000", name
-  end
-
-  test "does not treat a POS/ATM-prefixed line as technical when it lacks a trailing date+time (merchant embedded in the same line)" do
-    name = build_name(
-      credit_debit_indicator: "DBIT",
-      creditor: { name: "" },
-      bank_transaction_code: nil,
-      remittance_information: [
+      ]),
+      expected: "SPARKASSE EISENSTADT 7000"
+    },
+    {
+      name: "does not treat a POS/ATM-prefixed line as technical when it lacks a trailing date+time (merchant embedded in the same line)",
+      data: technical_name_data.call([
         "POS 45,13 BILLA DANKT 0007114",
         "Reference 0394676"
-      ]
-    )
-
-    assert_equal "POS 45,13 BILLA DANKT 0007114", name
-  end
-
-  test "does not treat a legitimate line as technical just because it ends with a date+time stamp" do
-    name = build_name(
-      credit_debit_indicator: "DBIT",
-      creditor: { name: "" },
-      bank_transaction_code: nil,
-      remittance_information: [
+      ]),
+      expected: "POS 45,13 BILLA DANKT 0007114"
+    },
+    {
+      name: "does not treat a legitimate line as technical just because it ends with a date+time stamp",
+      data: technical_name_data.call([
         "Invoice paid 31.07. 10:27",
         "Reference 0394676"
-      ]
-    )
-
-    assert_equal "Invoice paid 31.07. 10:27", name
-  end
-
-  test "strips SumUp payment processor prefix from the merchant line" do
-    name = build_name(
-      credit_debit_indicator: "DBIT",
-      creditor: { name: "" },
-      bank_transaction_code: nil,
-      remittance_information: [
+      ]),
+      expected: "Invoice paid 31.07. 10:27"
+    },
+    {
+      name: "strips SumUp payment processor prefix from the merchant line",
+      data: technical_name_data.call([
         "POS         130,00 AT  D6   21.07. 14:20",
         "SUMUP  *HERR DR. EISENSTADT 7000"
-      ]
-    )
+      ]),
+      expected: "HERR DR. EISENSTADT 7000"
+    },
+    {
+      name: "falls back to the technical line when remittance_information has no descriptive line",
+      data: technical_name_data.call([
+        "POS          45,13 AT  D6   31.07. 10:27"
+      ]),
+      expected: "POS          45,13 AT  D6   31.07. 10:27"
+    },
+    {
+      name: "does not treat a merchant-like line starting with POS/ATM as technical",
+      data: technical_name_data.call([ "POS Café Wien" ]),
+      expected: "POS Café Wien"
+    }
+  ]
 
-    assert_equal "HERR DR. EISENSTADT 7000", name
-  end
-
-  test "falls back to the technical line when remittance_information has no descriptive line" do
-    name = build_name(
-      credit_debit_indicator: "DBIT",
-      creditor: { name: "" },
-      bank_transaction_code: nil,
-      remittance_information: [ "POS          45,13 AT  D6   31.07. 10:27" ]
-    )
-
-    assert_equal "POS          45,13 AT  D6   31.07. 10:27", name
-  end
-
-  test "does not treat a merchant-like line starting with POS/ATM as technical" do
-    name = build_name(
-      credit_debit_indicator: "DBIT",
-      creditor: { name: "" },
-      bank_transaction_code: nil,
-      remittance_information: [ "POS Café Wien" ]
-    )
-
-    assert_equal "POS Café Wien", name
+  technical_name_cases.each do |name_case|
+    test name_case[:name] do
+      assert_equal name_case[:expected], build_name(name_case[:data])
+    end
   end
 
   test "converts unix timestamp date using family timezone not UTC" do

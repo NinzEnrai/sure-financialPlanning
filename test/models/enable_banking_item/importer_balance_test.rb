@@ -29,6 +29,128 @@ class EnableBankingItem::ImporterBalanceTest < ActiveSupport::TestCase
     @importer = EnableBankingItem::Importer.new(@enable_banking_item, enable_banking_provider: @mock_provider)
   end
 
+  balance_selection_cases = [
+    {
+      name: "fetch_and_update_balance prefers booked balance before available balance",
+      balances: [
+        { balance_type: "ITAV", balance_amount: { amount: "1250.00", currency: "EUR" }, credit_debit_indicator: "CRDT" },
+        { balance_type: "ITBD", balance_amount: { amount: "50.00", currency: "EUR" }, credit_debit_indicator: "DBIT" }
+      ],
+      expected: "-50.00"
+    },
+    {
+      name: "fetch_and_update_balance prefers opening/previously-closed booked balance over expected and available",
+      balances: [
+        { balance_type: "CLAV", balance_amount: { amount: "2000.00", currency: "EUR" }, credit_debit_indicator: "CRDT" },
+        { balance_type: "XPCD", balance_amount: { amount: "1500.00", currency: "EUR" }, credit_debit_indicator: "CRDT" },
+        { balance_type: "PRCD", balance_amount: { amount: "50.00", currency: "EUR" }, credit_debit_indicator: "DBIT" }
+      ],
+      expected: "-50.00"
+    },
+    {
+      name: "fetch_and_update_balance prefers opening booked balance over previously-closed booked balance",
+      balances: [
+        { balance_type: "PRCD", balance_amount: { amount: "50.00", currency: "EUR" }, credit_debit_indicator: "CRDT" },
+        { balance_type: "openingBooked", balance_amount: { amount: "75.00", currency: "EUR" }, credit_debit_indicator: "CRDT" }
+      ],
+      expected: "75.00"
+    },
+    {
+      name: "fetch_and_update_balance prefers a materially newer expected balance over a stale opening booked balance",
+      balances: [
+        { balance_type: "OPBD", reference_date: "2026-09-01", balance_amount: { amount: "50.00", currency: "EUR" }, credit_debit_indicator: "CRDT" },
+        { balance_type: "XPCD", reference_date: "2026-09-25", balance_amount: { amount: "75.00", currency: "EUR" }, credit_debit_indicator: "CRDT" }
+      ],
+      expected: "75.00"
+    },
+    {
+      name: "fetch_and_update_balance keeps the period-boundary balance when reference_date is missing",
+      balances: [
+        { balance_type: "OPBD", balance_amount: { amount: "50.00", currency: "EUR" }, credit_debit_indicator: "CRDT" },
+        { balance_type: "XPCD", reference_date: "2026-09-25", balance_amount: { amount: "75.00", currency: "EUR" }, credit_debit_indicator: "CRDT" }
+      ],
+      expected: "50.00"
+    },
+    {
+      name: "fetch_and_update_balance prefers a materially newer descriptive-spelling balance over a stale opening booked balance",
+      balances: [
+        { balance_type: "OPBD", reference_date: "2026-09-01", balance_amount: { amount: "50.00", currency: "EUR" }, credit_debit_indicator: "CRDT" },
+        { balance_type: "closingAvailable", reference_date: "2026-09-25", balance_amount: { amount: "75.00", currency: "EUR" }, credit_debit_indicator: "CRDT" }
+      ],
+      expected: "75.00"
+    },
+    {
+      name: "fetch_and_update_balance prefers a materially newer balance over a stale descriptive-spelling opening booked balance",
+      balances: [
+        { balance_type: "openingBooked", reference_date: "2026-09-01", balance_amount: { amount: "50.00", currency: "EUR" }, credit_debit_indicator: "CRDT" },
+        { balance_type: "closingAvailable", reference_date: "2026-09-25", balance_amount: { amount: "75.00", currency: "EUR" }, credit_debit_indicator: "CRDT" }
+      ],
+      expected: "75.00"
+    },
+    {
+      name: "fetch_and_update_balance ignores a newer reference_date on a non-accounting balance type",
+      balances: [
+        { balance_type: "OPBD", reference_date: "2026-09-01", balance_amount: { amount: "50.00", currency: "EUR" }, credit_debit_indicator: "CRDT" },
+        { balance_type: "FWAV", reference_date: "2026-09-25", balance_amount: { amount: "999.00", currency: "EUR" }, credit_debit_indicator: "CRDT" }
+      ],
+      expected: "50.00"
+    },
+    {
+      name: "fetch_and_update_balance keeps the period-boundary balance when it is not older than other balances",
+      balances: [
+        { balance_type: "OPBD", reference_date: "2026-09-25", balance_amount: { amount: "50.00", currency: "EUR" }, credit_debit_indicator: "CRDT" },
+        { balance_type: "XPCD", reference_date: "2026-09-01", balance_amount: { amount: "75.00", currency: "EUR" }, credit_debit_indicator: "CRDT" }
+      ],
+      expected: "50.00"
+    },
+    {
+      name: "fetch_and_update_balance falls back to the first balance when only unprioritized types are present",
+      balances: [
+        { balance_type: "FWAV", balance_amount: { amount: "10.00", currency: "EUR" }, credit_debit_indicator: "CRDT" },
+        { balance_type: "OTHR", balance_amount: { amount: "999.00", currency: "EUR" }, credit_debit_indicator: "CRDT" }
+      ],
+      expected: "10.00"
+    },
+    {
+      name: "fetch_and_update_balance keeps the stored currency when the balance has no valid currency",
+      balances: [
+        { balance_type: "CLBD", balance_amount: { amount: "12.00", currency: "XXX" }, credit_debit_indicator: "CRDT" }
+      ],
+      expected: "12.00",
+      expected_currency: "EUR"
+    },
+    {
+      name: "fetch_and_update_balance stores the normalized balance currency",
+      balances: [
+        { balance_type: "CLBD", balance_amount: { amount: "12.00", currency: " usd " }, credit_debit_indicator: "CRDT" }
+      ],
+      expected_currency: "USD"
+    },
+    {
+      name: "fetch_and_update_balance handles descriptive booked balance types",
+      balances: [
+        { balance_type: "interimAvailable", balance_amount: { amount: "2000.00", currency: "EUR" }, credit_debit_indicator: "CRDT" },
+        { balance_type: "closingBooked", balance_amount: { amount: "321.09", currency: "EUR" }, credit_debit_indicator: "CRDT" }
+      ],
+      expected: "321.09"
+    }
+  ]
+
+  balance_selection_cases.each do |selection_case|
+    test selection_case[:name] do
+      stub_balances(*selection_case[:balances])
+
+      assert @importer.send(:fetch_and_update_balance, @enable_banking_account)
+
+      @enable_banking_account.reload
+      if selection_case[:expected]
+        assert_equal BigDecimal(selection_case[:expected]), @enable_banking_account.current_balance
+      end
+      if selection_case[:expected_currency]
+        assert_equal selection_case[:expected_currency], @enable_banking_account.currency
+      end
+    end
+  end
   test "FRESHNESS_BALANCE_TYPES only lists normalized spellings that BALANCE_TYPE_PRIORITY itself accepts" do
     normalized_priority_types = EnableBankingItem::Importer::BALANCE_TYPE_PRIORITY.map { |type| type.delete("_-").downcase }
 
@@ -39,27 +161,6 @@ class EnableBankingItem::ImporterBalanceTest < ActiveSupport::TestCase
   test "PERIOD_BOUNDARY_TYPES lists both the ISO code and descriptive spelling for OPBD and PRCD" do
     assert_equal %w[opbd openingbooked prcd previouslyclosedbooked].sort, EnableBankingItem::Importer::PERIOD_BOUNDARY_TYPES.sort,
       "PERIOD_BOUNDARY_TYPES must cover both spellings for OPBD/PRCD, mirroring FRESHNESS_BALANCE_TYPES, or the freshness guard silently skips ASPSPs that send the descriptive spelling"
-  end
-
-  test "fetch_and_update_balance prefers booked balance before available balance" do
-    @mock_provider.stubs(:get_account_balances).returns(
-      balances: [
-        {
-          balance_type: "ITAV",
-          balance_amount: { amount: "1250.00", currency: "EUR" },
-          credit_debit_indicator: "CRDT"
-        },
-        {
-          balance_type: "ITBD",
-          balance_amount: { amount: "50.00", currency: "EUR" },
-          credit_debit_indicator: "DBIT"
-        }
-      ]
-    )
-
-    assert @importer.send(:fetch_and_update_balance, @enable_banking_account)
-
-    assert_equal BigDecimal("-50.00"), @enable_banking_account.reload.current_balance
   end
 
   # Some cards report the credit limit as the booked balance and the available
@@ -151,211 +252,6 @@ class EnableBankingItem::ImporterBalanceTest < ActiveSupport::TestCase
     assert_equal BigDecimal("4531.68"), @enable_banking_account.reload.current_balance
   end
 
-  test "fetch_and_update_balance prefers opening/previously-closed booked balance over expected and available" do
-    @mock_provider.stubs(:get_account_balances).returns(
-      balances: [
-        {
-          balance_type: "CLAV",
-          balance_amount: { amount: "2000.00", currency: "EUR" },
-          credit_debit_indicator: "CRDT"
-        },
-        {
-          balance_type: "XPCD",
-          balance_amount: { amount: "1500.00", currency: "EUR" },
-          credit_debit_indicator: "CRDT"
-        },
-        {
-          balance_type: "PRCD",
-          balance_amount: { amount: "50.00", currency: "EUR" },
-          credit_debit_indicator: "DBIT"
-        }
-      ]
-    )
-
-    assert @importer.send(:fetch_and_update_balance, @enable_banking_account)
-
-    assert_equal BigDecimal("-50.00"), @enable_banking_account.reload.current_balance
-  end
-
-  test "fetch_and_update_balance prefers opening booked balance over previously-closed booked balance" do
-    @mock_provider.stubs(:get_account_balances).returns(
-      balances: [
-        {
-          balance_type: "PRCD",
-          balance_amount: { amount: "50.00", currency: "EUR" },
-          credit_debit_indicator: "CRDT"
-        },
-        {
-          balance_type: "openingBooked",
-          balance_amount: { amount: "75.00", currency: "EUR" },
-          credit_debit_indicator: "CRDT"
-        }
-      ]
-    )
-
-    assert @importer.send(:fetch_and_update_balance, @enable_banking_account)
-
-    assert_equal BigDecimal("75.00"), @enable_banking_account.reload.current_balance
-  end
-
-  test "fetch_and_update_balance prefers a materially newer expected balance over a stale opening booked balance" do
-    @mock_provider.stubs(:get_account_balances).returns(
-      balances: [
-        {
-          balance_type: "OPBD",
-          reference_date: "2026-09-01",
-          balance_amount: { amount: "50.00", currency: "EUR" },
-          credit_debit_indicator: "CRDT"
-        },
-        {
-          balance_type: "XPCD",
-          reference_date: "2026-09-25",
-          balance_amount: { amount: "75.00", currency: "EUR" },
-          credit_debit_indicator: "CRDT"
-        }
-      ]
-    )
-
-    assert @importer.send(:fetch_and_update_balance, @enable_banking_account)
-
-    assert_equal BigDecimal("75.00"), @enable_banking_account.reload.current_balance
-  end
-
-  test "fetch_and_update_balance keeps the period-boundary balance when reference_date is missing" do
-    @mock_provider.stubs(:get_account_balances).returns(
-      balances: [
-        {
-          balance_type: "OPBD",
-          balance_amount: { amount: "50.00", currency: "EUR" },
-          credit_debit_indicator: "CRDT"
-        },
-        {
-          balance_type: "XPCD",
-          reference_date: "2026-09-25",
-          balance_amount: { amount: "75.00", currency: "EUR" },
-          credit_debit_indicator: "CRDT"
-        }
-      ]
-    )
-
-    assert @importer.send(:fetch_and_update_balance, @enable_banking_account)
-
-    assert_equal BigDecimal("50.00"), @enable_banking_account.reload.current_balance
-  end
-
-  test "fetch_and_update_balance prefers a materially newer descriptive-spelling balance over a stale opening booked balance" do
-    @mock_provider.stubs(:get_account_balances).returns(
-      balances: [
-        {
-          balance_type: "OPBD",
-          reference_date: "2026-09-01",
-          balance_amount: { amount: "50.00", currency: "EUR" },
-          credit_debit_indicator: "CRDT"
-        },
-        {
-          balance_type: "closingAvailable",
-          reference_date: "2026-09-25",
-          balance_amount: { amount: "75.00", currency: "EUR" },
-          credit_debit_indicator: "CRDT"
-        }
-      ]
-    )
-
-    assert @importer.send(:fetch_and_update_balance, @enable_banking_account)
-
-    assert_equal BigDecimal("75.00"), @enable_banking_account.reload.current_balance
-  end
-
-  test "fetch_and_update_balance prefers a materially newer balance over a stale descriptive-spelling opening booked balance" do
-    @mock_provider.stubs(:get_account_balances).returns(
-      balances: [
-        {
-          balance_type: "openingBooked",
-          reference_date: "2026-09-01",
-          balance_amount: { amount: "50.00", currency: "EUR" },
-          credit_debit_indicator: "CRDT"
-        },
-        {
-          balance_type: "closingAvailable",
-          reference_date: "2026-09-25",
-          balance_amount: { amount: "75.00", currency: "EUR" },
-          credit_debit_indicator: "CRDT"
-        }
-      ]
-    )
-
-    assert @importer.send(:fetch_and_update_balance, @enable_banking_account)
-
-    assert_equal BigDecimal("75.00"), @enable_banking_account.reload.current_balance
-  end
-
-  test "fetch_and_update_balance ignores a newer reference_date on a non-accounting balance type" do
-    @mock_provider.stubs(:get_account_balances).returns(
-      balances: [
-        {
-          balance_type: "OPBD",
-          reference_date: "2026-09-01",
-          balance_amount: { amount: "50.00", currency: "EUR" },
-          credit_debit_indicator: "CRDT"
-        },
-        {
-          balance_type: "FWAV",
-          reference_date: "2026-09-25",
-          balance_amount: { amount: "999.00", currency: "EUR" },
-          credit_debit_indicator: "CRDT"
-        }
-      ]
-    )
-
-    assert @importer.send(:fetch_and_update_balance, @enable_banking_account)
-
-    assert_equal BigDecimal("50.00"), @enable_banking_account.reload.current_balance
-  end
-
-  test "fetch_and_update_balance keeps the period-boundary balance when it is not older than other balances" do
-    @mock_provider.stubs(:get_account_balances).returns(
-      balances: [
-        {
-          balance_type: "OPBD",
-          reference_date: "2026-09-25",
-          balance_amount: { amount: "50.00", currency: "EUR" },
-          credit_debit_indicator: "CRDT"
-        },
-        {
-          balance_type: "XPCD",
-          reference_date: "2026-09-01",
-          balance_amount: { amount: "75.00", currency: "EUR" },
-          credit_debit_indicator: "CRDT"
-        }
-      ]
-    )
-
-    assert @importer.send(:fetch_and_update_balance, @enable_banking_account)
-
-    assert_equal BigDecimal("50.00"), @enable_banking_account.reload.current_balance
-  end
-
-  test "fetch_and_update_balance falls back to the first balance when only unprioritized types are present" do
-    @mock_provider.stubs(:get_account_balances).returns(
-      balances: [
-        {
-          balance_type: "FWAV",
-          balance_amount: { amount: "10.00", currency: "EUR" },
-          credit_debit_indicator: "CRDT"
-        },
-        {
-          balance_type: "OTHR",
-          balance_amount: { amount: "999.00", currency: "EUR" },
-          credit_debit_indicator: "CRDT"
-        }
-      ]
-    )
-
-    assert @importer.send(:fetch_and_update_balance, @enable_banking_account)
-
-    assert_equal BigDecimal("10.00"), @enable_banking_account.reload.current_balance
-  end
-
   test "fetch_and_update_balance uses the account currency's balance from a multi-currency wallet" do
     # PayPal reports one balance per currency under the same type. The stored
     # USD currency is what the old last-entry pick left behind.
@@ -409,28 +305,6 @@ class EnableBankingItem::ImporterBalanceTest < ActiveSupport::TestCase
     assert_equal "EUR", @enable_banking_account.currency
   end
 
-  test "fetch_and_update_balance keeps the stored currency when the balance has no valid currency" do
-    @mock_provider.stubs(:get_account_balances).returns(
-      balances: [ { balance_type: "CLBD", balance_amount: { amount: "12.00", currency: "XXX" }, credit_debit_indicator: "CRDT" } ]
-    )
-
-    assert @importer.send(:fetch_and_update_balance, @enable_banking_account)
-
-    @enable_banking_account.reload
-    assert_equal BigDecimal("12.00"), @enable_banking_account.current_balance
-    assert_equal "EUR", @enable_banking_account.currency
-  end
-
-  test "fetch_and_update_balance stores the normalized balance currency" do
-    @mock_provider.stubs(:get_account_balances).returns(
-      balances: [ { balance_type: "CLBD", balance_amount: { amount: "12.00", currency: " usd " }, credit_debit_indicator: "CRDT" } ]
-    )
-
-    assert @importer.send(:fetch_and_update_balance, @enable_banking_account)
-
-    assert_equal "USD", @enable_banking_account.reload.currency
-  end
-
   test "fetch_and_update_balance logs funded balances left out in other currencies" do
     @enable_banking_account.update!(raw_payload: { "uid" => "paypal", "currency" => "EUR" })
     balances = paypal_balances
@@ -468,27 +342,6 @@ class EnableBankingItem::ImporterBalanceTest < ActiveSupport::TestCase
     assert_no_difference -> { DebugLogEntry.where(category: "provider_sync").count } do
       assert @importer.send(:fetch_and_update_balance, @enable_banking_account)
     end
-  end
-
-  test "fetch_and_update_balance handles descriptive booked balance types" do
-    @mock_provider.stubs(:get_account_balances).returns(
-      balances: [
-        {
-          balance_type: "interimAvailable",
-          balance_amount: { amount: "2000.00", currency: "EUR" },
-          credit_debit_indicator: "CRDT"
-        },
-        {
-          balance_type: "closingBooked",
-          balance_amount: { amount: "321.09", currency: "EUR" },
-          credit_debit_indicator: "CRDT"
-        }
-      ]
-    )
-
-    assert @importer.send(:fetch_and_update_balance, @enable_banking_account)
-
-    assert_equal BigDecimal("321.09"), @enable_banking_account.reload.current_balance
   end
 
   test "balance endpoint failure marks provider balance unavailable and creates sanitized debug log" do

@@ -5,79 +5,81 @@ class SimplefinAccount::Investments::HoldingsProcessorTest < ActiveSupport::Test
     @processor = SimplefinAccount::Investments::HoldingsProcessor.new(nil)
   end
 
-  test "cost_basis source is used unchanged as per share basis" do
-    payload = {
-      "cost_basis" => "16.61",
-      "total_cost" => "9588.61",
-      "value" => "10108.16"
+  cost_basis_cases = [
+    {
+      name: "cost_basis source is used unchanged as per share basis",
+      payload: { "cost_basis" => "16.61", "total_cost" => "9588.61", "value" => "10108.16" },
+      quantity: BigDecimal("577.279"),
+      expected_cost_basis: BigDecimal("16.61"),
+      expected_source: "cost_basis"
+    },
+    {
+      name: "basis source is used unchanged as per share basis",
+      payload: { "basis" => "16.61", "total_cost" => "9588.61" },
+      quantity: BigDecimal("577.279"),
+      expected_cost_basis: BigDecimal("16.61"),
+      expected_source: "basis"
+    },
+    {
+      name: "total_cost source is normalized to per share basis",
+      payload: { "total_cost" => "9588.61" },
+      quantity: BigDecimal("577.279"),
+      expected_cost_basis: BigDecimal("9588.61") / BigDecimal("577.279"),
+      expected_source: "total_cost"
+    },
+    {
+      name: "value source is normalized to per share basis",
+      payload: { "value" => "9588.61" },
+      quantity: BigDecimal("577.279"),
+      expected_cost_basis: BigDecimal("9588.61") / BigDecimal("577.279"),
+      expected_source: "value"
+    },
+    {
+      name: "total cost source with zero quantity returns nil",
+      payload: { "total_cost" => "9588.61" },
+      quantity: BigDecimal("0"),
+      expected_cost_basis: nil,
+      expected_source: "total_cost"
+    },
+    {
+      name: "total cost source with nil quantity returns nil",
+      payload: { "total_cost" => "9588.61" },
+      quantity: nil,
+      expected_cost_basis: nil,
+      expected_source: "total_cost"
+    },
+    {
+      name: "missing cost basis fields return nil",
+      payload: { "market_value" => "10108.16" },
+      quantity: BigDecimal("577.279"),
+      expected_cost_basis: nil,
+      expected_source: nil,
+      assert_raw_nil: true
     }
+  ]
 
-    raw_cost_basis, source_key = @processor.send(:cost_basis_from, payload)
-    cost_basis = @processor.send(:normalize_cost_basis, raw_cost_basis, BigDecimal("577.279"), source_key)
+  cost_basis_cases.each do |cost_basis_case|
+    test cost_basis_case[:name] do
+      raw_cost_basis, source_key = @processor.send(:cost_basis_from, cost_basis_case[:payload])
+      cost_basis = @processor.send(
+        :normalize_cost_basis,
+        raw_cost_basis,
+        cost_basis_case[:quantity],
+        source_key
+      )
 
-    assert_equal BigDecimal("16.61"), cost_basis
-    assert_equal "cost_basis", source_key
-  end
-
-  test "basis source is used unchanged as per share basis" do
-    payload = {
-      "basis" => "16.61",
-      "total_cost" => "9588.61"
-    }
-
-    raw_cost_basis, source_key = @processor.send(:cost_basis_from, payload)
-    cost_basis = @processor.send(:normalize_cost_basis, raw_cost_basis, BigDecimal("577.279"), source_key)
-
-    assert_equal BigDecimal("16.61"), cost_basis
-    assert_equal "basis", source_key
-  end
-
-  test "total_cost source is normalized to per share basis" do
-    payload = {
-      "total_cost" => "9588.61"
-    }
-
-    raw_cost_basis, source_key = @processor.send(:cost_basis_from, payload)
-    cost_basis = @processor.send(:normalize_cost_basis, raw_cost_basis, BigDecimal("577.279"), source_key)
-
-    assert_equal BigDecimal("9588.61") / BigDecimal("577.279"), cost_basis
-    assert_equal "total_cost", source_key
-  end
-
-  test "value source is normalized to per share basis" do
-    payload = {
-      "value" => "9588.61"
-    }
-
-    raw_cost_basis, source_key = @processor.send(:cost_basis_from, payload)
-    cost_basis = @processor.send(:normalize_cost_basis, raw_cost_basis, BigDecimal("577.279"), source_key)
-
-    assert_equal BigDecimal("9588.61") / BigDecimal("577.279"), cost_basis
-    assert_equal "value", source_key
-  end
-
-  test "total cost source with zero quantity returns nil" do
-    payload = {
-      "total_cost" => "9588.61"
-    }
-
-    raw_cost_basis, source_key = @processor.send(:cost_basis_from, payload)
-    cost_basis = @processor.send(:normalize_cost_basis, raw_cost_basis, BigDecimal("0"), source_key)
-
-    assert_nil cost_basis
-    assert_equal "total_cost", source_key
-  end
-
-  test "total cost source with nil quantity returns nil" do
-    payload = {
-      "total_cost" => "9588.61"
-    }
-
-    raw_cost_basis, source_key = @processor.send(:cost_basis_from, payload)
-    cost_basis = @processor.send(:normalize_cost_basis, raw_cost_basis, nil, source_key)
-
-    assert_nil cost_basis
-    assert_equal "total_cost", source_key
+      if cost_basis_case[:expected_cost_basis].nil?
+        assert_nil cost_basis
+      else
+        assert_equal cost_basis_case[:expected_cost_basis], cost_basis
+      end
+      if cost_basis_case[:expected_source].nil?
+        assert_nil source_key
+      else
+        assert_equal cost_basis_case[:expected_source], source_key
+      end
+      assert_nil raw_cost_basis if cost_basis_case[:assert_raw_nil]
+    end
   end
 
   test "cost_basis from a known total-basis institution is divided by qty" do
@@ -179,19 +181,6 @@ class SimplefinAccount::Investments::HoldingsProcessorTest < ActiveSupport::Test
     )
 
     assert_in_delta 38.50, cost_basis.to_f, 0.01
-  end
-
-  test "missing cost basis fields return nil" do
-    payload = {
-      "market_value" => "10108.16"
-    }
-
-    raw_cost_basis, source_key = @processor.send(:cost_basis_from, payload)
-    cost_basis = @processor.send(:normalize_cost_basis, raw_cost_basis, BigDecimal("577.279"), source_key)
-
-    assert_nil raw_cost_basis
-    assert_nil source_key
-    assert_nil cost_basis
   end
 
   test "lots of the same security combine into one position" do

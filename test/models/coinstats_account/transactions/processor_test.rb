@@ -142,29 +142,6 @@ class CoinstatsAccount::Transactions::ProcessorTest < ActiveSupport::TestCase
     end
   end
 
-  test "matches by coin symbol in coinData as fallback" do
-    @coinstats_account.update!(
-      name: "ETH Wallet",
-      account_id: "ethereum",
-      raw_transactions_payload: [
-        {
-          type: "Received",
-          date: "2025-01-15T10:00:00.000Z",
-          coinData: { count: 1.0, symbol: "ETH", currentValue: 2000 },
-          hash: { id: "0xsymbol1" }
-          # No transactions array with coin.id
-        }
-      ]
-    )
-
-    processor = CoinstatsAccount::Transactions::Processor.new(@coinstats_account)
-
-    assert_difference "Entry.count", 1 do
-      result = processor.process
-      assert result[:success]
-    end
-  end
-
   test "processes all transactions when no account_id set" do
     @coinstats_account.update!(
       account_id: nil,
@@ -229,122 +206,76 @@ class CoinstatsAccount::Transactions::ProcessorTest < ActiveSupport::TestCase
 
   # Tests for strict symbol matching to avoid false positives
   # (e.g., "ETH" should not match "Ethereum Classic" which has symbol "ETC")
-
-  test "symbol matching does not cause false positives with similar names" do
-    # Ethereum Classic wallet should NOT match ETH transactions
-    @coinstats_account.update!(
-      name: "Ethereum Classic (0x1234abcd...)",
+  symbol_matching_cases = [
+    {
+      name: "matches by coin symbol in coinData as fallback",
+      # No transactions array with coin.id: matching relies on the symbol fallback.
+      account_name: "ETH Wallet",
+      account_id: "ethereum",
+      hash_id: "0xsymbol1",
+      expected_entries: 1
+    },
+    {
+      name: "symbol matching does not cause false positives with similar names",
+      # Ethereum Classic wallet should NOT match ETH transactions.
+      account_name: "Ethereum Classic (0x1234abcd...)",
       account_id: "ethereum-classic",
-      raw_transactions_payload: [
-        {
-          type: "Received",
-          date: "2025-01-15T10:00:00.000Z",
-          coinData: { count: 1.0, symbol: "ETH", currentValue: 2000 },
-          hash: { id: "0xfalsepositive1" }
-          # No coin.id, relies on symbol matching fallback
-        }
-      ]
-    )
-
-    processor = CoinstatsAccount::Transactions::Processor.new(@coinstats_account)
-
-    # Should NOT process - "ETH" should not match "Ethereum Classic"
-    assert_no_difference "Entry.count" do
-      result = processor.process
-      assert result[:success]
-      assert_equal 0, result[:total]
-    end
-  end
-
-  test "symbol matching works with parenthesized token format" do
-    @coinstats_account.update!(
-      name: "Ethereum (ETH)",
+      hash_id: "0xfalsepositive1",
+      expected_entries: 0
+    },
+    {
+      name: "symbol matching works with parenthesized token format",
+      account_name: "Ethereum (ETH)",
       account_id: "ethereum",
-      raw_transactions_payload: [
-        {
-          type: "Received",
-          date: "2025-01-15T10:00:00.000Z",
-          coinData: { count: 1.0, symbol: "ETH", currentValue: 2000 },
-          hash: { id: "0xparenthesized1" }
-        }
-      ]
-    )
-
-    processor = CoinstatsAccount::Transactions::Processor.new(@coinstats_account)
-
-    assert_difference "Entry.count", 1 do
-      result = processor.process
-      assert result[:success]
-    end
-  end
-
-  test "symbol matching works with symbol as whole word in name" do
-    @coinstats_account.update!(
-      name: "ETH Wallet",
+      hash_id: "0xparenthesized1",
+      expected_entries: 1
+    },
+    {
+      name: "symbol matching works with symbol as whole word in name",
+      account_name: "ETH Wallet",
       account_id: "ethereum",
-      raw_transactions_payload: [
-        {
-          type: "Received",
-          date: "2025-01-15T10:00:00.000Z",
-          coinData: { count: 1.0, symbol: "ETH", currentValue: 2000 },
-          hash: { id: "0xwholeword1" }
-        }
-      ]
-    )
-
-    processor = CoinstatsAccount::Transactions::Processor.new(@coinstats_account)
-
-    assert_difference "Entry.count", 1 do
-      result = processor.process
-      assert result[:success]
-    end
-  end
-
-  test "symbol matching does not match partial substrings" do
-    # WETH wallet should NOT match ETH transactions via symbol fallback
-    @coinstats_account.update!(
-      name: "WETH Wrapped Ethereum",
+      hash_id: "0xwholeword1",
+      expected_entries: 1
+    },
+    {
+      name: "symbol matching does not match partial substrings",
+      # WETH wallet should NOT match ETH transactions: "ETH" is a substring of "WETH" but not a whole word.
+      account_name: "WETH Wrapped Ethereum",
       account_id: "weth",
-      raw_transactions_payload: [
-        {
-          type: "Received",
-          date: "2025-01-15T10:00:00.000Z",
-          coinData: { count: 1.0, symbol: "ETH", currentValue: 2000 },
-          hash: { id: "0xpartial1" }
-          # No coin.id, relies on symbol matching fallback
-        }
-      ]
-    )
-
-    processor = CoinstatsAccount::Transactions::Processor.new(@coinstats_account)
-
-    # Should NOT process - "ETH" is a substring of "WETH" but not a whole word match
-    assert_no_difference "Entry.count" do
-      result = processor.process
-      assert result[:success]
-      assert_equal 0, result[:total]
-    end
-  end
-
-  test "symbol matching is case insensitive" do
-    @coinstats_account.update!(
-      name: "eth wallet",
+      hash_id: "0xpartial1",
+      expected_entries: 0
+    },
+    {
+      name: "symbol matching is case insensitive",
+      account_name: "eth wallet",
       account_id: "ethereum",
-      raw_transactions_payload: [
-        {
-          type: "Received",
-          date: "2025-01-15T10:00:00.000Z",
-          coinData: { count: 1.0, symbol: "ETH", currentValue: 2000 },
-          hash: { id: "0xcaseinsensitive1" }
-        }
-      ]
-    )
+      hash_id: "0xcaseinsensitive1",
+      expected_entries: 1
+    }
+  ]
 
-    processor = CoinstatsAccount::Transactions::Processor.new(@coinstats_account)
+  symbol_matching_cases.each do |symbol_case|
+    test symbol_case[:name] do
+      @coinstats_account.update!(
+        name: symbol_case[:account_name],
+        account_id: symbol_case[:account_id],
+        raw_transactions_payload: [
+          {
+            type: "Received",
+            date: "2025-01-15T10:00:00.000Z",
+            coinData: { count: 1.0, symbol: "ETH", currentValue: 2000 },
+            hash: { id: symbol_case[:hash_id] }
+          }
+        ]
+      )
 
-    assert_difference "Entry.count", 1 do
-      result = processor.process
-      assert result[:success]
+      processor = CoinstatsAccount::Transactions::Processor.new(@coinstats_account)
+
+      assert_difference "Entry.count", symbol_case[:expected_entries] do
+        result = processor.process
+        assert result[:success]
+        assert_equal 0, result[:total] if symbol_case[:expected_entries].zero?
+      end
     end
   end
 end
