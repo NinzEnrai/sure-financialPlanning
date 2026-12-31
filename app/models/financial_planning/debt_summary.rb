@@ -250,9 +250,9 @@ class FinancialPlanning::DebtSummary
     end
 
     def debt_accounts
-      family.accounts.visible
-        .accessible_by(user)
-        .select { |account| account.classification == "liability" && !account.exclude_from_reports? }
+      scope = family.accounts.visible.accessible_by(user)
+      scope = scope.included_in_finances_for(user) if user
+      scope.select { |account| account.classification == "liability" && !account.exclude_from_reports? }
     end
 
     def build_debt(account)

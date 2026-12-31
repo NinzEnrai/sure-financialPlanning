@@ -203,19 +203,21 @@ class FinancialPlanning::SavingsRate
       income_statement.totals_for(scope_period).income_money.amount
     end
 
-    def contribution_total
-      @contribution_total ||= contributions_for(period)
-    end
-
     # The part of the period's expense total that is really investment, not
     # consumption: transfers labelled as contributions, plus spending in the
     # categories the household mapped to the Savings bucket. max(), not a sum,
     # because a contribution can also carry a savings-bucket category and must
     # not be subtracted twice.
     def investment_expense_total
-      @investment_expense_total ||= [
-        contribution_total,
-        savings_bucket_invested_for(period)
+      @investment_expense_total ||= investment_expense_total_for(period)
+    end
+
+    # The same split for any period the monthly series reads, so a past month
+    # follows the family's current setting just like the headline figure.
+    def investment_expense_total_for(scope_period)
+      [
+        contributions_for(scope_period),
+        savings_bucket_invested_for(scope_period)
       ].max
     end
 
@@ -268,12 +270,21 @@ class FinancialPlanning::SavingsRate
       month_income = scope_totals.income_money.amount
       month_total_expenses = scope_totals.expense_money.amount
       month_invested = invested_for(scope_period)
-      month_expenses = month_total_expenses - [
-        contributions_for(scope_period),
-        savings_bucket_invested_for(scope_period)
-      ].max
+      # Mirror #expenses and #savings for this month. When contributions are
+      # already classified as investments, only savings-bucket spending is
+      # pulled out of the expense total and cash savings already hold the
+      # contributions, so adding invested would double-count them.
+      month_expenses = if family.investment_contributions_as_spending?
+        month_total_expenses - investment_expense_total_for(scope_period)
+      else
+        month_total_expenses - savings_bucket_invested_for(scope_period)
+      end
       month_cash_savings = month_income - month_total_expenses
-      month_savings = month_cash_savings + month_invested
+      month_savings = if family.investment_contributions_as_spending?
+        month_cash_savings + month_invested
+      else
+        [ month_cash_savings, month_income - month_expenses ].max
+      end
 
       {
         date: month,

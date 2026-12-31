@@ -44,6 +44,32 @@ class FinancialPlanning::EmergencyFundTest < ActiveSupport::TestCase
     assert_equal 1000, fund.monthly_expenses
   end
 
+  test "excludes shared accounts the user opted out of finances" do
+    member = users(:family_member)
+    # Spending on an account the member still includes keeps monthly expenses
+    # measurable while the opted-out cash stays out of the buffer.
+    create_transaction(account: accounts(:credit_card), amount: 1000, date: Date.current)
+    @checking.update!(balance: 6000)
+    account_shares(:depository_shared_with_member).update!(include_in_finances: false)
+
+    fund = FinancialPlanning::EmergencyFund.new(@family, user: member)
+
+    assert_not_includes fund.liquid_accounts, @checking
+    assert_equal 0, fund.liquid_balance
+    assert_equal 0.0, fund.months
+    assert_equal :critical, fund.status
+  end
+
+  test "counts shared accounts the user includes in finances" do
+    member = users(:family_member)
+    @checking.update!(balance: 6000)
+
+    fund = FinancialPlanning::EmergencyFund.new(@family, user: member)
+
+    assert_includes fund.liquid_accounts, @checking
+    assert_equal 6000, fund.liquid_balance
+  end
+
   test "coverage is liquid cash divided by average monthly spending" do
     12.times do |offset|
       create_transaction(amount: 1000, date: Date.current.beginning_of_month - offset.months + 1.day)

@@ -30,6 +30,31 @@ class FinancialPlanning::DebtSummaryTest < ActiveSupport::TestCase
     assert_equal 105_000, summary.total_debt
   end
 
+  test "excludes shared accounts the user opted out of finances from debt and DTI" do
+    member = users(:family_member)
+    12.times do |offset|
+      create_transaction(amount: -10_000, date: Date.current.beginning_of_month - offset.months + 1.day)
+    end
+    account_shares(:credit_card_shared_with_member).update!(include_in_finances: false)
+
+    summary = FinancialPlanning::DebtSummary.new(@family, user: member)
+
+    assert summary.empty?
+    assert_equal 0, summary.total_debt
+    assert_nil summary.monthly_obligation
+    assert_nil summary.dti_percent
+    assert_nil summary.credit_utilization_percent
+  end
+
+  test "counts shared accounts the user includes in finances" do
+    member = users(:family_member)
+
+    summary = FinancialPlanning::DebtSummary.new(@family, user: member)
+
+    assert_equal 5000, summary.total_debt
+    assert_equal [ @card ], summary.debts.map(&:account)
+  end
+
   test "weights the average rate by balance and reports the monthly interest cost" do
     summary = build_summary
 

@@ -21,13 +21,15 @@ class FinancialPlanning::EmergencyFund
     @income_statement = income_statement
   end
 
-  # Bank and cash accounts the user can see, minus anything deliberately kept
-  # out of reports. Provider-linked accounts are included: a bank balance is
-  # spendable whether it was typed in or imported.
+  # Bank and cash accounts the user can see and count in their finances, minus
+  # anything deliberately kept out of reports. Provider-linked accounts are
+  # included: a bank balance is spendable whether it was typed in or imported.
   def liquid_accounts
-    @liquid_accounts ||= family.accounts.visible
-      .accessible_by(user)
-      .select { |account| account.accountable_type == "Depository" && !account.exclude_from_reports? }
+    @liquid_accounts ||= begin
+      scope = family.accounts.visible.accessible_by(user)
+      scope = scope.included_in_finances_for(user) if user
+      scope.select { |account| account.accountable_type == "Depository" && !account.exclude_from_reports? }
+    end
   end
 
   def liquid_balance

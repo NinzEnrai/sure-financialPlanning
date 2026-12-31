@@ -148,16 +148,18 @@ class FinancialPlanning::PortfolioAllocation
   end
 
   # Grouped by the security's asset class; anything without one is grouped as
-  # "unclassified" rather than being dropped, so the percentages still add up.
+  # "unclassified" rather than being dropped. Percentages are shares of the
+  # whole portfolio value, so cash stays a residual and the equity share here
+  # is measured on the same basis as #cash_percent and #rebalance_amount.
   def asset_classes
     return @asset_classes if defined?(@asset_classes)
-    return @asset_classes = [] if invested_total.zero?
+    return @asset_classes = [] if invested_total.zero? || portfolio_value.to_d <= 0
 
     @asset_classes = allocation
       .group_by { |row| row.security.asset_class.presence || "unclassified" }
       .map do |key, rows|
         amount = rows.sum { |row| row.amount.amount }.round(2)
-        AssetClass.new(key: key, amount: amount, percent: ((amount / invested_total) * 100).round(1))
+        AssetClass.new(key: key, amount: amount, percent: ((amount / portfolio_value) * 100).round(1))
       end
       .sort_by { |group| -group.amount }
   end

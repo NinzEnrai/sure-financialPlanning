@@ -205,6 +205,45 @@ class FinancialPlanning::SavingsRateTest < ActiveSupport::TestCase
     assert_equal 87.5, current[:total_percent]
   end
 
+  test "monthly series keeps contributions out of expenses when they are treated as spending" do
+    create_transaction(amount: -4000, date: 1.month.ago.to_date)
+    create_transaction(amount: -1000, date: 1.month.ago.to_date, kind: :investment_contribution)
+    create_transaction(amount: 500, date: 1.month.ago.to_date)
+
+    rate = FinancialPlanning::SavingsRate.new(@family, period: @period, user: @user)
+    month = rate.monthly_series(months: 2).first
+
+    # Contributions are part of the statement's expense total here, so the
+    # split reports only the real spending and puts the rest in savings.
+    assert_equal 500, month[:expenses]
+    assert_equal 1000, month[:invested]
+    assert_equal 2500, month[:cash_savings]
+    assert_equal 3500, month[:savings]
+  end
+
+  test "monthly series mirrors the headline when contributions are not treated as spending" do
+    @family.update!(investment_contributions_as_spending: false)
+    create_transaction(amount: -4000, date: Date.current)
+    create_transaction(amount: -1000, date: Date.current, kind: :investment_contribution)
+    create_transaction(amount: 500, date: Date.current)
+
+    rate = FinancialPlanning::SavingsRate.new(@family, period: @period, user: @user)
+    current = rate.monthly_series(months: 1).last
+
+    assert_equal 4000, current[:income]
+    assert_equal 1000, current[:invested]
+    # Spending only: the contribution is already classified as investment, not
+    # an expense, so it must not be subtracted a second time.
+    assert_equal 500, current[:expenses]
+    # Cash savings therefore already include the contribution.
+    assert_equal 3500, current[:cash_savings]
+    assert_equal 3500, current[:savings]
+    assert_equal 87.5, current[:percent]
+    assert_equal 87.5, current[:total_percent]
+    assert_equal rate.expenses, current[:expenses]
+    assert_equal rate.savings, current[:savings]
+  end
+
   test "average monthly savings counts contributions as saved" do
     create_transaction(amount: -3000, date: 1.month.ago.to_date)
     create_transaction(amount: -1000, date: 1.month.ago.to_date, kind: :investment_contribution)
@@ -216,6 +255,19 @@ class FinancialPlanning::SavingsRateTest < ActiveSupport::TestCase
     # 3-month window. Spending the other 1000 is what keeps it at 2000 and not
     # 3000.
     assert_in_delta 666.67, rate.average_monthly_savings(months: 3), 0.01
+  end
+
+  test "average monthly savings mirrors the headline when contributions are not treated as spending" do
+    @family.update!(investment_contributions_as_spending: false)
+    create_transaction(amount: -4000, date: 1.month.ago.to_date)
+    create_transaction(amount: -1000, date: 1.month.ago.to_date, kind: :investment_contribution)
+    create_transaction(amount: 400, date: 1.month.ago.to_date)
+
+    rate = FinancialPlanning::SavingsRate.new(@family, period: @period, user: @user)
+
+    # That month saved 3600 (4000 income less 400 spending), not 4600: adding
+    # the contribution on top of cash savings would count it twice.
+    assert_in_delta 1200.0, rate.average_monthly_savings(months: 3), 0.01
   end
 
   test "monthly series covers the requested window oldest first" do
@@ -242,6 +294,28 @@ class FinancialPlanning::SavingsRateTest < ActiveSupport::TestCase
     # Income-weighted: 2000 saved out of 10000 income = 20%. A plain mean of
     # the two monthly rates would report (11.1 + 100) / 2 = 55.6%.
     assert_equal 20.0, rate.trailing_rate(months: 3)
+  end
+
+  test "trailing rate mirrors the headline when contributions are not treated as spending" do
+    @family.update!(investment_contributions_as_spending: false)
+    create_transaction(amount: -4000, date: Date.current)
+    create_transaction(amount: -1000, date: Date.current, kind: :investment_contribution)
+    create_transaction(amount: 500, date: Date.current)
+
+    rate = FinancialPlanning::SavingsRate.new(@family, period: @period, user: @user)
+
+    assert_equal 87.5, rate.trailing_rate(months: 1)
+  end
+
+  test "trailing rate counts contributions as saved when they are treated as spending" do
+    create_transaction(amount: -3000, date: Date.current)
+    create_transaction(amount: -1000, date: Date.current, kind: :investment_contribution)
+    create_transaction(amount: 1000, date: Date.current)
+
+    rate = FinancialPlanning::SavingsRate.new(@family, period: @period, user: @user)
+
+    # 1000 unspent cash plus the 1000 invested out of 3000 income.
+    assert_in_delta 66.7, rate.trailing_rate(months: 1), 0.05
   end
 
   test "trailing rate is nil without income in the window" do
