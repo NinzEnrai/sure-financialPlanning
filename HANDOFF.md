@@ -7,13 +7,14 @@ Last updated: 2026-12-31 (Asia/Kolkata)
 - Repository: `/root/Sure-FinancialPlanning`
 - Branch: `main`, pushed to `origin/main`; latest commits include the
   2026-12-31 bug fixes and test-suite cleanup. Check `git log -1` for the tip.
-- Last full Rails suite: **14,991 runs, 94,976 assertions, 0 failures, 0 errors,
+- Last full Rails suite: **15,078 runs, 95,467 assertions, 0 failures, 0 errors,
   38 skips**. The previous year-end German date-test failure is fixed.
 - Refactored test scopes at final tip: provider controller **667 runs, 3,200
   assertions**; data-driven **292 runs, 997 assertions**; model tables **192
   runs, 532 assertions**; all green.
-- Latest affected browser tests: **37 runs, 157 assertions, 0 failures**.
-- Brakeman: **0 security warnings**. RuboCop: **3,410 files inspected, no
+- Latest affected browser tests: **8 runs, 35 assertions, 0 failures** (goal and
+  import flows).
+- Brakeman: **0 security warnings**. RuboCop: **3,413 files inspected, no
   offenses**. ERB lint on touched templates and Biome on new JavaScript: clean.
 - **Do not run the unit suite and the system suite concurrently** in this environment: six
   unit workers plus Chromium produce false failures (timing/DB pressure). Run them one after
@@ -122,15 +123,43 @@ Last updated: 2026-12-31 (Asia/Kolkata)
     import/balance/dedup, SimpleFIN balance mapping, CoinStats matching (-1,047).
   - Including 8 new regression tests from the bug fixes, the suite is **1,236
     lines smaller** than before this round.
-- **Current size:** production source **287,278** lines, tests **261,293**
-  lines, total **548,571** lines (see `docs/codebase-review.md`).
+- **Current size:** production source **287,740** lines, tests **263,134**
+  lines, total **550,874** lines (see `docs/codebase-review.md`).
+
+### Extended bug audit (2026-12-31)
+
+- **API permissions:** trades, valuations, transaction updates/deletes and
+  imports now enforce account-share/write permissions; foreign category,
+  merchant and tag ids are rejected; invite claims are locked and atomic;
+  import preflight is user-scoped.
+- **Imports and statements:** fixed the Dr/Cr parser column collision, old
+  SureImport re-publish guard, emailed statement status/mapping refresh,
+  mapping type validation, assistant import scoping and API import mapping
+  sync.
+- **Bank alerts and sync:** cross-channel dedup uses the parsed bank
+  reference, long/grouped account masks parse, failed statement attachments
+  surface, redelivered alerts no longer count as new, post-sync runs once,
+  and SnapTrade failures clear `activities_fetch_pending`.
+- **Planning and goals:** savings-rate monthly series matches headline
+  semantics, portfolio allocation uses total portfolio value, emergency/debt
+  summaries honour `include_in_finances`, private linked accounts are hidden
+  across goal/planning/budget/insight surfaces, assistant goals are
+  user-scoped, and goal priority/inflation plus custom budget periods work.
+- **Trades/reports:** removed stale trade category paths that caused 500s;
+  valid trade `category_id` now returns 422 and report category filters skip
+  trades. OpenAPI docs regenerated.
+- **Transactions perf:** index no longer loads projected recurring records
+  just to decide the empty state; its Upcoming frame still loads them.
+- **Verification:** full suite **15,078 runs, 95,467 assertions, 0 failures**;
+  targeted goal/import browser tests **8 runs, 35 assertions, 0 failures**;
+  full RuboCop **3,413 files, no offenses**; Brakeman 0 warnings.
 
 ### Verification gaps / next focus
 
 - Full suite is green at the integrated tip. Re-run once more only after any new edits.
 - The larger remaining performance lever is global app speed; mobile and desktop
   dashboard targets are met, but reports/transactions and other pages are not optimized.
-- Full context and open items: `PROJECT_DETAILS.md` §49.
+- Full context and open items: `PROJECT_DETAILS.md` §50.
 
 ## Critical fix already landed — do not regress
 

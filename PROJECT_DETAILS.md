@@ -2,8 +2,9 @@
 
 Comprehensive context document. Last updated: 2026-12-31.
 
-**Resuming? Read §49 first.** It describes the latest fixes and test-suite
-trim. §46 points to the detailed roadmap, review and handoff artifacts.
+**Resuming? Read §50 first.** It describes the latest API, import, sync,
+planning and goal fixes. §49 covers the prior test-suite trim; §46 points to
+the detailed roadmap, review and handoff artifacts.
 Sections H1 onwards are dated logs, kept because the mistakes in them were
 expensive to rediscover.
 
@@ -19,7 +20,8 @@ expensive to rediscover.
 | §46 | Current state as of 2026-12-30: mobile/ADHD roadmap, performance, AU email and PDF import | Reference |
 | §47 | 2026-12-30 optimization and bug-fix pass | Reference |
 | §48 | 2026-12-30 second parallel optimization pass: reports, bills, sidebar, transactions | Reference |
-| §49 | 2026-12-31 follow-up bug fixes and test-suite trim | **Start here** |
+| §49 | 2026-12-31 follow-up bug fixes and test-suite trim | Reference |
+| §50 | 2026-12-31 extended API, import, sync, planning and goal bug audit | **Start here** |
 | H1 | Log: 2026-10-25 — wealth graph fix, INR formatting half-wired | History |
 | H2 | Log: 2026-10-25 later — INR complete, price providers wired | History |
 | H3 | Log: 2026-10-26 — production Zerodha bring-up, six bugs | History |
@@ -1921,3 +1923,55 @@ suite at the integrated tip: **14,984 runs, 94,940 assertions, 0 failures,
   ERB lint and Biome: clean on changed files.
 - Production source: **287,278** lines; test Ruby: **261,293** lines; total:
   **548,571** lines. See `docs/codebase-review.md`.
+
+# 50. Extended bug audit (2026-12-31)
+
+## 50.1 API and access control
+
+- Trades, valuations, transaction update/delete and imports API now enforce
+  account-share and write permissions; read-only/annotate-only shares cannot
+  bypass restrictions.
+- Cross-family category, merchant and tag ids are rejected; invite-code claim
+  is locked and atomic; import preflight is scoped to accessible accounts.
+- Removed stale trade category handling (column no longer exists): trade
+  create/update with `category_id` returns 422 instead of a 500; report
+  category filters skip trades; OpenAPI regenerated.
+
+## 50.2 Imports, statements, alerts and sync
+
+- Dr/Cr table parser no longer maps the indicator to debit/credit aliases and
+  drops the Amount column.
+- SureImport cannot re-publish terminal imports; emailed statements refresh
+  status, store bank key/last4 and remember mappings; mapping updates validate
+  types from persisted mappings.
+- Assistant bank-statement imports are statement/account scoped and sync
+  mappings.
+- Bank alerts deduplicate across SMS/email via the parsed bank reference; long
+  and grouped masked account numbers parse; failed attachments surface;
+  redelivered alerts no longer re-trigger rules.
+- Sync post-processing runs at most once; SnapTrade activity errors clear the
+  pending flag.
+
+## 50.3 Planning, goals and budgets
+
+- Savings-rate monthly series matches headline rules when contributions are
+  not treated as spending; portfolio allocation uses total portfolio value
+  including cash; emergency-fund and debt summaries honour
+  `include_in_finances`.
+- Private linked accounts are hidden from goal show, pledges, plan hub,
+  financial-planning aggregate surfaces, budget earmarks and family insights;
+  assistant goal creation is user-scoped.
+- Goal priority/inflation are editable in the form and permitted params.
+- Custom month-start budget Today links/picker periods resolve correctly;
+  partial budget-category updates preserve an omitted allocation.
+
+## 50.4 Performance and verification
+
+- Transactions index now checks cached projected-recurring ids without loading
+  the records; the Upcoming frame loads full records in its own request.
+- Full Rails suite: **15,078 runs, 95,467 assertions, 0 failures, 0 errors,
+  38 skips**.
+- Targeted goal/import browser tests: **8 runs, 35 assertions, 0 failures**.
+- Full RuboCop: **3,413 files inspected, no offenses**; Brakeman 0 warnings;
+  ERB lint clean. Current code size: production **287,740**, tests **263,134**,
+  total **550,874** lines.

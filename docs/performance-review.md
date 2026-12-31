@@ -105,15 +105,19 @@ above is the comparable pair.
   Clear filters navigates outside the frame.
 - Report section frames match the index's empty/inaccessible visibility rules;
   multi-month and print tests use a six-month period so they pass in January.
+- Extended audit fixed API account-permission bypasses, import/parser/bank-alert
+  bugs, goal privacy leaks, planning calculation errors and stale trade-category
+  paths; see `docs/codebase-review.md`.
 
 ## Verification
 
-- Full Rails suite after all changes: **14,991 runs, 94,976 assertions,
+- Full Rails suite after all changes: **15,078 runs, 95,467 assertions,
   0 failures, 0 errors, 38 skips**.
 - Transactions controller tests after the lazy filter popover: **124 runs,
   522 assertions, 0 failures**; transactions system tests: **19 runs**.
-- Affected browser suite at final tip: **37 runs, 157 assertions, 0 failures**.
-- RuboCop, ERB lint, Biome, and Brakeman: clean.
+- Latest goal/import browser tests: **8 runs, 35 assertions, 0 failures**;
+  earlier report/transaction/dashboard browser suite: **37 runs, 157 assertions**.
+- RuboCop (3,413 files), ERB lint, Biome, and Brakeman: clean.
 - Test cleanup: **1,333 test lines removed** with identical test and assertion
   counts in every refactored scope; see docs/codebase-review.md.
 

@@ -7,19 +7,19 @@ not an external audit.
 
 | Area | Lines |
 | --- | ---: |
-| Application Ruby | 207,549 |
-| ERB templates | 51,718 |
+| Application Ruby | 207,984 |
+| ERB templates | 51,745 |
 | Application JavaScript | 20,395 |
 | Application CSS | 1,648 |
 | `lib/` Ruby | 2,030 |
 | `config/` Ruby | 3,938 |
-| **Production source total** | **287,278** |
-| Test Ruby | 261,293 |
-| **Repository total (source + tests)** | **548,571** |
+| **Production source total** | **287,740** |
+| Test Ruby | 263,134 |
+| **Repository total (source + tests)** | **550,874** |
 
-File counts: **2,770 Ruby files** across app, lib, config and test, **870 ERB
-templates**, **157 JavaScript files**, **498 migrations** and **1,205 test
-files** (plus one shared test support file).
+File counts: **2,773 Ruby files** across app, lib, config and test, **870 ERB
+templates**, **157 JavaScript files**, **498 migrations** and **1,207 test
+files** plus test support helpers.
 
 These counts include generated provider clients and historical migrations, so
 they overstate the amount of hand-maintained product code.
@@ -31,9 +31,9 @@ they overstate the amount of hand-maintained product code.
 | 1,866 | `app/models/provider/trade_republic_client.rb` |
 | 1,759 | `app/models/family/data_importer.rb` |
 | 1,603 | `app/models/demo/generator.rb` |
-| 1,553 | `app/models/goal.rb` |
+| 1,600 | `app/models/goal.rb` |
 | 1,454 | `app/models/simplefin_item/importer.rb` |
-| 1,331 | `app/controllers/reports_controller.rb` |
+| 1,335 | `app/controllers/reports_controller.rb` |
 | 1,303 | `app/models/provider/yahoo_finance.rb` |
 | 1,247 | `app/models/account/provider_import_adapter.rb` |
 | 1,222 | `app/controllers/sophtron_items_controller.rb` |
@@ -44,10 +44,10 @@ Tests add another layer: the largest single test is
 
 ## Static review
 
-- RuboCop: **3,410 files inspected, no offenses**.
+- RuboCop: **3,413 files inspected, no offenses**.
 - Brakeman: **0 security warnings**, 0 errors, 9 ignored warnings.
 - ERB lint on touched templates and Biome on new JavaScript: clean.
-- Full Rails suite: **14,991 runs, 94,976 assertions, 0 failures**.
+- Full Rails suite: **15,078 runs, 95,467 assertions, 0 failures**.
 
 ## Performance baseline
 
@@ -223,3 +223,40 @@ Test cleanup (no test or assertion removed):
   0 errors, 38 skips**; affected browser tests **37 runs, 157 assertions, 0
   failures**; RuboCop 3,410 files, no offenses; Brakeman 0 warnings; ERB lint
   and Biome clean.
+
+## Extended API, import, planning and goal audit (2026-12-31)
+
+A second bug-hunt round covered authorisation, imports, background sync,
+planning maths and goal privacy. Fixes:
+
+- **API permissions:** trades, valuations, transaction updates/deletes and
+  imports now enforce account-share and write permissions; foreign
+  category/merchant/tag ids are rejected; invite-code claim is locked and
+  atomic; import preflight is scoped to accessible accounts.
+- **Trades and reports:** removed stale category handling after the trades
+  category column was dropped. Valid `category_id` now returns 422 instead of
+  a 500, report category filters no longer query trades, and OpenAPI was
+  regenerated.
+- **Imports and statements:** fixed the Dr/Cr parser collision that dropped
+  every row, guarded SureImport against re-publishing, refreshed emailed
+  statement status and bank mappings, validated mapping types from persisted
+  mappings, scoped assistant imports, and synced mappings after programme
+  imports.
+- **Bank alerts and sync:** cross-channel dedup now uses the parsed bank
+  reference; long/grouped masked account numbers parse; failed statement
+  attachments surface as mailbox failures; redelivered alerts do not count
+  as new imports; post-sync runs once; SnapTrade processing failures clear
+  their pending flag.
+- **Planning and goals:** savings-rate monthly series matches headline
+  semantics; portfolio allocation measures equity against total portfolio
+  value including cash; emergency/debt summaries honour `include_in_finances`;
+  private linked accounts are hidden from goal, pledge, plan, planning,
+  budget and insight surfaces; assistant goal creation is user-scoped; goal
+  priority/inflation are editable; custom month-start budgets and partial
+  category updates behave correctly.
+- **Performance:** the transactions index no longer loads projected recurring
+  records just for its empty-state check; the Upcoming frame still loads them.
+- **Verification:** full Rails suite **15,078 runs, 95,467 assertions, 0
+  failures, 0 errors, 38 skips**; targeted goal/import browser tests **8 runs,
+  35 assertions, 0 failures**; full RuboCop **3,413 files, no offenses**;
+  Brakeman 0 warnings; ERB lint clean.
