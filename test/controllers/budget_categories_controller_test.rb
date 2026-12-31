@@ -214,6 +214,39 @@ class BudgetCategoriesControllerTest < ActionDispatch::IntegrationTest
     assert_equal 600.0, @parent_budget_category.budgeted_spending.to_f
   end
 
+  test "toggling rollover alone preserves the existing allocation" do
+    @parent_budget_category.update!(budgeted_spending: 500)
+
+    patch budget_budget_category_path(@budget, @parent_budget_category),
+          params: { budget_category: { rollover_enabled: "1" } },
+          as: :turbo_stream
+
+    assert_response :success
+    @parent_budget_category.reload
+    assert @parent_budget_category.rollover_enabled?
+    assert_equal 500.0, @parent_budget_category.budgeted_spending.to_f
+  end
+
+  test "explicitly submitted blank or zero allocations still clear the budget" do
+    @parent_budget_category.update!(budgeted_spending: 500)
+
+    patch budget_budget_category_path(@budget, @parent_budget_category),
+          params: { budget_category: { budgeted_spending: "" } },
+          as: :turbo_stream
+
+    assert_response :success
+    assert_equal 0.0, @parent_budget_category.reload.budgeted_spending.to_f
+
+    @parent_budget_category.update!(budgeted_spending: 500)
+
+    patch budget_budget_category_path(@budget, @parent_budget_category),
+          params: { budget_category: { budgeted_spending: "0" } },
+          as: :turbo_stream
+
+    assert_response :success
+    assert_equal 0.0, @parent_budget_category.reload.budgeted_spending.to_f
+  end
+
   test "show drilldown excludes BUDGET_EXCLUDED_KINDS transfers from recent transactions" do
     # Issue #1059: a matched depository <-> CC pair becomes
     # (cc_payment outflow + funds_movement inflow). Both kinds are in

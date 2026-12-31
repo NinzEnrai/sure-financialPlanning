@@ -42,7 +42,8 @@ class BudgetCategoriesController < ApplicationController
       # flag off and had nothing to inherit, so the chain stopped there.
       @budget_category.propagate_rollover_choice_forward!
     end
-    @budget_category.update_budgeted_spending!(budgeted_spending_param)
+    budgeted_spending = budgeted_spending_param
+    @budget_category.update_budgeted_spending!(budgeted_spending) unless budgeted_spending.nil?
 
     # Allocations and the rollover toggle both feed the chain, so recompute
     # it here rather than on every transaction change: the budget page is
@@ -120,10 +121,10 @@ class BudgetCategoriesController < ApplicationController
     end
 
     def budgeted_spending_param
-      params.require(:budget_category)
-        .permit(:budgeted_spending)
-        .fetch(:budgeted_spending, nil)
-        .presence || 0
+      permitted = params.require(:budget_category).permit(:budgeted_spending)
+      return nil unless permitted.key?(:budgeted_spending)
+
+      permitted[:budgeted_spending].presence || 0
     end
 
     def set_budget

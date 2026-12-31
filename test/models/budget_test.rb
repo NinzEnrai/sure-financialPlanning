@@ -89,6 +89,17 @@ class BudgetTest < ActiveSupport::TestCase
     end
   end
 
+  test "month_period_start uses the custom month start day for the month" do
+    @family.update!(month_start_day: 15)
+
+    assert_equal Date.new(2026, 1, 15), Budget.month_period_start(Date.new(2026, 1, 1), family: @family)
+    assert_equal Date.new(2026, 12, 15), Budget.month_period_start(Date.new(2026, 12, 31), family: @family)
+  end
+
+  test "month_period_start uses the first of the month without a custom start" do
+    assert_equal Date.new(2026, 1, 1), Budget.month_period_start(Date.new(2026, 1, 20), family: @family)
+  end
+
   test "previous_budget_param returns nil when date is too old" do
     # Create a budget at the oldest allowed date
     two_years_ago = 2.years.ago.beginning_of_month

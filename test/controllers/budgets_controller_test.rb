@@ -169,6 +169,50 @@ class BudgetsControllerTest < ActionDispatch::IntegrationTest
     assert_select free_row.parent, "dd.text-2xl", count: 1
     assert_select free_row, "dd.text-2xl", count: 1
   end
+
+  test "the budget header Today link points at the current custom month period" do
+    @user.family.update!(month_start_day: 15)
+
+    travel_to Date.new(2026, 1, 14) do
+      get budget_url("dec-2025")
+
+      assert_response :success
+      assert_select "a[href=?]", budget_path("dec-2025"), text: /#{Regexp.escape(I18n.t("budgets.budget_header.today"))}/
+      assert_select "a[href=?]", budget_path("jan-2026"), text: /#{Regexp.escape(I18n.t("budgets.budget_header.today"))}/, count: 0
+    end
+
+    travel_to Date.new(2026, 1, 15) do
+      get budget_url("dec-2025")
+
+      assert_response :success
+      assert_select "a[href=?]", budget_path("jan-2026"), text: /#{Regexp.escape(I18n.t("budgets.budget_header.today"))}/
+      assert_select "a[href=?]", budget_path("dec-2025"), text: /#{Regexp.escape(I18n.t("budgets.budget_header.today"))}/, count: 0
+    end
+  end
+
+  test "the budget picker validates and links custom month cells by their custom period start" do
+    @user.family.update!(month_start_day: 15)
+
+    travel_to Date.new(2026, 1, 5) do
+      get picker_budgets_path(year: 2024)
+
+      assert_response :success
+      assert_select "a[href=?]", budget_path("jan-2024"), text: /Jan/
+      assert_select "a[href=?]", picker_budgets_path(year: 2023), count: 0
+
+      get picker_budgets_path(year: 2027)
+
+      assert_response :success
+      assert_select "a[href=?]", budget_path("dec-2027"), text: /Dec/
+      assert_select "a[href=?]", picker_budgets_path(year: 2028), count: 0
+
+      get picker_budgets_path(year: 2028)
+
+      assert_response :success
+      assert_select "a[href=?]", budget_path("jan-2028"), count: 0
+      assert_select "a[href=?]", budget_path("dec-2028"), count: 0
+    end
+  end
 end
 
 class BudgetsControllerSharingTest < ActionDispatch::IntegrationTest

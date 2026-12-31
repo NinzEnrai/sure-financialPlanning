@@ -1,5 +1,7 @@
 <%# locals: (budget:, previous_budget:, next_budget:, latest_budget:) %>
 
+<% today_period_start = Budget.period_for(Date.current, family: Current.family).first %>
+
 <div class="flex items-center gap-1 mb-4">
   <div class="flex items-center gap-2">
     <% if budget.previous_budget_param %>
@@ -44,7 +46,7 @@
     <%= render DS::Link.new(
         text: t(".today"),
         variant: "outline",
-        href: budget_path(Budget.date_to_param(Date.current), **budget_owner_query),
+        href: budget_path(Budget.date_to_param(today_period_start), **budget_owner_query),
     ) %>
   </div>
 </div>

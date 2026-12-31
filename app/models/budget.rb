@@ -31,11 +31,18 @@ class Budget < ApplicationRecord
     end
 
     def param_to_date(param, family: nil)
-      base_date = Date.strptime(param, PARAM_DATE_FORMAT)
+      month_period_start(Date.strptime(param, PARAM_DATE_FORMAT), family: family)
+    end
+
+    # The budget start date for the calendar month containing `date`. For a
+    # custom month start, the period labelled by that month begins on
+    # month_start_day -- Jan 1 itself still belongs to the December period and
+    # must not be used to validate or link the January cell.
+    def month_period_start(date, family: nil)
       if family&.uses_custom_month_start?
-        Date.new(base_date.year, base_date.month, family.month_start_day)
+        Date.new(date.year, date.month, family.month_start_day)
       else
-        base_date.beginning_of_month
+        date.beginning_of_month
       end
     end
 
