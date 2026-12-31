@@ -6,12 +6,7 @@ class LunchflowItemsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "update from the page re-renders the panel in place instead of leaving for accounts" do
-    patch lunchflow_item_url(lunchflow_items(:one)),
-          params: { lunchflow_item: { name: "Renamed Lunch Flow" } },
-          as: :turbo_stream
-
-    assert_turbo_stream action: "replace", target: "lunchflow-providers-panel"
-    assert_includes response.body, %(id="lunchflow-providers-panel")
+    provider_panel_update "lunchflow", lunchflow_items(:one), { name: "Renamed Lunch Flow" }
     assert_equal "Renamed Lunch Flow", lunchflow_items(:one).reload.name
   end
 
@@ -37,12 +32,7 @@ class LunchflowItemsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "invalid create from the page shows the error in the panel" do
-    post lunchflow_items_url,
-         params: { lunchflow_item: { name: "Second Lunch Flow", api_key: "" } },
-         as: :turbo_stream
-
-    assert_turbo_stream status: :unprocessable_entity, action: "replace", target: "lunchflow-providers-panel"
-    assert_includes response.body, ERB::Util.html_escape("Api key can't be blank")
+    provider_panel_invalid_create "lunchflow", { name: "Second Lunch Flow", api_key: "" }, "Api key can't be blank"
   end
 
   test "invalid non-Turbo update redirects back instead of rendering a missing template" do

@@ -74,12 +74,7 @@ class BrexItemsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "update from the page re-renders the panel in place instead of leaving for accounts" do
-    patch brex_item_url(@second_item),
-          params: { brex_item: { name: "Renamed Business Brex" } },
-          as: :turbo_stream
-
-    assert_turbo_stream action: "replace", target: "brex-providers-panel"
-    assert_includes response.body, %(id="brex-providers-panel")
+    provider_panel_update "brex", @second_item, { name: "Renamed Business Brex" }
     assert_equal "Renamed Business Brex", @second_item.reload.name
   end
 
@@ -428,11 +423,7 @@ class BrexItemsControllerTest < ActionDispatch::IntegrationTest
 
   # Redirecting back to Bank sync would collapse the open connection row.
   test "sync from the panel re-renders the panel in place" do
-    post sync_brex_item_url(@second_item, source: "panel"), as: :turbo_stream
-
-    assert_turbo_stream action: "replace", target: "brex-providers-panel"
-    assert_includes response.body, I18n.t("settings.providers.sync_provider_in_progress")
-    assert @second_item.reload.syncing?
+    provider_panel_sync "brex", @second_item
   end
 
   test "complete account setup ignores unsupported account type and subtype params" do

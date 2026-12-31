@@ -90,32 +90,18 @@ class KrakenItemsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "invalid create from the page shows the error in the panel" do
-    post kraken_items_url,
-         params: { kraken_item: { name: "Blank Kraken", api_key: "   ", api_secret: "\n" } },
-         as: :turbo_stream
-
-    assert_turbo_stream status: :unprocessable_entity, action: "replace", target: "kraken-providers-panel"
-    assert_includes response.body, ERB::Util.html_escape("Api key can't be blank")
+    provider_panel_invalid_create "kraken", { name: "Blank Kraken", api_key: "   ", api_secret: "\n" }, "Api key can't be blank"
   end
 
   # The new connection belongs in Your connections, so the page reloads.
   test "create from the page still reloads Bank sync" do
-    post kraken_items_url,
-         params: { kraken_item: { name: "Joint Kraken", api_key: "joint_kraken_key", api_secret: "joint_kraken_secret" } },
-         as: :turbo_stream
-
-    assert_redirected_to settings_providers_path
+    provider_panel_create_reloads "kraken", { name: "Joint Kraken", api_key: "joint_kraken_key", api_secret: "joint_kraken_secret" }
   end
 
   # Redirecting back to Bank sync collapses the open connection row. The panel
   # root carries the id, so it is replaced rather than nested inside itself.
   test "update from the page re-renders the panel in place" do
-    patch kraken_item_url(@second_item),
-          params: { kraken_item: { name: "Renamed Business Kraken" } },
-          as: :turbo_stream
-
-    assert_turbo_stream action: "replace", target: "kraken-providers-panel"
-    assert_includes response.body, %(id="kraken-providers-panel")
+    provider_panel_update "kraken", @second_item, { name: "Renamed Business Kraken" }
     assert_equal "Renamed Business Kraken", @second_item.reload.name
   end
 
@@ -127,12 +113,7 @@ class KrakenItemsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "select accounts leaves the Add Account modal for Settings at the top level" do
-    get select_accounts_kraken_items_url, params: { accountable_type: "Crypto" }, headers: { "Turbo-Frame" => "modal" }
-
-    # A redirect would be followed inside the frame and the flash lost.
-    assert_response :success
-    assert_select "turbo-frame#modal turbo-stream[action=redirect][target=?]", settings_providers_path
-    assert_equal I18n.t("kraken_items.select_accounts.select_connection"), flash[:alert]
+    provider_panel_modal_redirect "kraken", I18n.t("kraken_items.select_accounts.select_connection"), params: { accountable_type: "Crypto" }
   end
 
   test "select accounts targets selected kraken item" do
@@ -166,11 +147,7 @@ class KrakenItemsControllerTest < ActionDispatch::IntegrationTest
 
   # Redirecting back to Bank sync would collapse the open connection row.
   test "sync from the panel re-renders the panel in place" do
-    post sync_kraken_item_url(@second_item, source: "panel"), as: :turbo_stream
-
-    assert_turbo_stream action: "replace", target: "kraken-providers-panel"
-    assert_includes response.body, I18n.t("settings.providers.sync_provider_in_progress")
-    assert @second_item.reload.syncing?
+    provider_panel_sync "kraken", @second_item
   end
 
   test "setup accounts creates crypto exchange account for selected item only" do

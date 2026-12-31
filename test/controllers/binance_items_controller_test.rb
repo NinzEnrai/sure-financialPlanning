@@ -25,13 +25,8 @@ class BinanceItemsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "invalid create from the page shows the error in the panel" do
-    post binance_items_url,
-         params: { binance_item: { api_key: "", api_secret: "" } },
-         as: :turbo_stream
-
-    assert_turbo_stream status: :unprocessable_entity, action: "replace", target: "binance-providers-panel"
+    provider_panel_invalid_create "binance", { api_key: "", api_secret: "" }, "can't be blank"
     assert_includes response.body, %(id="binance-providers-panel")
-    assert_includes response.body, ERB::Util.html_escape("can't be blank")
   end
 
   test "should sync binance item" do
@@ -41,11 +36,7 @@ class BinanceItemsControllerTest < ActionDispatch::IntegrationTest
 
   # Redirecting back to Bank sync would collapse the open connection row.
   test "sync from the panel re-renders the panel in place" do
-    post sync_binance_item_url(@binance_item, source: "panel"), as: :turbo_stream
-
-    assert_turbo_stream action: "replace", target: "binance-providers-panel"
-    assert_includes response.body, I18n.t("settings.providers.sync_provider_in_progress")
-    assert @binance_item.reload.syncing?
+    provider_panel_sync "binance", @binance_item
   end
 
   # Add Account -> Crypto -> Binance used to bounce back to Settings even when
@@ -71,12 +62,7 @@ class BinanceItemsControllerTest < ActionDispatch::IntegrationTest
   test "select_accounts leaves the Add Account modal for Settings at the top level" do
     @family.binance_items.update_all(scheduled_for_deletion: true)
 
-    get select_accounts_binance_items_url, headers: { "Turbo-Frame" => "modal" }
-
-    # A redirect would be followed inside the frame and the flash lost.
-    assert_response :success
-    assert_select "turbo-frame#modal turbo-stream[action=redirect][target=?]", settings_providers_path
-    assert_equal I18n.t("binance_items.select_accounts.no_credentials_configured"), flash[:alert]
+    provider_panel_modal_redirect "binance", I18n.t("binance_items.select_accounts.no_credentials_configured")
   end
 
   test "select_accounts asks which connection when there are several, unless one is named" do

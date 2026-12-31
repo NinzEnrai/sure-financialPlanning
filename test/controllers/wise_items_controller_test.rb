@@ -16,19 +16,12 @@ class WiseItemsControllerTest < ActionDispatch::IntegrationTest
 
   # Redirecting back to Bank sync would collapse the open connection row.
   test "sync from the panel re-renders the panel in place" do
-    post sync_wise_item_url(@wise_item, source: "panel"), as: :turbo_stream
-
-    assert_turbo_stream action: "replace", target: "wise-providers-panel"
-    assert_includes response.body, I18n.t("settings.providers.sync_provider_in_progress")
-    assert @wise_item.reload.syncing?
+    provider_panel_sync "wise", @wise_item
   end
 
   # The Accounts page's Sync button posts here too, without the panel's source.
   test "sync from the Accounts page goes back to it" do
-    post sync_wise_item_url(@wise_item),
-         headers: { "Accept" => "text/vnd.turbo-stream.html, text/html, application/xhtml+xml", "Referer" => accounts_url }
-
-    assert_redirected_to accounts_url
+    provider_panel_sync_from_accounts "wise", @wise_item
   end
 
   # create redirects to select_profiles (Turbo requires a redirect from a standard
@@ -68,12 +61,7 @@ class WiseItemsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "create from the drawer shows a blank token error in the panel" do
-    post wise_items_url,
-         params: { wise_item: { token: "" } },
-         as: :turbo_stream
-
-    assert_turbo_stream status: :unprocessable_entity, action: "replace", target: "wise-providers-panel"
-    assert_includes response.body, ERB::Util.html_escape("Token can't be blank")
+    provider_panel_invalid_create "wise", { token: "" }, "Token can't be blank"
   end
 
   test "create redirects to providers when Wise API rejects the token" do
@@ -211,12 +199,7 @@ class WiseItemsControllerTest < ActionDispatch::IntegrationTest
   test "select accounts leaves the Add Account modal for Settings at the top level" do
     families(:dylan_family).wise_items.update_all(scheduled_for_deletion: true)
 
-    get select_accounts_wise_items_url, headers: { "Turbo-Frame" => "modal" }
-
-    # A redirect would be followed inside the frame and the flash lost.
-    assert_response :success
-    assert_select "turbo-frame#modal turbo-stream[action=redirect][target=?]", settings_providers_path
-    assert_equal I18n.t("wise_items.select_accounts.no_connection"), flash[:alert]
+    provider_panel_modal_redirect "wise", I18n.t("wise_items.select_accounts.no_connection")
   end
 
   test "select accounts redirects to Settings outside a turbo frame" do

@@ -19,10 +19,7 @@ class TradeRepublicItemsControllerTest < ActionDispatch::IntegrationTest
 
   # The Accounts page's Sync button posts here too, without the panel's source.
   test "sync from the Accounts page goes back to it" do
-    post sync_trade_republic_item_url(trade_republic_items(:configured_item)),
-         headers: { "Accept" => "text/vnd.turbo-stream.html, text/html, application/xhtml+xml", "Referer" => accounts_url }
-
-    assert_redirected_to accounts_url
+    provider_panel_sync_from_accounts "trade_republic", trade_republic_items(:configured_item)
   end
 
   test "create rejects a web login without a PIN before persisting the item" do
@@ -806,12 +803,7 @@ class TradeRepublicItemsControllerTest < ActionDispatch::IntegrationTest
   test "select accounts leaves the Add Account modal for Settings at the top level" do
     families(:dylan_family).trade_republic_items.update_all(scheduled_for_deletion: true)
 
-    get select_accounts_trade_republic_items_url, headers: { "Turbo-Frame" => "modal" }
-
-    # A redirect would be followed inside the frame and the flash lost.
-    assert_response :success
-    assert_select "turbo-frame#modal turbo-stream[action=redirect][target=?]", settings_providers_path
-    assert_equal I18n.t("trade_republic_items.select_accounts.not_configured"), flash[:alert]
+    provider_panel_modal_redirect "trade_republic", I18n.t("trade_republic_items.select_accounts.not_configured")
   end
 
   private

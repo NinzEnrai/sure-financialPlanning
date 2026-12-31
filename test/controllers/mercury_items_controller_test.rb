@@ -69,12 +69,7 @@ class MercuryItemsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "invalid create from the page shows the error in the panel" do
-    post mercury_items_url,
-         params: { mercury_item: { name: "Joint Mercury", token: "" } },
-         as: :turbo_stream
-
-    assert_turbo_stream status: :unprocessable_entity, action: "replace", target: "mercury-providers-panel"
-    assert_includes response.body, ERB::Util.html_escape("Token can't be blank")
+    provider_panel_invalid_create "mercury", { name: "Joint Mercury", token: "" }, "Token can't be blank"
   end
 
   test "invalid update outside a frame redirects instead of rendering a missing template" do
@@ -88,12 +83,7 @@ class MercuryItemsControllerTest < ActionDispatch::IntegrationTest
 
   # Connection rows post from the page, so Turbo asks for a stream without a Turbo-Frame header.
   test "update from the page re-renders the panel in place instead of leaving for accounts" do
-    patch mercury_item_url(@second_item),
-          params: { mercury_item: { name: "Renamed Business Mercury" } },
-          as: :turbo_stream
-
-    assert_turbo_stream action: "replace", target: "mercury-providers-panel"
-    assert_includes response.body, %(id="mercury-providers-panel")
+    provider_panel_update "mercury", @second_item, { name: "Renamed Business Mercury" }
     assert_equal "Renamed Business Mercury", @second_item.reload.name
   end
 
@@ -108,11 +98,7 @@ class MercuryItemsControllerTest < ActionDispatch::IntegrationTest
 
   # Redirecting back to Bank sync would collapse the open connection row.
   test "sync from the panel re-renders the panel in place" do
-    post sync_mercury_item_url(@second_item, source: "panel"), as: :turbo_stream
-
-    assert_turbo_stream action: "replace", target: "mercury-providers-panel"
-    assert_includes response.body, I18n.t("settings.providers.sync_provider_in_progress")
-    assert @second_item.reload.syncing?
+    provider_panel_sync "mercury", @second_item
   end
 
   test "blank token update preserves the selected mercury token" do

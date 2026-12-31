@@ -35,22 +35,12 @@ class RedbarkItemsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "invalid create from the page shows the error in the panel" do
-    post redbark_items_url,
-         params: { redbark_item: { api_key: "" } },
-         as: :turbo_stream
-
-    assert_turbo_stream status: :unprocessable_entity, action: "replace", target: "redbark-providers-panel"
-    assert_includes response.body, ERB::Util.html_escape("Api key can't be blank")
+    provider_panel_invalid_create "redbark", { api_key: "" }, "Api key can't be blank"
   end
 
   # Redirecting back to Bank sync collapses the open connection row.
   test "update from the page re-renders the panel in place" do
-    patch redbark_item_url(@redbark_item),
-          params: { redbark_item: { name: "Renamed Redbark" } },
-          as: :turbo_stream
-
-    assert_turbo_stream action: "replace", target: "redbark-providers-panel"
-    assert_includes response.body, %(id="redbark-providers-panel")
+    provider_panel_update "redbark", @redbark_item, { name: "Renamed Redbark" }
     assert_equal "Renamed Redbark", @redbark_item.reload.name
   end
 

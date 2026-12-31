@@ -38,12 +38,7 @@ class QuestradeItemsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "invalid create from the page shows the error in the panel" do
-    post questrade_items_url,
-         params: { questrade_item: { name: "Business Questrade", refresh_token: "" } },
-         as: :turbo_stream
-
-    assert_turbo_stream status: :unprocessable_entity, action: "replace", target: "questrade-providers-panel"
-    assert_includes response.body, ERB::Util.html_escape("Refresh token can't be blank")
+    provider_panel_invalid_create "questrade", { name: "Business Questrade", refresh_token: "" }, "Refresh token can't be blank"
   end
 
   # ---------------------------------------------------------------------------
@@ -79,12 +74,7 @@ class QuestradeItemsControllerTest < ActionDispatch::IntegrationTest
 
   # Redirecting back to Bank sync collapses the open connection row.
   test "update from the page re-renders the panel in place" do
-    patch questrade_item_url(@questrade_item),
-          params: { questrade_item: { name: "Renamed Questrade", refresh_token: "" } },
-          as: :turbo_stream
-
-    assert_turbo_stream action: "replace", target: "questrade-providers-panel"
-    assert_includes response.body, %(id="questrade-providers-panel")
+    provider_panel_update "questrade", @questrade_item, { name: "Renamed Questrade", refresh_token: "" }
     assert_equal "Renamed Questrade", @questrade_item.reload.name
   end
 

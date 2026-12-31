@@ -8,19 +8,12 @@ class IbkrItemsControllerTest < ActionDispatch::IntegrationTest
 
   # Redirecting back to Bank sync would collapse the open connection row.
   test "sync from the panel re-renders the panel in place" do
-    post sync_ibkr_item_url(@ibkr_item, source: "panel"), as: :turbo_stream
-
-    assert_turbo_stream action: "replace", target: "ibkr-providers-panel"
-    assert_includes response.body, I18n.t("settings.providers.sync_provider_in_progress")
-    assert @ibkr_item.reload.syncing?
+    provider_panel_sync "ibkr", @ibkr_item
   end
 
   # The Accounts page's Sync button posts here too, without the panel's source.
   test "sync from the Accounts page goes back to it" do
-    post sync_ibkr_item_url(@ibkr_item),
-         headers: { "Accept" => "text/vnd.turbo-stream.html, text/html, application/xhtml+xml", "Referer" => accounts_url }
-
-    assert_redirected_to accounts_url
+    provider_panel_sync_from_accounts "ibkr", @ibkr_item
   end
 
   test "select_existing_account renders available ibkr accounts" do
@@ -55,21 +48,11 @@ class IbkrItemsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "invalid create from the page shows the error in the panel" do
-    post ibkr_items_url,
-         params: { ibkr_item: { query_id: "", token: "" } },
-         as: :turbo_stream
-
-    assert_turbo_stream status: :unprocessable_entity, action: "replace", target: "ibkr-providers-panel"
-    assert_includes response.body, ERB::Util.html_escape("can't be blank")
+    provider_panel_invalid_create "ibkr", { query_id: "", token: "" }, "can't be blank"
   end
 
   test "update from the page re-renders the panel in place instead of leaving for accounts" do
-    patch ibkr_item_url(@ibkr_item),
-          params: { ibkr_item: { query_id: "", token: "" } },
-          as: :turbo_stream
-
-    assert_turbo_stream action: "replace", target: "ibkr-providers-panel"
-    assert_includes response.body, %(id="ibkr-providers-panel")
+    provider_panel_update "ibkr", @ibkr_item, { query_id: "", token: "" }
   end
 
   test "complete_account_setup creates investment account and provider link" do
@@ -136,11 +119,6 @@ class IbkrItemsControllerTest < ActionDispatch::IntegrationTest
   test "select accounts leaves the Add Account modal for Settings at the top level" do
     families(:dylan_family).ibkr_items.update_all(scheduled_for_deletion: true)
 
-    get select_accounts_ibkr_items_url, headers: { "Turbo-Frame" => "modal" }
-
-    # A redirect would be followed inside the frame and the flash lost.
-    assert_response :success
-    assert_select "turbo-frame#modal turbo-stream[action=redirect][target=?]", settings_providers_path
-    assert_equal I18n.t("ibkr_items.select_accounts.not_configured"), flash[:alert]
+    provider_panel_modal_redirect "ibkr", I18n.t("ibkr_items.select_accounts.not_configured")
   end
 end

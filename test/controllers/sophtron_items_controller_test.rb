@@ -222,12 +222,7 @@ class SophtronItemsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "invalid create from the page shows the error in the panel" do
-    post sophtron_items_url,
-         params: { sophtron_item: { name: "New Sophtron", user_id: "", access_key: "" } },
-         as: :turbo_stream
-
-    assert_turbo_stream status: :unprocessable_entity, action: "replace", target: "sophtron-providers-panel"
-    assert_includes response.body, ERB::Util.html_escape("can't be blank")
+    provider_panel_invalid_create "sophtron", { name: "New Sophtron", user_id: "", access_key: "" }, "can't be blank"
   end
 
   # The connection row posts from the page. Leaving for Accounts closed the row
@@ -236,12 +231,7 @@ class SophtronItemsControllerTest < ActionDispatch::IntegrationTest
     stub_request(:get, "https://api.sophtron.com/api/Institution/HealthCheckAuth")
       .to_return(status: 200, body: "")
 
-    patch sophtron_item_url(@item),
-          params: { sophtron_item: { name: "Renamed Sophtron" } },
-          as: :turbo_stream
-
-    assert_turbo_stream action: "replace", target: "sophtron-providers-panel"
-    assert_includes response.body, %(id="sophtron-providers-panel")
+    provider_panel_update "sophtron", @item, { name: "Renamed Sophtron" }
     assert_equal "Renamed Sophtron", @item.reload.name
   end
 

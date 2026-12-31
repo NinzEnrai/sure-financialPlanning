@@ -51,31 +51,17 @@ class MonobankItemsControllerTest < ActionDispatch::IntegrationTest
 
   # Redirecting back to Bank sync collapses the open connection row.
   test "update from the page re-renders the panel in place" do
-    patch monobank_item_url(@monobank_item),
-          params: { monobank_item: { name: "Renamed Monobank", access_token: "" } },
-          as: :turbo_stream
-
-    assert_turbo_stream action: "replace", target: "monobank-providers-panel"
-    assert_includes response.body, %(id="monobank-providers-panel")
+    provider_panel_update "monobank", @monobank_item, { name: "Renamed Monobank", access_token: "" }
     assert_equal "Renamed Monobank", @monobank_item.reload.name
   end
 
   test "invalid create from the page shows the error in the panel" do
-    post monobank_items_url,
-         params: { monobank_item: { name: "Second Monobank", access_token: "" } },
-         as: :turbo_stream
-
-    assert_turbo_stream status: :unprocessable_entity, action: "replace", target: "monobank-providers-panel"
-    assert_includes response.body, ERB::Util.html_escape("Access token can't be blank")
+    provider_panel_invalid_create "monobank", { name: "Second Monobank", access_token: "" }, "Access token can't be blank"
   end
 
   # The new connection belongs in Your connections, so the page reloads.
   test "create from the page still reloads Bank sync" do
-    post monobank_items_url,
-         params: { monobank_item: { name: "Second Monobank", access_token: "another-token" } },
-         as: :turbo_stream
-
-    assert_redirected_to settings_providers_path
+    provider_panel_create_reloads "monobank", { name: "Second Monobank", access_token: "another-token" }
   end
 
   test "setup_accounts renders the pending accounts with a preselected type" do
@@ -175,11 +161,7 @@ class MonobankItemsControllerTest < ActionDispatch::IntegrationTest
 
   # Redirecting back to Bank sync would collapse the open connection row.
   test "sync from the panel re-renders the panel in place" do
-    post sync_monobank_item_url(@monobank_item, source: "panel"), as: :turbo_stream
-
-    assert_turbo_stream action: "replace", target: "monobank-providers-panel"
-    assert_includes response.body, I18n.t("settings.providers.sync_provider_in_progress")
-    assert @monobank_item.reload.syncing?
+    provider_panel_sync "monobank", @monobank_item
   end
 
   test "destroy schedules the connection for deletion" do
@@ -194,12 +176,7 @@ class MonobankItemsControllerTest < ActionDispatch::IntegrationTest
   test "select accounts leaves the Add Account modal for Settings at the top level" do
     MonobankItem.any_instance.stubs(:credentials_configured?).returns(false)
 
-    get select_accounts_monobank_items_url, params: { monobank_item_id: @monobank_item.id }, headers: { "Turbo-Frame" => "modal" }
-
-    # A redirect would be followed inside the frame and the flash lost.
-    assert_response :success
-    assert_select "turbo-frame#modal turbo-stream[action=redirect][target=?]", settings_providers_path
-    assert_equal I18n.t("monobank_items.select_accounts.no_credentials_configured"), flash[:alert]
+    provider_panel_modal_redirect "monobank", I18n.t("monobank_items.select_accounts.no_credentials_configured"), params: { monobank_item_id: @monobank_item.id }
   end
 
   private

@@ -23,19 +23,12 @@ class AkahuItemsControllerTest < ActionDispatch::IntegrationTest
 
   # Redirecting back to Bank sync would collapse the open connection row.
   test "sync from the panel re-renders the panel in place" do
-    post sync_akahu_item_url(@akahu_item, source: "panel"), as: :turbo_stream
-
-    assert_turbo_stream action: "replace", target: "akahu-providers-panel"
-    assert_includes response.body, I18n.t("settings.providers.sync_provider_in_progress")
-    assert @akahu_item.reload.syncing?
+    provider_panel_sync "akahu", @akahu_item
   end
 
   # The Accounts page's Sync button posts here too, without the panel's source.
   test "sync from the Accounts page goes back to it" do
-    post sync_akahu_item_url(@akahu_item),
-         headers: { "Accept" => "text/vnd.turbo-stream.html, text/html, application/xhtml+xml", "Referer" => accounts_url }
-
-    assert_redirected_to accounts_url
+    provider_panel_sync_from_accounts "akahu", @akahu_item
   end
 
   test "setup_accounts preselects mapped account type for each account" do
@@ -290,31 +283,17 @@ class AkahuItemsControllerTest < ActionDispatch::IntegrationTest
 
   # Redirecting back to Bank sync collapses the open connection row.
   test "update from the page re-renders the panel in place" do
-    patch akahu_item_url(@akahu_item),
-          params: { akahu_item: { name: "Renamed Akahu" } },
-          as: :turbo_stream
-
-    assert_turbo_stream action: "replace", target: "akahu-providers-panel"
-    assert_includes response.body, %(id="akahu-providers-panel")
+    provider_panel_update "akahu", @akahu_item, { name: "Renamed Akahu" }
     assert_equal "Renamed Akahu", @akahu_item.reload.name
   end
 
   test "invalid create from the page shows the error in the panel" do
-    post akahu_items_url,
-         params: { akahu_item: { app_token: "", user_token: "" } },
-         as: :turbo_stream
-
-    assert_turbo_stream status: :unprocessable_entity, action: "replace", target: "akahu-providers-panel"
-    assert_includes response.body, ERB::Util.html_escape("can't be blank")
+    provider_panel_invalid_create "akahu", { app_token: "", user_token: "" }, "can't be blank"
   end
 
   # The new connection belongs in Your connections, so the page reloads.
   test "create from the page still reloads Bank sync" do
-    post akahu_items_url,
-         params: { akahu_item: { app_token: "new-app-credential", user_token: "new-user-credential" } },
-         as: :turbo_stream
-
-    assert_redirected_to settings_providers_path
+    provider_panel_create_reloads "akahu", { app_token: "new-app-credential", user_token: "new-user-credential" }
   end
 
   test "complete account setup hides raw creation errors from users" do
@@ -335,12 +314,7 @@ class AkahuItemsControllerTest < ActionDispatch::IntegrationTest
   test "select accounts leaves the Add Account modal for Settings at the top level" do
     AkahuItem.any_instance.stubs(:credentials_configured?).returns(false)
 
-    get select_accounts_akahu_items_url, params: { akahu_item_id: @akahu_item.id }, headers: { "Turbo-Frame" => "modal" }
-
-    # A redirect would be followed inside the frame and the flash lost.
-    assert_response :success
-    assert_select "turbo-frame#modal turbo-stream[action=redirect][target=?]", settings_providers_path
-    assert_equal I18n.t("akahu_items.select_accounts.no_credentials_configured"), flash[:alert]
+    provider_panel_modal_redirect "akahu", I18n.t("akahu_items.select_accounts.no_credentials_configured"), params: { akahu_item_id: @akahu_item.id }
   end
 
   private

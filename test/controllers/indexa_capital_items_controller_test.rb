@@ -51,22 +51,12 @@ class IndexaCapitalItemsControllerTest < ActionDispatch::IntegrationTest
 
   # Redirecting back to Bank sync collapses the open connection row.
   test "update from the page re-renders the panel in place" do
-    patch indexa_capital_item_url(@item),
-          params: { indexa_capital_item: { name: "Updated Name" } },
-          as: :turbo_stream
-
-    assert_turbo_stream action: "replace", target: "indexa_capital-providers-panel"
-    assert_includes response.body, %(id="indexa_capital-providers-panel")
+    provider_panel_update "indexa_capital", @item, { name: "Updated Name" }
     assert_equal "Updated Name", @item.reload.name
   end
 
   test "invalid create from the page shows the error in the panel" do
-    post indexa_capital_items_url,
-         params: { indexa_capital_item: { name: "New Connection" } },
-         as: :turbo_stream
-
-    assert_turbo_stream status: :unprocessable_entity, action: "replace", target: "indexa_capital-providers-panel"
-    assert_includes response.body, ERB::Util.html_escape(I18n.t("activerecord.errors.models.indexa_capital_item.credentials_required"))
+    provider_panel_invalid_create "indexa_capital", { name: "New Connection" }, I18n.t("activerecord.errors.models.indexa_capital_item.credentials_required")
   end
 
   test "should destroy indexa_capital_item" do
@@ -183,11 +173,6 @@ class IndexaCapitalItemsControllerTest < ActionDispatch::IntegrationTest
   test "select accounts leaves the Add Account modal for Settings at the top level" do
     IndexaCapitalItem.any_instance.stubs(:credentials_configured?).returns(false)
 
-    get select_accounts_indexa_capital_items_url, headers: { "Turbo-Frame" => "modal" }
-
-    # A redirect would be followed inside the frame and the flash lost.
-    assert_response :success
-    assert_select "turbo-frame#modal turbo-stream[action=redirect][target=?]", settings_providers_path
-    assert_equal I18n.t("indexa_capital_items.select_accounts.no_credentials_configured"), flash[:alert]
+    provider_panel_modal_redirect "indexa_capital", I18n.t("indexa_capital_items.select_accounts.no_credentials_configured")
   end
 end

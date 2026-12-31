@@ -106,21 +106,12 @@ class CoinspotItemsControllerTest < ActionDispatch::IntegrationTest
   # Redirecting back to Bank sync collapses the open connection row. The panel
   # root carries the id, so it is replaced rather than nested inside itself.
   test "update from the page re-renders the panel in place" do
-    patch coinspot_item_url(@second_item),
-          params: { coinspot_item: { name: "Renamed Business CoinSpot" } },
-          as: :turbo_stream
-
-    assert_turbo_stream action: "replace", target: "coinspot-providers-panel"
-    assert_includes response.body, %(id="coinspot-providers-panel")
+    provider_panel_update "coinspot", @second_item, { name: "Renamed Business CoinSpot" }
     assert_equal "Renamed Business CoinSpot", @second_item.reload.name
   end
 
   test "create from the page still reloads Bank sync" do
-    post coinspot_items_url,
-         params: { coinspot_item: { name: "Joint CoinSpot", api_key: "joint_coinspot_key", api_secret: "joint_coinspot_secret" } },
-         as: :turbo_stream
-
-    assert_redirected_to settings_providers_path
+    provider_panel_create_reloads "coinspot", { name: "Joint CoinSpot", api_key: "joint_coinspot_key", api_secret: "joint_coinspot_secret" }
   end
 
   test "select accounts requires an explicit connection when multiple coinspot items exist" do
@@ -131,12 +122,7 @@ class CoinspotItemsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "select accounts leaves the Add Account modal for Settings at the top level" do
-    get select_accounts_coinspot_items_url, params: { accountable_type: "Crypto" }, headers: { "Turbo-Frame" => "modal" }
-
-    # A redirect would be followed inside the frame and the flash lost.
-    assert_response :success
-    assert_select "turbo-frame#modal turbo-stream[action=redirect][target=?]", settings_providers_path
-    assert_equal I18n.t("coinspot_items.select_accounts.select_connection"), flash[:alert]
+    provider_panel_modal_redirect "coinspot", I18n.t("coinspot_items.select_accounts.select_connection"), params: { accountable_type: "Crypto" }
   end
 
   test "select accounts targets selected coinspot item" do
@@ -170,11 +156,7 @@ class CoinspotItemsControllerTest < ActionDispatch::IntegrationTest
 
   # Redirecting back to Bank sync would collapse the open connection row.
   test "sync from the panel re-renders the panel in place" do
-    post sync_coinspot_item_url(@second_item, source: "panel"), as: :turbo_stream
-
-    assert_turbo_stream action: "replace", target: "coinspot-providers-panel"
-    assert_includes response.body, I18n.t("settings.providers.sync_provider_in_progress")
-    assert @second_item.reload.syncing?
+    provider_panel_sync "coinspot", @second_item
   end
 
   test "setup accounts creates crypto exchange account for selected item only" do
