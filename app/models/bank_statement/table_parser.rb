@@ -52,6 +52,18 @@ module BankStatement
           cell = header_row.cells.find { |candidate| candidate.text.match?(pattern) }
           columns[key] = cell&.x
         end
+        # A combined "Dr/Cr" heading also matches the debit and credit
+        # aliases. Those matches all point at the indicator cell, not at two
+        # amount columns; leave the indicator as direction so the Amount
+        # column is not discarded below.
+        if columns[:direction]
+          columns.delete(:debit) if columns[:debit] == columns[:direction]
+          columns.delete(:credit) if columns[:credit] == columns[:direction]
+        end
+        if columns[:debit] && columns[:debit] == columns[:credit]
+          columns.delete(:debit)
+          columns.delete(:credit)
+        end
         # "Debit Amount" and "Credit Amount" both contain the word "amount";
         # prefer the explicit debit/credit pair when a statement has one.
         if columns[:debit] || columns[:credit] || (columns[:balance] && columns[:amount] == columns[:balance])

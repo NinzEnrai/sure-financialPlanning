@@ -131,6 +131,18 @@ class BankStatement::TableParserTest < ActiveSupport::TestCase
     assert_equal [ BigDecimal("-1250"), BigDecimal("5000") ], transactions.map(&:amount)
   end
 
+  test "reads a Dr/Cr indicator when the format also has default debit and credit aliases" do
+    rows = [
+      row(100, [ [ 10, "Date" ], [ 100, "Particulars" ], [ 360, "Amount" ], [ 440, "Dr/Cr" ], [ 520, "Balance" ] ]),
+      row(90, [ [ 10, "05-11-2026" ], [ 100, "SWIGGY" ], [ 360, "1,250.00" ], [ 450, "Dr" ], [ 530, "24,500.75" ] ]),
+      row(80, [ [ 10, "06-11-2026" ], [ 100, "SALARY" ], [ 360, "5,000.00" ], [ 450, "Cr" ], [ 530, "29,500.75" ] ])
+    ]
+
+    transactions = BankStatement::TableParser.new(rows, format: BankStatement::Formats::AuSmallFinance).transactions
+
+    assert_equal [ BigDecimal("-1250"), BigDecimal("5000") ], transactions.map(&:amount)
+  end
+
   test "does not use an Amount alias when debit and credit columns are present" do
     rows = [
       row(100, [ [ 10, "Date" ], [ 100, "Particulars" ], [ 360, "Debit Amount" ], [ 440, "Credit Amount" ], [ 520, "Balance" ] ]),
