@@ -215,9 +215,9 @@ class Api::V1::TradesControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
-  test "rejects an inaccessible category without persisting a trade" do
+  test "rejects category ids on trade create" do
     security = Security.create!(ticker: "BADCAT", name: "Bad Category Security", country_code: "US")
-    other_category = families(:empty).categories.create!(name: "Other family category", color: "#123456", lucide_icon: "circle")
+    category = @user.family.categories.create!(name: "Trade category", color: "#123456", lucide_icon: "circle")
 
     assert_no_difference [ "Entry.count", "Trade.count" ] do
       post "/api/v1/trades",
@@ -228,12 +228,13 @@ class Api::V1::TradesControllerTest < ActionDispatch::IntegrationTest
           qty: 10,
           price: 1,
           security_id: security.id,
-          category_id: other_category.id
+          category_id: category.id
         } },
         headers: api_headers(read_write_api_key)
     end
 
     assert_response :unprocessable_entity
+    assert_equal "validation_failed", JSON.parse(response.body)["error"]
   end
 
   test "create deposit returns 201" do
@@ -1075,12 +1076,12 @@ class Api::V1::TradesControllerTest < ActionDispatch::IntegrationTest
     assert_not Entry.exists?(entry_id)
   end
 
-  test "update rejects a category from another family" do
+  test "update rejects category ids on trades" do
     trade = trades(:one)
-    foreign_category = families(:empty).categories.create!(name: "Foreign Category", color: "#123456", lucide_icon: "circle")
+    category = @user.family.categories.create!(name: "Trade category", color: "#123456", lucide_icon: "circle")
 
     patch api_v1_trade_url(trade),
-      params: { trade: { category_id: foreign_category.id, notes: "Should not save" } },
+      params: { trade: { category_id: category.id, notes: "Should not save" } },
       headers: api_headers(read_write_api_key)
     assert_response :unprocessable_entity
     assert_equal "validation_failed", JSON.parse(response.body)["error"]

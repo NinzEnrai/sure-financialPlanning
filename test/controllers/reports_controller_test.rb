@@ -312,6 +312,12 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "category filter renders without querying a trade category" do
+    get reports_path(period_type: :monthly, filter_category_id: categories(:food_and_drink).id)
+
+    assert_response :ok
+  end
+
   test "index with budget performance for current month" do
     # Create a budget for current month
     budget = Budget.find_or_bootstrap(@family, start_date: Date.current.beginning_of_month)

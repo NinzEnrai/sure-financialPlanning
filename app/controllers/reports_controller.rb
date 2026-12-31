@@ -449,10 +449,13 @@ class ReportsController < ApplicationController
         .where(accounts: { family_id: Current.family.id, status: [ "draft", "active" ] })
         .merge(Account.included_in_reports)
         .where(entries: { entryable_type: "Trade", excluded: false, date: @period.date_range })
-        .includes(entry: :account, category: :parent)
+        .includes(entry: :account)
       trades = exclude_tax_advantaged_accounts(trades)
 
       trades = apply_entry_filters(trades)
+      # Trades no longer carry a category; a category filter selects only
+      # transactions.
+      trades = trades.none if params[:filter_category_id].present?
 
       # Get sort parameters
       sort_by = %w[amount count].include?(params[:sort_by]) ? params[:sort_by] : "amount"
@@ -542,9 +545,10 @@ class ReportsController < ApplicationController
         process_entry.call(transaction.category, transaction.entry, false)
       end
 
-      # Process trades
+      # Process trades; they no longer carry a category, so they group under
+      # Other Investments via the nil branch.
       trades.each do |trade|
-        process_entry.call(trade.category, trade.entry, true)
+        process_entry.call(nil, trade.entry, true)
       end
 
       # Convert to array and sort subcategories
@@ -775,6 +779,15 @@ class ReportsController < ApplicationController
     def apply_transaction_filters(scope)
       scope = apply_entry_filters(scope)
 
+      # Filter by category (including subcategories)
+      if params[:filter_category_id].present?
+        category_id = params[:filter_category_id]
+        # Scope to family's categories to prevent cross-family data access
+        subcategory_ids = Current.family.categories.where(parent_id: category_id).pluck(:id)
+        all_category_ids = [ category_id ] + subcategory_ids
+        scope = scope.where(category_id: all_category_ids)
+      end
+
       # Filter by tag (Transaction-specific — trades don't have taggings)
       if params[:filter_tag_id].present?
         scope = scope.joins(:taggings).where(taggings: { tag_id: params[:filter_tag_id] })
@@ -795,15 +808,6 @@ class ReportsController < ApplicationController
       # Scope to user's finance accounts
       finance_account_ids = Current.user&.finance_accounts&.pluck(:id) || []
       scope = scope.where(entries: { account_id: finance_account_ids })
-
-      # Filter by category (including subcategories)
-      if params[:filter_category_id].present?
-        category_id = params[:filter_category_id]
-        # Scope to family's categories to prevent cross-family data access
-        subcategory_ids = Current.family.categories.where(parent_id: category_id).pluck(:id)
-        all_category_ids = [ category_id ] + subcategory_ids
-        scope = scope.where(category_id: all_category_ids)
-      end
 
       # Filter by account
       if params[:filter_account_id].present?

@@ -15,7 +15,7 @@ class Api::V1::TradesController < Api::V1::BaseController
     trades_query = family.trades.visible.where(entries: { account_id: accessible_account_ids })
 
     trades_query = apply_filters(trades_query)
-    trades_query = trades_query.includes({ entry: :account }, :security, :category).reverse_chronological
+    trades_query = trades_query.includes({ entry: :account }, :security).reverse_chronological
 
     @pagy, @trades = pagy(
       trades_query,
@@ -190,8 +190,10 @@ class Api::V1::TradesController < Api::V1::BaseController
 
     def build_entry_params_for_update
       flat = trade_update_params.to_h
-      category_id = scoped_family_category_id(flat[:category_id])
-      return if performed?
+      if flat[:category_id].present?
+        render_validation_error("Categories are not supported for trades", [ "category_id is not supported" ])
+        return
+      end
 
       entry_params = {
         name: flat[:name],
@@ -202,8 +204,7 @@ class Api::V1::TradesController < Api::V1::BaseController
         entryable_type: "Trade",
         entryable_attributes: {
           id: @trade.id,
-          investment_activity_label: flat[:investment_activity_label],
-          category_id: category_id
+          investment_activity_label: flat[:investment_activity_label]
         }.compact_blank
       }.compact
 
@@ -408,24 +409,10 @@ class Api::V1::TradesController < Api::V1::BaseController
         attrs[:investment_activity_label] = label
       end
       if trade_params[:category_id].present?
-        category_id = scoped_family_category_id(trade_params[:category_id])
-        return {} if performed?
-
-        attrs[:category_id] = category_id
+        render_validation_error("Categories are not supported for trades", [ "category_id is not supported" ])
+        return {}
       end
       attrs
-    end
-
-    # Category ids arrive as a bare parameter; only the caller's family
-    # categories may be attached, on create and update alike.
-    def scoped_family_category_id(raw_id)
-      return if raw_id.blank?
-
-      category = valid_uuid?(raw_id) ? current_resource_owner.family.categories.find_by(id: raw_id) : nil
-      return category.id if category
-
-      render_validation_error("Category not found or does not belong to your family", [ "category_id is invalid" ])
-      nil
     end
 
     def trade_from_created_model(model)
