@@ -82,7 +82,7 @@ class TaxProfileTest < ActiveSupport::TestCase
   test "cannot belong to a user from another family" do
     other = families(:empty).users.create!(
       email: "other-#{SecureRandom.hex(3)}@example.com",
-      password: "password123",
+      password: user_password_test,
       first_name: "Other",
       family: families(:empty)
     )

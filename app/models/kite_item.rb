@@ -94,6 +94,19 @@ class KiteItem < ApplicationRecord
   scope :ordered, -> { order(created_at: :desc) }
   scope :needs_update, -> { where(status: :requires_update) }
 
+  # The provider settings page's generic Sync action calls #sync_later on
+  # every item of a declared family panel. Kite keeps its own scheduler, but
+  # this hook lets that action trigger the same portfolio job.
+  def sync_later
+    Kite::SyncPortfolioJob.perform_later(id)
+  end
+
+  # Kite does not write Sync rows for the item itself, so it is never already
+  # syncing in the sense the generic settings action checks.
+  def syncing?
+    false
+  end
+
   # Zerodha's token dies every morning, so a monthly resync is the practical
   # cadence. The panel warns once holdings are a month old instead of pretending
   # a daily login is required.

@@ -20,11 +20,16 @@ module IncomeStatement::ScopedTransactionsQuery
       "CASE WHEN #{t}.kind = 'investment_contribution' THEN '#{contribution}' WHEN #{t}.kind = 'loan_payment' THEN 'expense' WHEN ae.amount < 0 THEN 'income' ELSE 'expense' END"
     end
 
-    # Entry amount converted to the family currency at the day's exchange
-    # rate. Contribution/loan-payment outflows are flipped positive so they
-    # add to expense totals.
+    # Entry amount converted to the family currency (see ExchangeRate.rate_sql).
+    # Contribution/loan-payment outflows are flipped positive so they add to
+    # expense totals. NULL for a currency with no rate at all, so the entry is
+    # left out of a SUM rather than counted at 1. Totals wrap their SUM
+    # in COALESCE so a group with nothing convertible reads 0; the stats leave
+    # it NULL, so a period with nothing convertible is skipped by the median
+    # and average rather than counted as a period with no spending.
     def converted_amount_sql(t)
-      "CASE WHEN #{t}.kind IN ('investment_contribution', 'loan_payment') THEN ABS(ae.amount * COALESCE(er.rate, 1)) ELSE ae.amount * COALESCE(er.rate, 1) END"
+      rate = ExchangeRate.rate_sql(from: "ae.currency", to: ":target_currency", on: "ae.date")
+      "CASE WHEN #{t}.kind IN ('investment_contribution', 'loan_payment') THEN ABS(ae.amount * #{rate}) ELSE ae.amount * #{rate} END"
     end
 
     def entries_join_sql(t)
@@ -35,19 +40,11 @@ module IncomeStatement::ScopedTransactionsQuery
       "JOIN accounts a ON a.id = ae.account_id"
     end
 
-    # The nearest recorded rate, preferring one on or before the entry date and
-    # falling back to the next later rate (weekends, holidays and providers that
-    # publish only trading days have no exact-date row). This mirrors the
-    # balance-sheet series query, so a report total and the chart behind it use
-    # the same rate. A pair with no recorded rate at all still falls back to 1
-    # in converted_amount_sql; ExchangeRate::Importer backfills gaps with the
-    # last known rate, so that case means the pair was never synced.
+    # Conversion reads the rate through ExchangeRate.rate_sql, so queries no
+    # longer join exchange_rates. Kept empty for
+    # IncomeStatement::InvestmentContributionsTotal, which still interpolates it.
     def exchange_rates_join_sql
-      ExchangeRate.nearest_rate_join_sql(
-        on_date: "ae.date",
-        from_currency: "ae.currency",
-        to_currency: ":target_currency"
-      )
+      ""
     end
 
     # Investment activity rows that move money within a portfolio
@@ -65,8 +62,33 @@ module IncomeStatement::ScopedTransactionsQuery
       @budget_excluded_kinds_sql ||= Transaction::BUDGET_EXCLUDED_KINDS.map { |k| "'#{k}'" }.join(", ")
     end
 
+    # The same row eligibility serves the totals and their transaction drill-down.
+    def reportable_conditions_sql(t, filter_investment_activity: true)
+      <<~SQL
+        #{t}.kind NOT IN (#{budget_excluded_kinds_sql})
+        #{investment_activity_label_sql(t) if filter_investment_activity}
+        AND ae.excluded = false
+        AND a.family_id = :family_id
+        AND a.status IN ('draft', 'active')
+        AND a.exclude_from_reports = false
+        #{exclude_tax_advantaged_sql}
+        #{include_finance_accounts_sql}
+      SQL
+    end
+
     def pending_providers_sql(t = "t")
       Transaction.pending_providers_sql(t)
+    end
+
+    # Scheduled (future-dated) entries haven't happened yet, so "actual"
+    # reporting shouldn't count them -- see Entry#excluding_scheduled. Only
+    # needed by the queries here that build their own SQL directly against
+    # `transactions`/`entries` (FamilyStats, CategoryStats); Totals and
+    # DailyExpenseTotals instead select from a caller-supplied
+    # `transactions_scope`, which already carries this exclusion (see
+    # IncomeStatement#totals/#totals_for_period).
+    def excluding_scheduled_sql
+      "AND ae.date <= :today"
     end
 
     # Tax-advantaged accounts (401k, IRA, HSA, etc.) are retirement savings,
@@ -92,7 +114,7 @@ module IncomeStatement::ScopedTransactionsQuery
     # Bind params every income statement query needs; classes merge their
     # extras (date range, interval, account ids) on top.
     def base_sql_params(extra = {})
-      { target_currency: @family.currency, family_id: @family.id }.merge(extra).tap do |params|
+      { target_currency: @family.currency, family_id: @family.id, today: Date.current }.merge(extra).tap do |params|
         ids = @family.tax_advantaged_account_ids
         params[:tax_advantaged_account_ids] = ids if ids.present?
       end

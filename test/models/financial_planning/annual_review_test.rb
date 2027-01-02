@@ -39,7 +39,7 @@ class FinancialPlanning::AnnualReviewTest < ActiveSupport::TestCase
     user = User.create!(
       family: family,
       email: "annual-review-#{SecureRandom.hex(4)}@example.com",
-      password: "password123",
+      password: user_password_test,
       role: :admin
     )
     account = family.accounts.create!(
@@ -78,11 +78,11 @@ class FinancialPlanning::AnnualReviewTest < ActiveSupport::TestCase
     family = Family.create!(name: "Review Privacy", currency: "USD", locale: "en", country: "US", timezone: "UTC")
     user = family.users.create!(
       email: "review-viewer-#{SecureRandom.hex(4)}@example.com",
-      password: "password123", role: :admin
+      password: user_password_test, role: :admin
     )
     other = family.users.create!(
       email: "review-other-#{SecureRandom.hex(4)}@example.com",
-      password: "password123"
+      password: user_password_test
     )
     visible_account = family.accounts.create!(
       owner: user, accountable: Depository.new,

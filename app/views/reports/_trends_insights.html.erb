@@ -1,10 +1,20 @@
-<%# locals: (trends_data:, start_date:, end_date:) %>
+<%# locals: (trends_data:, period_type: nil, start_date: nil, end_date: nil, trend_granularity: nil, category_trend: nil, category_options: nil, selected_category_values: nil, selected_category_count: nil) %>
 <% if trends_data.nil? %>
   <%= turbo_frame_tag "reports_section_trends_insights",
-        src: reports_path(period_type: @period_type, start_date: start_date, end_date: end_date, section: "trends_insights"),
+        src: reports_path(period_type: @period_type, start_date: @start_date, end_date: @end_date, section: "trends_insights"),
         loading: Current.user.reports_section_collapsed?("trends_insights") ? "lazy" : nil do %>
     <div class="h-40 rounded-lg bg-container-inset animate-pulse" aria-hidden="true"></div>
   <% end %>
 <% else %>
-  <%= render partial: "reports/trends_insights_content", locals: { trends_data: trends_data } %>
+  <%= render partial: "reports/trends_insights_content", locals: {
+        trends_data: trends_data,
+        period_type: period_type,
+        start_date: start_date,
+        end_date: end_date,
+        trend_granularity: trend_granularity,
+        category_trend: category_trend,
+        category_options: category_options,
+        selected_category_values: selected_category_values,
+        selected_category_count: selected_category_count
+      } %>
 <% end %>

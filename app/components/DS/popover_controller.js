@@ -2,10 +2,12 @@ import {
   autoUpdate,
   computePosition,
   flip,
+  limitShift,
   offset,
   shift,
 } from "@floating-ui/dom";
 import { Controller } from "@hotwired/stimulus";
+import { floatingStrategy } from "utils/floating_strategy";
 
 /**
  * Positioned panel for mixed content (forms, pickers, account menus).
@@ -29,6 +31,7 @@ export default class extends Controller {
   connect() {
     this.boundUpdate = this.update.bind(this);
     this.addEventListeners();
+    // A copy Turbo cached while open comes back visible without toggle() running.
     // Do not start autoUpdate while closed. The transactions list mounts a
     // popover (category, tags, actions) on every row, sometimes hundreds on a
     // page; each autoUpdate installs scroll and resize observers, so a closed
@@ -92,9 +95,12 @@ export default class extends Controller {
     this.contentTarget.classList.toggle("hidden", !nextShow);
     this.buttonTarget.setAttribute("aria-expanded", nextShow.toString());
     if (nextShow) {
-      this.startAutoUpdate();
       this.mountFrame();
+      // Resolve the positioning mode once, as the panel opens. The layout
+      // around the trigger is stable for the life of the open panel.
+      this.positionStrategy = floatingStrategy(this.element);
       this.update();
+      this.startAutoUpdate();
       this.focusFirstElement();
     } else {
       this.stopAutoUpdate();
@@ -162,22 +168,37 @@ export default class extends Controller {
 
     const isSmallScreen = !window.matchMedia("(min-width: 768px)").matches;
     const useMobileFullwidth = isSmallScreen && this.mobileFullwidthValue;
+    const strategy = this.positionStrategy || floatingStrategy(this.element);
+    // Commit the positioning mode before measuring so Floating UI resolves
+    // the offset parent under the same mode the coordinates are applied in.
+    this.contentTarget.style.position = strategy;
 
     computePosition(this.buttonTarget, this.contentTarget, {
       placement: useMobileFullwidth ? "bottom" : this.placementValue,
-      middleware: [offset(this.offsetValue), flip({ padding: 5 }), shift({ padding: 5 })],
-      strategy: "fixed",
+      middleware: [
+        offset(this.offsetValue),
+        flip({ padding: 5 }),
+        // A panel that fits neither above nor below slides over its trigger
+        // rather than off the screen. The limiter keeps it touching the
+        // trigger, so it still scrolls away with it.
+        shift({
+          padding: 5,
+          crossAxis: true,
+          limiter: limitShift({ mainAxis: false }),
+        }),
+      ],
+      strategy,
     }).then(({ x, y }) => {
       if (useMobileFullwidth) {
         Object.assign(this.contentTarget.style, {
-          position: "fixed",
+          position: strategy,
           left: "0px",
           width: "100vw",
           top: `${y}px`,
         });
       } else {
         Object.assign(this.contentTarget.style, {
-          position: "fixed",
+          position: strategy,
           left: `${x}px`,
           top: `${y}px`,
           width: "",

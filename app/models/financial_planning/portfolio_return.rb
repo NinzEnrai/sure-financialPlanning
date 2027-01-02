@@ -78,11 +78,14 @@ class FinancialPlanning::PortfolioReturn
   end
 
   def contributions_money
-    totals.contributions
+    # This card follows trade flows (its XIRR basis is :trades), so "money
+    # in" is buys. Upstream's Totals now keeps external deposits in
+    # #contributions and the buys in #buys; the latter is this card's figure.
+    totals.buys
   end
 
   def withdrawals_money
-    totals.withdrawals
+    totals.sells
   end
 
   def income_money

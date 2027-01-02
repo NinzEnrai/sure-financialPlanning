@@ -9,17 +9,22 @@ class AccountImport < Import
           raise OpeningBalanceError, "Unknown account type '#{row.entity_type}'"
         end
 
-        accountable_class = mapping.value.constantize
+        # The mapping value is user-supplied, so resolve it through the
+        # Accountable allow-list rather than constantize (CWE-470).
+        accountable_class = Accountable.from_type(mapping.value)
+        raise ArgumentError, "Unsupported account type: #{mapping.value.inspect}" unless accountable_class
 
         account = family.accounts.build(
           name: row.name,
           balance: row.amount.to_d,
           currency: row.currency,
           accountable: accountable_class.new,
-          import: self
+          import: self,
+          owner: publisher
         )
 
         account.save!
+        account.auto_share_with_family! if family.share_all_by_default?
 
         manager = Account::OpeningBalanceManager.new(account)
 

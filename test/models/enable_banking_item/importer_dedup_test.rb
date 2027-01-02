@@ -17,171 +17,331 @@ class EnableBankingItem::ImporterDedupTest < ActiveSupport::TestCase
     @importer = EnableBankingItem::Importer.new(@enable_banking_item, enable_banking_provider: mock_provider)
   end
 
-  build_transaction = lambda do |entry_reference, **overrides|
-    {
-      entry_reference: entry_reference,
-      booking_date: "2026-02-07",
-      transaction_amount: { amount: "11.65", currency: "EUR" },
-      creditor: { name: "Spar" },
-      status: "BOOK"
-    }.merge(overrides)
+  test "keeps booked transactions that differ only in entry_reference" do
+    transactions = [
+      {
+        entry_reference: "ref_aaa",
+        transaction_id: nil,
+        booking_date: "2026-02-07",
+        transaction_amount: { amount: "11.65", currency: "EUR" },
+        creditor: { name: "Spar Dankt 3418" },
+        credit_debit_indicator: "DBIT",
+        status: "BOOK"
+      },
+      {
+        entry_reference: "ref_bbb",
+        transaction_id: nil,
+        booking_date: "2026-02-07",
+        transaction_amount: { amount: "11.65", currency: "EUR" },
+        creditor: { name: "Spar Dankt 3418" },
+        credit_debit_indicator: "DBIT",
+        status: "BOOK"
+      }
+    ]
+
+    result = @importer.send(:deduplicate_api_transactions, transactions)
+
+    assert_equal %w[ref_aaa ref_bbb], result.map { |tx| tx[:entry_reference] }
   end
 
-  dedup_cases = [
-    {
-      name: "removes content-level duplicates with different entry_reference IDs",
-      transactions: [
-        build_transaction.call("ref_aaa", transaction_id: nil,
-          creditor: { name: "Spar Dankt 3418" }, credit_debit_indicator: "DBIT"),
-        build_transaction.call("ref_bbb", transaction_id: nil,
-          creditor: { name: "Spar Dankt 3418" }, credit_debit_indicator: "DBIT")
-      ],
-      expected: 1,
-      first: "ref_aaa"
-    },
-    {
-      name: "keeps transactions with different amounts",
-      transactions: [
-        build_transaction.call("ref_1", transaction_amount: { amount: "11.65", currency: "EUR" }),
-        build_transaction.call("ref_2", transaction_amount: { amount: "23.30", currency: "EUR" })
-      ],
-      expected: 2
-    },
-    {
-      name: "keeps transactions with different dates",
-      transactions: [
-        build_transaction.call("ref_1", booking_date: "2026-02-07"),
-        build_transaction.call("ref_2", booking_date: "2026-02-08")
-      ],
-      expected: 2
-    },
-    {
-      name: "keeps transactions with different creditors",
-      transactions: [
-        build_transaction.call("ref_1", creditor: { name: "Spar" }),
-        build_transaction.call("ref_2", creditor: { name: "Lidl" })
-      ],
-      expected: 2
-    },
-    {
-      name: "removes multiple duplicates from same response",
-      transactions: [
-        build_transaction.call("ref_1", transaction_amount: { amount: "3.00", currency: "EUR" },
-          creditor: { name: "Bakery" }),
-        build_transaction.call("ref_2", transaction_amount: { amount: "3.00", currency: "EUR" },
-          creditor: { name: "Bakery" }),
-        build_transaction.call("ref_3", transaction_amount: { amount: "3.00", currency: "EUR" },
-          creditor: { name: "Bakery" })
-      ],
-      expected: 1,
-      first: "ref_1"
-    },
-    {
-      name: "handles string keys in transaction data",
-      transactions: [
-        {
-          "entry_reference" => "ref_aaa",
-          "booking_date" => "2026-02-07",
-          "transaction_amount" => { "amount" => "11.65", "currency" => "EUR" },
-          "creditor" => { "name" => "Spar" },
-          "status" => "BOOK"
-        },
-        {
-          "entry_reference" => "ref_bbb",
-          "booking_date" => "2026-02-07",
-          "transaction_amount" => { "amount" => "11.65", "currency" => "EUR" },
-          "creditor" => { "name" => "Spar" },
-          "status" => "BOOK"
-        }
-      ],
-      expected: 1
-    },
-    {
-      name: "differentiates by remittance_information",
-      transactions: [
-        build_transaction.call("ref_1", transaction_amount: { amount: "100.00", currency: "EUR" },
-          creditor: { name: "Landlord" }, remittance_information: [ "Rent January" ]),
-        build_transaction.call("ref_2", transaction_amount: { amount: "100.00", currency: "EUR" },
-          creditor: { name: "Landlord" }, remittance_information: [ "Rent February" ])
-      ],
-      expected: 2
-    },
-    {
-      name: "handles nil values in remittance_information array",
-      transactions: [
-        build_transaction.call("ref_aaa", remittance_information: [ nil, "Payment ref 123", nil ]),
-        build_transaction.call("ref_bbb", remittance_information: [ "Payment ref 123", nil ])
-      ],
-      expected: 1,
-      first: "ref_aaa"
-    },
-    {
-      name: "preserves distinct transactions with same content but different transaction_ids",
-      transactions: [
-        build_transaction.call("ref_1", transaction_id: "txn_001", booking_date: "2026-02-09",
-          transaction_amount: { amount: "1.50", currency: "EUR" }, creditor: { name: "Waschsalon" }),
-        build_transaction.call("ref_2", transaction_id: "txn_002", booking_date: "2026-02-09",
-          transaction_amount: { amount: "1.50", currency: "EUR" }, creditor: { name: "Waschsalon" })
-      ],
-      expected: 2
-    },
-    {
-      name: "deduplicates same transaction_id even with different entry_references",
-      transactions: [
-        build_transaction.call("ref_aaa", transaction_id: "txn_same", booking_date: "2026-02-09",
-          transaction_amount: { amount: "25.00", currency: "EUR" }, creditor: { name: "Amazon" }),
-        build_transaction.call("ref_bbb", transaction_id: "txn_same", booking_date: "2026-02-09",
-          transaction_amount: { amount: "25.00", currency: "EUR" }, creditor: { name: "Amazon" })
-      ],
-      expected: 1,
-      first: "ref_aaa"
-    },
-    {
-      name: "preserves transactions with same non-unique transaction_id but different content",
-      transactions: [
-        # Per Enable Banking API docs, transaction_id is not guaranteed to be unique.
-        # Two transactions sharing a transaction_id but differing in content must both be kept.
-        build_transaction.call("ref_1", transaction_id: "shared_tid", booking_date: "2026-02-09",
-          transaction_amount: { amount: "25.00", currency: "EUR" }, creditor: { name: "Amazon" }),
-        build_transaction.call("ref_2", transaction_id: "shared_tid", booking_date: "2026-02-09",
-          transaction_amount: { amount: "42.00", currency: "EUR" }, creditor: { name: "Amazon" })
-      ],
-      expected: 2
-    },
-    {
-      name: "deduplicates using value_date when booking_date is absent",
-      transactions: [
-        build_transaction.call("ref_1", transaction_id: nil,
-          value_date: "2026-02-10", transaction_amount: { amount: "1.50", currency: "EUR" },
-          creditor: { name: "Waschsalon" }).except(:booking_date),
-        build_transaction.call("ref_2", transaction_id: nil,
-          value_date: "2026-02-10", transaction_amount: { amount: "1.50", currency: "EUR" },
-          creditor: { name: "Waschsalon" }).except(:booking_date)
-      ],
-      expected: 1,
-      first: "ref_1"
-    },
-    {
-      name: "keeps payment and same-day refund with same amount as separate transactions",
-      transactions: [
-        build_transaction.call("ref_payment", transaction_id: nil, booking_date: "2026-02-09",
-          transaction_amount: { amount: "25.00", currency: "EUR" }, creditor: { name: "Amazon" },
-          credit_debit_indicator: "DBIT"),
-        build_transaction.call("ref_refund", transaction_id: nil, booking_date: "2026-02-09",
-          transaction_amount: { amount: "25.00", currency: "EUR" }, creditor: { name: "Amazon" },
-          credit_debit_indicator: "CRDT")
-      ],
-      expected: 2
+  test "keeps transactions with different amounts" do
+    transactions = [
+      {
+        entry_reference: "ref_1",
+        booking_date: "2026-02-07",
+        transaction_amount: { amount: "11.65", currency: "EUR" },
+        creditor: { name: "Spar" },
+        status: "BOOK"
+      },
+      {
+        entry_reference: "ref_2",
+        booking_date: "2026-02-07",
+        transaction_amount: { amount: "23.30", currency: "EUR" },
+        creditor: { name: "Spar" },
+        status: "BOOK"
+      }
+    ]
+
+    result = @importer.send(:deduplicate_api_transactions, transactions)
+
+    assert_equal 2, result.count
+  end
+
+  test "keeps transactions with different dates" do
+    transactions = [
+      {
+        entry_reference: "ref_1",
+        booking_date: "2026-02-07",
+        transaction_amount: { amount: "11.65", currency: "EUR" },
+        creditor: { name: "Spar" },
+        status: "BOOK"
+      },
+      {
+        entry_reference: "ref_2",
+        booking_date: "2026-02-08",
+        transaction_amount: { amount: "11.65", currency: "EUR" },
+        creditor: { name: "Spar" },
+        status: "BOOK"
+      }
+    ]
+
+    result = @importer.send(:deduplicate_api_transactions, transactions)
+
+    assert_equal 2, result.count
+  end
+
+  test "keeps transactions with different creditors" do
+    transactions = [
+      {
+        entry_reference: "ref_1",
+        booking_date: "2026-02-07",
+        transaction_amount: { amount: "11.65", currency: "EUR" },
+        creditor: { name: "Spar" },
+        status: "BOOK"
+      },
+      {
+        entry_reference: "ref_2",
+        booking_date: "2026-02-07",
+        transaction_amount: { amount: "11.65", currency: "EUR" },
+        creditor: { name: "Lidl" },
+        status: "BOOK"
+      }
+    ]
+
+    result = @importer.send(:deduplicate_api_transactions, transactions)
+
+    assert_equal 2, result.count
+  end
+
+  test "removes multiple duplicates from same response" do
+    base = {
+      booking_date: "2026-02-07",
+      transaction_amount: { amount: "3.00", currency: "EUR" },
+      creditor: { name: "Bakery" },
+      status: "BOOK"
     }
-  ]
 
-  dedup_cases.each do |dedup_case|
-    test dedup_case[:name] do
-      result = @importer.send(:deduplicate_api_transactions, dedup_case[:transactions])
+    transactions = [
+      base.merge(entry_reference: "ref_1"),
+      base.merge(entry_reference: "ref_1"),
+      base.merge(entry_reference: nil)
+    ]
 
-      assert_equal dedup_case[:expected], result.count
-      assert_equal dedup_case[:first], result.first[:entry_reference] if dedup_case[:first]
-    end
+    result = @importer.send(:deduplicate_api_transactions, transactions)
+
+    assert_equal 1, result.count
+    assert_equal "ref_1", result.first[:entry_reference]
+  end
+
+  test "handles string keys in transaction data" do
+    transactions = [
+      {
+        "entry_reference" => "ref_aaa",
+        "booking_date" => "2026-02-07",
+        "transaction_amount" => { "amount" => "11.65", "currency" => "EUR" },
+        "creditor" => { "name" => "Spar" },
+        "status" => "BOOK"
+      },
+      {
+        "entry_reference" => "ref_aaa",
+        "booking_date" => "2026-02-07",
+        "transaction_amount" => { "amount" => "11.65", "currency" => "EUR" },
+        "creditor" => { "name" => "Spar" },
+        "status" => "BOOK"
+      },
+      {
+        "entry_reference" => "ref_bbb",
+        "booking_date" => "2026-02-07",
+        "transaction_amount" => { "amount" => "11.65", "currency" => "EUR" },
+        "creditor" => { "name" => "Spar" },
+        "status" => "BOOK"
+      }
+    ]
+
+    result = @importer.send(:deduplicate_api_transactions, transactions)
+
+    assert_equal %w[ref_aaa ref_bbb], result.map { |tx| tx["entry_reference"] }
+  end
+
+  test "differentiates by remittance_information" do
+    transactions = [
+      {
+        entry_reference: "ref_1",
+        booking_date: "2026-02-07",
+        transaction_amount: { amount: "100.00", currency: "EUR" },
+        creditor: { name: "Landlord" },
+        remittance_information: [ "Rent January" ],
+        status: "BOOK"
+      },
+      {
+        entry_reference: "ref_2",
+        booking_date: "2026-02-07",
+        transaction_amount: { amount: "100.00", currency: "EUR" },
+        creditor: { name: "Landlord" },
+        remittance_information: [ "Rent February" ],
+        status: "BOOK"
+      }
+    ]
+
+    result = @importer.send(:deduplicate_api_transactions, transactions)
+
+    assert_equal 2, result.count
+  end
+
+  test "handles nil values in remittance_information array" do
+    transactions = [
+      {
+        entry_reference: "ref_aaa",
+        booking_date: "2026-02-07",
+        transaction_amount: { amount: "11.65", currency: "EUR" },
+        creditor: { name: "Spar" },
+        remittance_information: [ nil, "Payment ref 123", nil ],
+        status: "BOOK"
+      },
+      {
+        entry_reference: "ref_aaa",
+        booking_date: "2026-02-07",
+        transaction_amount: { amount: "11.65", currency: "EUR" },
+        creditor: { name: "Spar" },
+        remittance_information: [ "Payment ref 123", nil ],
+        status: "BOOK"
+      }
+    ]
+
+    result = @importer.send(:deduplicate_api_transactions, transactions)
+
+    assert_equal 1, result.count
+    assert_equal "ref_aaa", result.first[:entry_reference]
+  end
+
+  test "preserves distinct transactions with same content but different transaction_ids" do
+    transactions = [
+      {
+        entry_reference: "ref_1",
+        transaction_id: "txn_001",
+        booking_date: "2026-02-09",
+        transaction_amount: { amount: "1.50", currency: "EUR" },
+        creditor: { name: "Waschsalon" },
+        status: "BOOK"
+      },
+      {
+        entry_reference: "ref_2",
+        transaction_id: "txn_002",
+        booking_date: "2026-02-09",
+        transaction_amount: { amount: "1.50", currency: "EUR" },
+        creditor: { name: "Waschsalon" },
+        status: "BOOK"
+      }
+    ]
+
+    result = @importer.send(:deduplicate_api_transactions, transactions)
+
+    assert_equal 2, result.count
+  end
+
+  test "keeps booked rows sharing a transaction_id that differ only in entry_reference" do
+    transactions = [
+      {
+        entry_reference: "ref_aaa",
+        transaction_id: "txn_same",
+        booking_date: "2026-02-09",
+        transaction_amount: { amount: "25.00", currency: "EUR" },
+        creditor: { name: "Amazon" },
+        status: "BOOK"
+      },
+      {
+        entry_reference: "ref_bbb",
+        transaction_id: "txn_same",
+        booking_date: "2026-02-09",
+        transaction_amount: { amount: "25.00", currency: "EUR" },
+        creditor: { name: "Amazon" },
+        status: "BOOK"
+      }
+    ]
+
+    result = @importer.send(:deduplicate_api_transactions, transactions)
+
+    assert_equal %w[ref_aaa ref_bbb], result.map { |tx| tx[:entry_reference] }
+  end
+
+  test "preserves transactions with same non-unique transaction_id but different content" do
+    # Per Enable Banking API docs, transaction_id is not guaranteed to be unique.
+    # Two transactions sharing a transaction_id but differing in content must both be kept.
+    transactions = [
+      {
+        entry_reference: "ref_1",
+        transaction_id: "shared_tid",
+        booking_date: "2026-02-09",
+        transaction_amount: { amount: "25.00", currency: "EUR" },
+        creditor: { name: "Amazon" },
+        status: "BOOK"
+      },
+      {
+        entry_reference: "ref_2",
+        transaction_id: "shared_tid",
+        booking_date: "2026-02-09",
+        transaction_amount: { amount: "42.00", currency: "EUR" },
+        creditor: { name: "Amazon" },
+        status: "BOOK"
+      }
+    ]
+
+    result = @importer.send(:deduplicate_api_transactions, transactions)
+
+    assert_equal 2, result.count
+  end
+
+  test "deduplicates using value_date when booking_date is absent" do
+    transactions = [
+      {
+        entry_reference: "ref_1",
+        transaction_id: nil,
+        value_date: "2026-02-10",
+        transaction_amount: { amount: "1.50", currency: "EUR" },
+        creditor: { name: "Waschsalon" },
+        status: "BOOK"
+      },
+      {
+        entry_reference: "ref_1",
+        transaction_id: nil,
+        value_date: "2026-02-10",
+        transaction_amount: { amount: "1.50", currency: "EUR" },
+        creditor: { name: "Waschsalon" },
+        status: "BOOK"
+      }
+    ]
+
+    result = @importer.send(:deduplicate_api_transactions, transactions)
+
+    assert_equal 1, result.count
+    assert_equal "ref_1", result.first[:entry_reference]
+  end
+
+  test "keeps payment and same-day refund with same amount as separate transactions" do
+    transactions = [
+      {
+        entry_reference: "ref_payment",
+        transaction_id: nil,
+        booking_date: "2026-02-09",
+        transaction_amount: { amount: "25.00", currency: "EUR" },
+        creditor: { name: "Amazon" },
+        credit_debit_indicator: "DBIT",
+        status: "BOOK"
+      },
+      {
+        entry_reference: "ref_refund",
+        transaction_id: nil,
+        booking_date: "2026-02-09",
+        transaction_amount: { amount: "25.00", currency: "EUR" },
+        creditor: { name: "Amazon" },
+        credit_debit_indicator: "CRDT",
+        status: "BOOK"
+      }
+    ]
+
+    result = @importer.send(:deduplicate_api_transactions, transactions)
+
+    assert_equal 2, result.count
   end
 
   test "returns empty array for empty input" do

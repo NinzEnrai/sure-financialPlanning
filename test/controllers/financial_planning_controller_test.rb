@@ -193,7 +193,7 @@ class FinancialPlanningControllerTest < ActionDispatch::IntegrationTest
   test "rejects tax inputs for somebody outside the family" do
     outsider = families(:empty).users.create!(
       email: "outsider-#{SecureRandom.hex(3)}@example.com",
-      password: "password123",
+      password: user_password_test,
       first_name: "Outsider",
       family: families(:empty)
     )
@@ -234,8 +234,9 @@ class FinancialPlanningControllerTest < ActionDispatch::IntegrationTest
     family = families(:empty)
     user = family.users.create!(
       email: "empty-#{SecureRandom.hex(4)}@example.com",
-      password: "password123",
-      first_name: "Empty"
+      password: user_password_test,
+      first_name: "Empty",
+      onboarded_at: Time.current
     )
     user.update!(preferences: (user.preferences || {}).merge("preview_features_enabled" => true))
     sign_in user
@@ -555,7 +556,7 @@ class FinancialPlanningControllerTest < ActionDispatch::IntegrationTest
     end
 
   test "resetting a bucket drops the override and restores the default" do
-      category = categories(:one)
+      category = categories(:food_and_drink)
       setting = @family.planning_setting
       default_bucket = PlanningSetting::DEFAULT_BUCKETS[category.default_i18n_key]
 

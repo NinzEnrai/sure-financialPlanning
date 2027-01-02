@@ -4,7 +4,7 @@
     ERB dependency tracker mis-parses as a bogus "Ds/D" template dependency
     and then logs "Couldn't find template for digesting: Ds/D" on every cache
     miss. The cache key is already manually versioned via
-    account_sidebar_tabs_cache_key ("account_sidebar_tabs_v7",
+    account_sidebar_tabs_cache_key ("account_sidebar_tabs_v14",
     invalidate_on_data_updates: true), so we opt out of automatic template
     digesting. Bump that version suffix when changing this template or its
     sidebar dependencies. %>
@@ -13,8 +13,12 @@
 <% balance_sheet = family.balance_sheet %>
 <% asset_groups = balance_sheet.assets.account_groups %>
 <% liability_groups = balance_sheet.liabilities.account_groups %>
-<% asset_bodies = asset_groups.map { |group| [ group, capture { render "accounts/accountable_group", account_group: group, mobile: mobile, sortable: sortable, body_only: true } ] } %>
-<% liability_bodies = liability_groups.map { |group| [ group, capture { render "accounts/accountable_group", account_group: group, mobile: mobile, sortable: sortable, body_only: true } ] } %>
+<%# Each group body is rendered once and reused across panels. The copy id is
+    a placeholder substituted per panel so the permanent wrapper ids inside the
+    body stay unique to the panel they are rendered in. %>
+<% sidebar_copy_placeholder = "__sidebar_copy__" %>
+<% asset_bodies = asset_groups.map { |group| [ group, capture { render "accounts/accountable_group", account_group: group, mobile: mobile, sortable: sortable, body_only: true, copy: sidebar_copy_placeholder } ] } %>
+<% liability_bodies = liability_groups.map { |group| [ group, capture { render "accounts/accountable_group", account_group: group, mobile: mobile, sortable: sortable, body_only: true, copy: sidebar_copy_placeholder } ] } %>
 <%= tag.div id: "account-sidebar-tabs",
       data: sortable ? {
         controller: "account-sort-mode",
@@ -63,7 +67,7 @@
         <div>
           <% asset_bodies.each do |group, body| %>
             <div id="<%= group.dom_id(mobile: mobile) %>" data-group-key="<%= group.key %>">
-              <%= body %>
+              <%= raw body.gsub(sidebar_copy_placeholder, group.dom_id(mobile: mobile)) %>
             </div>
           <% end %>
         </div>
@@ -97,7 +101,7 @@
         <div>
           <% liability_bodies.each do |group, body| %>
             <div id="<%= group.dom_id(mobile: mobile) %>" data-group-key="<%= group.key %>">
-              <%= body %>
+              <%= raw body.gsub(sidebar_copy_placeholder, group.dom_id(mobile: mobile)) %>
             </div>
           <% end %>
         </div>
@@ -131,7 +135,7 @@
         <div>
           <% (asset_bodies + liability_bodies).each do |group, body| %>
             <div id="<%= group.dom_id(tab: :all, mobile: mobile) %>" data-group-key="<%= group.key %>">
-              <%= body %>
+              <%= raw body.gsub(sidebar_copy_placeholder, group.dom_id(tab: :all, mobile: mobile)) %>
             </div>
           <% end %>
         </div>
@@ -139,6 +143,9 @@
     <% end %>
   <% end %>
 <% end %>
+<% end %>
+<%# Outside the cache block: the nonce is per session, so a cached script
+    would carry another session's nonce and the CSP would block it. %>
 <script nonce="<%= content_security_policy_nonce %>">
   // Expand/Collapse all for the account sidebar. Event-delegated on document
   // so it works for both the desktop and mobile sidebar instances and survives
@@ -203,4 +210,3 @@
     });
   })();
 </script>
-<% end %>

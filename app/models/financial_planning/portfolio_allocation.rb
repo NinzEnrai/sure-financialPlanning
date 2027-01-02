@@ -28,7 +28,10 @@ class FinancialPlanning::PortfolioAllocation
   end
 
   def allocation
-    @allocation ||= investment_statement.allocation
+    # Upstream appends the account's cash as a security-less row to
+    # InvestmentStatement#allocation. The advisory card treats cash as the
+    # residual against portfolio_value instead, so keep only real positions.
+    @allocation ||= investment_statement.allocation.select { |row| row.security.present? }
   end
 
   def empty?

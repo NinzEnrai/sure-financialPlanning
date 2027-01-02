@@ -1,7 +1,11 @@
 class BalanceSheet::NetWorthSeriesBuilder
-  def initialize(family, user: nil)
+  # `accounts:` (an Account relation) narrows the series to a subset of what
+  # the user (or, without one, the family) would otherwise get, e.g. the
+  # insights feed's accounts every member may see.
+  def initialize(family, user: nil, accounts: nil)
     @family = family
     @user = user
+    @accounts = accounts
   end
 
   # First date in the period with a recorded balance snapshot. The series is
@@ -29,10 +33,14 @@ class BalanceSheet::NetWorthSeriesBuilder
   end
 
   private
-    attr_reader :family, :user
+    attr_reader :family, :user, :accounts
 
     def historical_accounts
-      @historical_accounts ||= historical_account_scope.relation.to_a
+      @historical_accounts ||= begin
+        scope = historical_account_scope.relation
+        scope = scope.where(id: accounts.select(:id)) if accounts
+        scope.to_a
+      end
     end
 
     def historical_account_ids
@@ -40,12 +48,7 @@ class BalanceSheet::NetWorthSeriesBuilder
     end
 
     def disabled_account_active_until_dates
-      @disabled_account_active_until_dates ||= historical_accounts.each_with_object({}) do |account, dates|
-        next unless account.disabled?
-
-        disabled_on = (account.disabled_at || account.updated_at).to_date
-        dates[account.id] = disabled_on - 1.day
-      end
+      @disabled_account_active_until_dates ||= BalanceSheet::HistoricalAccountScope.active_until_dates(historical_accounts)
     end
 
     def historical_account_scope
@@ -56,8 +59,12 @@ class BalanceSheet::NetWorthSeriesBuilder
       shares_version = user ? AccountShare.where(user: user).maximum(:updated_at)&.to_i : nil
       key = [
         "balance_sheet_net_worth_series_historical",
+        ExchangeRate::CONVERSION_CACHE_VERSION,
+        # A rate stored later can bring back an account the series left out.
+        ExchangeRate.updated_at_version,
         user&.id,
         shares_version,
+        accounts_digest,
         period.start_date,
         period.end_date
       ].compact.join("_")
@@ -66,5 +73,13 @@ class BalanceSheet::NetWorthSeriesBuilder
         key,
         invalidate_on_data_updates: true
       )
+    end
+
+    # A narrowed series must not share a cache entry with the full one, and a
+    # share granted or revoked changes the set, so the key carries the ids.
+    def accounts_digest
+      return nil unless accounts
+
+      Digest::MD5.hexdigest(historical_account_ids.sort.join(","))
     end
 end

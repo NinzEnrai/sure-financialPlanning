@@ -1,20 +1,21 @@
 class Import::MappingsController < ApplicationController
+  include ViewableImports
   include ImportGuestGuardable
 
   before_action :set_import
   before_action :require_import_editable!
 
   def update
-    mapping = @import.mappings.find(params[:id])
+    @mapping = @import.mappings.find(params[:id])
 
-    unless allowed_mapping_params?(mapping)
+    unless allowed_mapping_params?(@mapping)
       redirect_back_or_to import_confirm_path(@import), alert: "Invalid mapping update."
       return
     end
 
-    mapping.update! \
-      create_when_empty: create_when_empty(mapping),
-      mappable: mappable(mapping),
+    @mapping.update! \
+      create_when_empty: create_when_empty,
+      mappable: mappable,
       value: mapping_params[:value]
 
     redirect_back_or_to import_confirm_path(@import)
@@ -22,11 +23,11 @@ class Import::MappingsController < ApplicationController
 
   private
     def mapping_params
-      params.require(:import_mapping).permit(:type, :key, :mappable_id, :mappable_type, :value)
+      params.require(:import_mapping).permit(:key, :mappable_id, :value)
     end
 
     def set_import
-      @import = Current.family.imports.find(params[:import_id])
+      @import = viewable_imports.find(params[:import_id])
     end
 
     # The submitted type fields are only checked against what the persisted
@@ -34,25 +35,34 @@ class Import::MappingsController < ApplicationController
     # request, so a tampered payload cannot target another model or raise
     # NameError from constantize.
     def allowed_mapping_params?(mapping)
-      submitted_type = mapping_params[:type].presence
+      submitted = params[:import_mapping]
+      return true unless submitted.respond_to?(:[])
+
+      submitted_type = submitted[:type].presence
       return false if submitted_type.present? && submitted_type != mapping.class.name
 
-      submitted_mappable_type = mapping_params[:mappable_type].presence
+      submitted_mappable_type = submitted[:mappable_type].presence
       expected_mappable_type = mapping.mappable_class&.name
       return false if submitted_mappable_type.present? && submitted_mappable_type != expected_mappable_type
 
       true
     end
 
-    def mappable(mapping)
-      mappable_class = mapping.mappable_class
-      return nil unless mappable_class
-      return nil if create_when_empty(mapping)
+    # The mapping row already declares what it maps to, so neither the target
+    # class nor the mapping class comes from request params any more. Both used
+    # to reach `constantize`, which resolves any constant in the application
+    # and then had class methods and constants looked up on it (CWE-470).
+    def mappable
+      target_class = @mapping.mappable_class
+      return nil unless target_class
 
-      @mappable ||= mappable_class.find_by(id: mapping_params[:mappable_id], family: Current.family)
+      targets = target_class.where(family: Current.family)
+      targets = targets.writable_by(Current.user) if target_class == Account
+
+      @mappable ||= targets.find_by(id: mapping_params[:mappable_id])
     end
 
-    def create_when_empty(mapping)
-      mapping_params[:mappable_id] == mapping.class::CREATE_NEW_KEY
+    def create_when_empty
+      mapping_params[:mappable_id] == Import::Mapping::CREATE_NEW_KEY
     end
 end
