@@ -1,24 +1,24 @@
 # Codebase review and performance baseline
 
-Measured in the current checkout on 2027-01-02. These are working-tree numbers,
-not an external audit.
+Measured in the sync worktree on 2027-01-02 after the upstream merge. These are
+working-tree numbers, not an external audit.
 
 ## Lines of code
 
 | Area | Lines |
 | --- | ---: |
-| Application Ruby | 207,860 |
-| ERB templates | 51,757 |
-| Application JavaScript | 20,395 |
-| Application CSS | 1,648 |
-| `lib/` Ruby | 2,030 |
-| `config/` Ruby | 3,939 |
-| **Production source total** | **287,629** |
-| Test Ruby | 263,014 |
-| **Repository total (source + tests)** | **550,643** |
+| Application Ruby | 266,650 |
+| ERB templates | 56,241 |
+| Application JavaScript | 25,145 |
+| Application CSS | 1,663 |
+| `lib/` Ruby | 3,005 |
+| `config/` Ruby | 4,513 |
+| **Production source total** | **357,217** |
+| Test Ruby | 456,965 |
+| **Repository total (source + tests)** | **814,182** |
 
-File counts: **2,772 Ruby files** across app, lib, config and test, **870 ERB
-templates**, **157 JavaScript files**, **498 migrations** and **1,207 test
+File counts: **3,669 Ruby files** across app, lib, config and test, **1,040 ERB
+templates**, **181 JavaScript files**, **589 migrations** and **1,746 test
 files** plus test support helpers.
 
 These counts include generated provider clients and historical migrations, so
@@ -28,28 +28,40 @@ they overstate the amount of hand-maintained product code.
 
 | Lines | File |
 | ---: | --- |
-| 1,866 | `app/models/provider/trade_republic_client.rb` |
-| 1,759 | `app/models/family/data_importer.rb` |
-| 1,603 | `app/models/demo/generator.rb` |
-| 1,600 | `app/models/goal.rb` |
-| 1,454 | `app/models/simplefin_item/importer.rb` |
-| 1,335 | `app/controllers/reports_controller.rb` |
-| 1,303 | `app/models/provider/yahoo_finance.rb` |
-| 1,247 | `app/models/account/provider_import_adapter.rb` |
-| 1,222 | `app/controllers/sophtron_items_controller.rb` |
-| 1,175 | `app/models/enable_banking_item/importer.rb` |
+| 2,344 | `app/models/family/data_importer.rb` |
+| 2,040 | `app/models/provider/trade_republic_client.rb` |
+| 2,037 | `app/models/wise_item/importer.rb` |
+| 2,027 | `app/models/goal.rb` |
+| 1,766 | `app/models/enable_banking_item/importer.rb` |
+| 1,745 | `app/controllers/reports_controller.rb` |
+| 1,697 | `app/models/investment_statement.rb` |
+| 1,608 | `app/models/demo/generator.rb` |
+| 1,572 | `app/models/simplefin_item/importer.rb` |
+| 1,529 | `app/models/user.rb` |
 
 Tests add another layer: the largest single test is
-`test/models/family/data_importer_test.rb` at 3,273 lines.
+`test/models/family/data_importer_test.rb` at 5,586 lines.
 
 ## Static review
 
-- RuboCop: **3,412 files inspected, no offenses**.
-- Brakeman: **0 security warnings**, 0 errors, 9 ignored warnings.
-- ERB lint on touched templates and Biome on new JavaScript: clean.
-- Full Rails suite: **15,076 runs, 95,440 assertions, 0 failures**.
+- RuboCop: **4,414 files inspected, no offenses**.
+- Brakeman: **0 security warnings**, 0 errors, 8 ignored warnings (one obsolete
+  ignore entry, not a failure).
+- ERB lint on `app/views` and `app/components`: clean (986 files). Biome lint
+  on `app/javascript`: no lint errors; the format check has existing baseline
+  differences and was not autoformatted.
+- Zeitwerk check: exit 0 (only the expected test-preview directory warning).
+- Full Rails suite: **27,446 runs, 293,422 assertions, 0 failures, 0 errors,
+  34 skips** on a fresh test database at the final commit.
+- Targeted browser tests on the sync branch: three batches (143, 46 and 74
+  runs); all failures were fixed and the affected files rerun green (final
+  reruns: **18 runs, 191 assertions**, **13 runs, 137 assertions** and **25
+  runs, 241 assertions**, all 0 failures/errors).
 
 ## Performance baseline
+
+The performance figures below are the pre-merge fork baseline, measured before
+the 2027-01-02 upstream merge. They were not re-measured on the sync branch.
 
 Measured through in-process requests, not browser wall time:
 

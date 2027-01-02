@@ -4,22 +4,56 @@ Last updated: 2027-01-02 (Asia/Kolkata)
 
 ## Where things stand
 
-- Repository: `/root/Sure-FinancialPlanning`
-- Branch: `main`, pushed to `origin/main`; latest commits include the
-  2027-01-02 bank-email PDF ingestion removal and full-narration transaction
-  names and Ignore all. Check `git log -1` for the tip.
-- Last full Rails suite: **15,076 runs, 95,440 assertions, 0 failures, 0 errors,
-  38 skips**. The previous year-end German date-test failure is fixed.
-- Refactored test scopes at final tip: provider controller **667 runs, 3,200
-  assertions**; data-driven **292 runs, 997 assertions**; model tables **192
-  runs, 532 assertions**; all green.
-- Latest affected browser test: **2 runs, 6 assertions, 0 failures** (bank-alert
-  settings).
-- Brakeman: **0 security warnings**. RuboCop: **3,412 files inspected, no
-  offenses**. ERB lint on touched templates and Biome on new JavaScript: clean.
+- Production checkout/repository: `/root/Sure-FinancialPlanning`, branch
+  `main` at `276713e6f`, pushed to `origin/main`. The live CT105 app still
+  runs that commit and Ruby 3.4.9. **Nothing from the upstream merge has been
+  pushed or deployed.**
+- Upstream merge is staged on local branch `sync/upstream-20270102` in the
+  worktree `/root/Sure-FinancialPlanning-upstream-sync`. It merges
+  `upstream/main` at `29289e0b7` (2 Jan 2027) into `main`: **1,509
+  commits, 5,122 files, 91 new migrations, 103 conflicts resolved**, merge
+  commit `fba9cb20d`.
+- Old `main` backup: local branch
+  `backup/main-before-upstream-sync-20270102`.
+- Final full Rails suite on the sync branch: **27,446 runs, 293,422
+  assertions, 0 failures, 0 errors, 34 skips** on a fresh test database at the
+  final commit.
+- Browser tests on the sync branch: three targeted batches (143, 46 and 74
+  runs) with all failures fixed and the affected files rerun green (final
+  reruns: 18 runs/191 assertions, 13 runs/137 assertions and 25 runs/241
+  assertions; see `PROJECT_DETAILS.md` §54.5).
+- RuboCop: **4,414 files inspected, no offenses**. Brakeman: **0 security
+  warnings**. ERB lint on `app/views` and `app/components`: clean. Zeitwerk
+  check: exit 0.
+- See `PROJECT_DETAILS.md` §54 for the merge record, migration rename and
+  deployment prerequisites.
 - **Do not run the unit suite and the system suite concurrently** in this environment: six
   unit workers plus Chromium produce false failures (timing/DB pressure). Run them one after
   the other.
+
+## Upstream merge staged (2027-01-02)
+
+- Worktree: `/root/Sure-FinancialPlanning-upstream-sync`; branch:
+  `sync/upstream-20270102`; merge commit: `fba9cb20d`; integration fixes:
+  `c8c5f2d20`.
+- `main` and the live app are untouched. Deploying the sync branch needs
+  explicit owner approval and these prerequisites:
+  - Ruby **3.4.13** on CT105 (currently 3.4.9) and `bundle install` with the
+    merged Gemfile. New gems include `ruby_llm`, `web-push`, `ruby-vips`
+    (needs libvips on the host), `posthog-rails` and Minitest 6.
+  - A database backup, then `db:migrate`. Production already has
+    `20261128120000_create_bank_alert_ingestion.rb`; the new credit-limit
+    migration was renamed to
+    `20261128120050_add_credit_limit_to_credit_cards.rb` so no version is
+    reused.
+  - Rebuild Tailwind assets and restart `sure` and `sure-worker`.
+- Migration validation: a fresh database and a restored copy of the local
+  production dump both ran all **589 migrations** and ended with **190 tables**.
+  The real production database was not touched.
+- Preserved fork features: bank alerts (including Ignore all), offline AU
+  statement parser and manual PDF import, tax and financial-planning/FIRE
+  pages, Kite/Zerodha, API permission fixes, lazy dashboards/reports and mobile
+  UX. Details and integration fixes are in `PROJECT_DETAILS.md` §54.2–54.4.
 
 ## Latest work (2026-12-30)
 

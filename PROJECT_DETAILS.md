@@ -2,8 +2,11 @@
 
 Comprehensive context document. Last updated: 2027-01-02.
 
-**Resuming? Read §53 first.** It records the Ignore all action on bank alerts
-needing attention. §52 covers full bank narration as the transaction name;
+**Resuming? Read §54 first.** It records the full upstream merge staged on the
+local `sync/upstream-20270102` branch, the migration rename and the deployment
+prerequisites; `main` and the live app remain at `276713e6f`. §53 records the
+Ignore all action on bank alerts needing attention. §52 covers full bank
+narration as the transaction name;
 §51 records the removal of automatic PDF attachment ingestion from bank emails;
 the manual **Parse a statement offline** box and offline parser stay. §50
 covers the prior API, import, sync, planning and goal fixes, §49 the test-suite
@@ -28,6 +31,7 @@ expensive to rediscover.
 | §51 | 2027-01-02 bank-email PDF ingestion removed; manual offline parse kept | Reference |
 | §52 | 2027-01-02 full bank narration as the alert transaction name | Reference |
 | §53 | 2027-01-02 Ignore all for bank alerts needing attention | **Start here** |
+| §54 | 2027-01-02 upstream main merged on sync branch; verification and deploy prerequisites | **Start here** |
 | H1 | Log: 2026-10-25 — wealth graph fix, INR formatting half-wired | History |
 | H2 | Log: 2026-10-25 later — INR complete, price providers wired | History |
 | H3 | Log: 2026-10-26 — production Zerodha bring-up, six bugs | History |
@@ -43,7 +47,8 @@ nothing pushed", "do not enable Yahoo Finance", and the old `jarvis.` callback U
 - Repo: https://github.com/NinzEnrai/sure-financialPlanning
 - Upstream: https://github.com/we-promise/sure (community fork of Maybe Finance)
 - License: AGPLv3
-- Framework: Ruby on Rails 8.1 (ruby 3.4.9)
+- Framework: Ruby on Rails 8.1 (merged sync branch requires Ruby 3.4.13; the
+  live main app still runs Ruby 3.4.9 until deployed)
 - Stack: PostgreSQL 16, Redis 7, Sidekiq, Propshaft + Importmap (no JS bundler), Tailwind CSS v4, Stimulus, Turbo
 - Auth: session cookies, Current.user / Current.family (never current_user)
 - Multi-tenant: family_id scoping everywhere; Current.family
@@ -2117,3 +2122,132 @@ alert actually sends.
 - RuboCop: **3,412 files inspected, no offenses**; Brakeman 0 warnings; ERB lint
   clean. Current code size: production **287,629**, tests **263,014**, total
   **550,643** lines.
+
+# 54. Upstream main merged on the sync branch (2027-01-02)
+
+## 54.1 What was done and where it lives
+
+- Merged upstream `we-promise/sure` `main` at `29289e0b7` (2 Jan 2027)
+  into fork `main` (`276713e6f`) on a separate branch
+  `sync/upstream-20270102`, checked out at
+  `/root/Sure-FinancialPlanning-upstream-sync`.
+- Merge base was `e658686d5`. The merge brings in **1,509 upstream commits**
+  and changes **5,122 files** (+412,079 / -57,403), including **91 new
+  migrations** (589 migration files total). **103 conflicts** were resolved.
+  The merge commit is `fba9cb20d`; integration fixes and test adaptations
+  are in the commit after it, `c8c5f2d20`.
+- **Nothing has been deployed or pushed.** The repository at
+  `/root/Sure-FinancialPlanning` is still on `main` at `276713e6f`, and
+  the live CT105 app still runs that commit and Ruby 3.4.9. The sync branch
+  is local only.
+- A backup of the old `main` is the local branch
+  `backup/main-before-upstream-sync-20270102`; no remote branch was created.
+
+## 54.2 What was preserved and what changed
+
+Fork features kept (checked after each conflict):
+
+- Bank alerts: mailbox ingestion, the needs-attention list, single Ignore and
+  Ignore all, full bank narration as the transaction name, AU sender parsing
+  and the manual offline AU statement parser. Automatic PDF attachment
+  ingestion stays removed.
+- Kite/Zerodha: provider metadata and connection declaration, connection
+  status, account lists and sync scheduling.
+- Tax calculator and prefill, financial-planning (savings-rate, FIRE, budget)
+  pages and Ruby planning math.
+- Lazy dashboard cards and lazy report sections, extended to upstream's new
+  cash-flow donut; report frame URLs still carry the filters, trend category
+  IDs and granularity.
+- API permission and read-only fixes, mobile navigation and ADHD/mobile UX,
+  the encryption backfill and CSP-safe file-upload forms.
+
+Upstream changes now present include the cash-flow donut, provider connection
+declarations and metadata, RubyLLM AI transports, browser web-push support and
+the other changes in the 1,509 commits. New gems include `web-push`,
+`ruby_llm`, `ruby-vips` (needs libvips on the host), `posthog-rails` and
+Minitest 6.
+
+## 54.3 Migration compatibility
+
+- Upstream added `20261128120000_add_credit_limit_to_credit_cards.rb`, but
+  the fork's production database already recorded `20261128120000` for
+  `create_bank_alert_ingestion.rb`. The credit-limit migration was renamed
+  to `20261128120050_add_credit_limit_to_credit_cards.rb` so no production
+  migration version is reused or re-run.
+- Fresh database: all migrations ran; **589 migration files**, **190 tables**
+  (including the two Rails metadata tables), schema version
+  `2026_12_29_183000`; `db/schema.rb` was regenerated.
+- Production dump copy: restored the local copy of the live dump into a
+  scratch database and ran `db:migrate`; it finished with all **589
+  migrations** and **190 tables**. The real production database was never
+  touched.
+
+## 54.4 Integration fixes made after the merge
+
+- **Lazy loading:** added `cashflow_donut` to the dashboard lazy sections and
+  section renderer; report frame `src` queries carry the full current query
+  (filters, category IDs, granularity). Controls inside report frames
+  (spending category links, category-trend Apply/clear and month/year toggle,
+  monthly month links) navigate as a full page so the URL updates as upstream
+  expects.
+- **Kite:** metadata and connection declaration moved into
+  `Provider::KiteAdapter`; `Family::KiteConnectable` exposes `kite_items`;
+  `KiteItem#sync_later` and `#syncing?` restored.
+- **Imports and AI:** `ImportBankStatement` uses upstream's validation path
+  (no extra account-statement permission guard); `use_ai_routes` added to the
+  DocumentImport controller test.
+- **Security:** `Security#price_data_provider` no longer calls
+  `provider_for(nil)`; `pdf-reader` loads lazily through the optional-gem
+  autoload instead of at boot; inline `onchange` handlers in the import and
+  bank-alert upload forms were replaced with the `auto-submit-form`
+  controller.
+- **Encryption backfill:** manifest version 14 adds `bank_alert_mailboxes`
+  (`imap_password`), `kite_accounts` (raw payloads), `kite_items`
+  (`access_token`) and `imports` (`PdfImport#pdf_password`, the STI table
+  name). The backfill test checks the exact STI class first, then the base
+  class.
+- **Caching and planning:** removed unsafe request memoization from
+  `Current#account_share_version` and the exchange-rate provider;
+  `FinancialPlanning::PortfolioAllocation` excludes the new cash row;
+  `PortfolioReturn` uses upstream's buys/sells; `SureImport#publish` runs
+  `import!`, schedules `family.sync_later` and marks complete with the
+  existing guards.
+- **Tests:** updated fork tests for upstream's password-policy fixture
+  password, Minitest 6 nil assertions, lazy dashboard/report frames and
+  upstream's API error messages; fixed the two RuboCop layout offenses and the
+  missing final newlines.
+
+## 54.5 Verification
+
+- Final full Rails suite: **27,446 runs, 293,422 assertions, 0 failures, 0
+  errors, 34 skips** on a fresh test database at the final commit.
+- Targeted browser tests: three batches (143, 46 and 74 runs) covered bank
+  alerts, providers, imports/PDF reading, dashboard cards/layouts/chart
+  resize/touch, reports, cash-flow preview, mobile pages, sidebar and
+  onboarding. Every failure found was fixed; the final reruns were **18 runs,
+  191 assertions**, **13 runs, 137 assertions** and **25 runs, 241 assertions**
+  (all 0 failures, 0 errors).
+- RuboCop: **4,414 files inspected, no offenses**.
+- Brakeman: **0 security warnings**, 0 errors, 8 ignored warnings (one
+  obsolete ignore entry, not a failure).
+- ERB lint on `app/views` and `app/components`: no errors (986 files). The
+  full `--lint-all` command also scans `vendor/bundle` gem templates, which
+  are not application code.
+- `bin/rails zeitwerk:check`: exit 0 (only the expected test-preview
+  directory warning).
+- Code size (final): production **357,217** lines (app Ruby 266,650; ERB
+  56,241; app JS 25,145; app CSS 1,663; lib Ruby 3,005; config Ruby 4,513);
+  tests **456,965**; repository total **814,182** lines. These supersede the
+  pre-merge counts in §53.2.
+
+## 54.6 Deployment prerequisites (not done; needs owner approval)
+
+- Install Ruby **3.4.13** on CT105 (the live app currently runs 3.4.9; the
+  merged Gemfile requires 3.4.13) and run `bundle install` with the merged
+  Gemfile. The new `ruby-vips` gem needs libvips on the host if it is not
+  already present.
+- Back up the production database, then run `db:migrate`, including the
+  renamed `20261128120050_add_credit_limit_to_credit_cards` migration.
+- Rebuild Tailwind assets and restart `sure` and `sure-worker`.
+- Do not push, fast-forward `main`, or deploy the sync branch without explicit
+  owner approval.
