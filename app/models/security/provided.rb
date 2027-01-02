@@ -261,8 +261,11 @@ module Security::Provided
       return nil # assigned provider is unavailable — don't silently fall back
     end
 
-    inferred = self.class.provider_for(inferred_price_provider)
-    return inferred if inferred.present?
+    inferred_name = inferred_price_provider
+    if inferred_name.present?
+      inferred = self.class.provider_for(inferred_name)
+      return inferred if inferred.present?
+    end
 
     candidates = self.class.providers
     default = candidates.first

@@ -20,7 +20,7 @@ class DashboardInvestmentSummaryTest < ApplicationSystemTestCase
   test "the holdings table fits a phone without scrolling" do
     page.current_window.resize_to(390, 844)
     sign_in @user
-    visit root_path
+    visit_investment_summary
 
     assert_fits_with_two_columns
   end
@@ -28,7 +28,7 @@ class DashboardInvestmentSummaryTest < ApplicationSystemTestCase
   test "the holdings table fits a small phone without scrolling" do
     page.current_window.resize_to(375, 812)
     sign_in @user
-    visit root_path
+    visit_investment_summary
 
     assert_fits_with_two_columns
   end
@@ -36,7 +36,7 @@ class DashboardInvestmentSummaryTest < ApplicationSystemTestCase
   test "the holdings table fits a 360px phone without scrolling" do
     page.current_window.resize_to(360, 800)
     sign_in @user
-    visit root_path
+    visit_investment_summary
 
     assert_fits_with_two_columns
   end
@@ -44,7 +44,7 @@ class DashboardInvestmentSummaryTest < ApplicationSystemTestCase
   test "the holdings table fits the card a 1024px window leaves it" do
     page.current_window.resize_to(1024, 900)
     sign_in @user
-    visit root_path
+    visit_investment_summary
 
     assert_fits_with_two_columns
   end
@@ -55,7 +55,7 @@ class DashboardInvestmentSummaryTest < ApplicationSystemTestCase
     assert @user.family.assistant_enabled?, "the AI sidebar only opens when the family has the assistant enabled"
     page.current_window.resize_to(1600, 1400)
     sign_in @user
-    visit root_path
+    visit_investment_summary
 
     find("#investment-summary table")
     widths = page.evaluate_script(<<~JS)
@@ -77,7 +77,7 @@ class DashboardInvestmentSummaryTest < ApplicationSystemTestCase
   test "the holdings table scrolls sideways when even two columns do not fit" do
     page.current_window.resize_to(280, 700)
     sign_in @user
-    visit root_path
+    visit_investment_summary
 
     find("#investment-summary table")
     clip = page.evaluate_script(<<~JS)
@@ -137,7 +137,7 @@ class DashboardInvestmentSummaryTest < ApplicationSystemTestCase
   test "the holdings region scrolls from the keyboard" do
     page.current_window.resize_to(280, 700)
     sign_in @user
-    visit root_path
+    visit_investment_summary
 
     region = find(REGION)
     page.execute_script("arguments[0].scrollIntoView({ block: 'center' }); arguments[0].focus()", region)
@@ -152,7 +152,7 @@ class DashboardInvestmentSummaryTest < ApplicationSystemTestCase
 
   test "the holdings table shows all four columns on desktop" do
     sign_in @user
-    visit root_path
+    visit_investment_summary
 
     region = find(REGION)
     frame = region.find(:xpath, "..")
@@ -193,7 +193,7 @@ class DashboardInvestmentSummaryTest < ApplicationSystemTestCase
 
   test "a holding name shows its tooltip on keyboard focus" do
     sign_in @user
-    visit root_path
+    visit_investment_summary
 
     name = find("#{REGION} tbody tr", text: "VDHG").find("th span.truncate")
     assert_no_selector "[role='tooltip']", text: @vdhg.name, visible: true
@@ -205,7 +205,7 @@ class DashboardInvestmentSummaryTest < ApplicationSystemTestCase
   test "the holding name uses the width a wide card leaves it" do
     page.current_window.resize_to(1920, 1200)
     sign_in @user
-    visit root_path
+    visit_investment_summary
 
     name = find("#{REGION} tbody tr th span.truncate", exact_text: @vdhg.name, visible: true)
     sizes = page.evaluate_script("({ scroll: arguments[0].scrollWidth, client: arguments[0].clientWidth })", name)
@@ -213,6 +213,13 @@ class DashboardInvestmentSummaryTest < ApplicationSystemTestCase
   end
 
   private
+    # The fork lazy-loads dashboard cards, so the browser must bring the card
+    # into view before Turbo fetches and renders the holdings table.
+    def visit_investment_summary
+      visit root_path
+      scroll_to find("#dashboard-section-card-investment_summary"), align: :center
+    end
+
     def expected_value
       Money.new(@vdhg.amount, @vdhg.currency).format
     end

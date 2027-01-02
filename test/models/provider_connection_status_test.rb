@@ -71,6 +71,9 @@ class ProviderConnectionStatusTest < ActiveSupport::TestCase
 
       { association: association.name, type: association.klass.name }
     end
+    # Kite syncs through its own portfolio job rather than Syncable, but is
+    # declared as a family provider so it still needs connection status.
+    expected_registry << { association: :kite_items, type: "KiteItem" }
 
     registered_registry = ProviderConnectionStatus::PROVIDERS.map do |provider|
       { association: provider[:association], type: provider[:type] }

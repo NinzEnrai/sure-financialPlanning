@@ -12,5 +12,7 @@
     <%= render partial: "pages/dashboard/spending_trend", locals: @section[:locals] %>
   <% when "outflows_donut" %>
     <%= render partial: "pages/dashboard/outflows_donut", locals: @section[:locals] %>
+  <% when "cashflow_donut" %>
+    <%= render partial: "pages/dashboard/cashflow_donut", locals: @section[:locals] %>
   <% end %>
 <% end %>

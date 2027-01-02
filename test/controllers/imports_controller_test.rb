@@ -59,9 +59,8 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     assert_select "turbo-frame#modal"
     # The file inputs submit through the auto-submit-form controller rather
     # than an inline onchange handler, which the Content Security Policy blocks.
-    assert_select "form[data-turbo-frame=_top][data-controller~=auto-submit-form] input[type=file][data-auto-submit-form-target=auto]", count: 2
-    # The offscreen PDF statement form still posts through an inline handler.
-    assert_select "input[type=file][accept='application/pdf'][onchange='this.form.requestSubmit()']", minimum: 1
+    assert_select "form[data-turbo-frame=_top][data-controller~=auto-submit-form] input[type=file][data-auto-submit-form-target=auto]", count: 3
+    assert_select "input[type=file][onchange]", count: 0
   end
 
   # DS::Button with an href renders button_to, which POSTs unless given a
@@ -362,6 +361,7 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "DocumentImport PDF stays on the AI path even when it looks like AU" do
+    use_ai_routes
     adapter = mock("vector_store_adapter")
     adapter.stubs(:supported_extensions).returns(%w[.pdf])
     VectorStore::Registry.stubs(:adapter).returns(adapter)

@@ -167,7 +167,9 @@ class ApplicationHelperTest < ActionView::TestCase
     assert_equal "$12,34,567", format_money(Money.new(1_234_567.4, :usd), precision: 0)
     # Polish groups with a space, so the Indian pattern inserts a space too —
     # the grouping is lakh/crore, the separator stays what that locale uses.
-    assert_equal "12 34 567,00 zł", format_money(Money.new(1_234_567, :pln), locale: :pl)
+    # Upstream's locale-aware Money#format also applies Polish's
+    # strip_insignificant_zeros, so a whole amount drops the ,00.
+    assert_equal "12 34 567 zł", format_money(Money.new(1_234_567, :pln), locale: :pl)
   end
 
   test "#format_money keeps a negative sign and leaves ungrouped amounts alone" do

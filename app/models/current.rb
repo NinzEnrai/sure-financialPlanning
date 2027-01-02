@@ -13,7 +13,7 @@ class Current < ActiveSupport::CurrentAttributes
 
   resets do
     @accessible_accounts = @finance_accounts = nil
-    @accessible_entries = @annotatable_entries = @account_share_version = nil
+    @accessible_entries = @annotatable_entries = nil
   end
 
   def user
@@ -62,11 +62,10 @@ class Current < ActiveSupport::CurrentAttributes
   # share that is not the most recent one would not move `max(updated_at)`.
   # Both come from a single query.
   def account_share_version
-    @account_share_version ||= begin
-      return "0-" unless user
-      count, max_updated_at = AccountShare.where(user: user)
-        .pick(Arel.sql("count(*)"), Arel.sql("extract(epoch from max(updated_at))"))
-      "#{count}-#{max_updated_at&.to_f}"
-    end
+    return "0-" unless user
+
+    count, max_updated_at = AccountShare.where(user: user)
+      .pick(Arel.sql("count(*)"), Arel.sql("extract(epoch from max(updated_at))"))
+    "#{count}-#{max_updated_at&.to_f}"
   end
 end

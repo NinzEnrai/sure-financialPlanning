@@ -19,6 +19,9 @@ class ChartTouchTest < ApplicationSystemTestCase
     skip "needs Chrome DevTools touch input" unless page.driver.browser.respond_to?(:execute_cdp)
     sign_in users(:family_admin)
     visit root_path
+    # The fork lazy-loads the net worth card; scroll it into view so the chart
+    # frame is fetched before the touch assertions.
+    scroll_to find("#dashboard-section-card-net_worth_chart"), align: :center
     assert_selector "#{CHART} .drag-select-brush .overlay", visible: :all
     # Touch input lands on whatever is at the point, so the chart must be on screen.
     page.execute_script(%(document.querySelector("#{CHART}").scrollIntoView({ block: "center" })))

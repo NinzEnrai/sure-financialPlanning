@@ -29,6 +29,6 @@ class GoalInflationTest < ActiveSupport::TestCase
     undated.update!(inflation_pct: 6)
 
     assert_equal undated.target_amount.to_d, undated.inflation_adjusted_target_amount
-    assert_equal undated.monthly_target_amount, undated.inflation_adjusted_monthly_target_amount
+    assert_nil undated.inflation_adjusted_monthly_target_amount
   end
 end

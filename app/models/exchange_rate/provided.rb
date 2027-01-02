@@ -45,7 +45,11 @@ module ExchangeRate::Provided
       key = [ from, to, date, Current.defer_exchange_rates ]
       return memo[key] if memo.key?(key)
 
-      memo[key] = find_or_fetch_rate_uncached(from: from, to: to, date: date, cache: cache)
+      result = find_or_fetch_rate_uncached(from: from, to: to, date: date, cache: cache)
+      # A failed lookup is not memoised: a later call in the same request can
+      # retry once the provider/cache state changes.
+      memo[key] = result if result.is_a?(ExchangeRate) && result.persisted?
+      result
     end
 
     # How old a stored rate a page takes while a newer one is queued. A provider
@@ -180,7 +184,11 @@ module ExchangeRate::Provided
       key = [ unique_currencies.map(&:to_s).sort, to.to_s, date.to_s, same.present?, Current.defer_exchange_rates ]
       return memo[key] if memo.key?(key)
 
-      memo[key] = rates_for_uncached(unique_currencies, to: to, date: date, same: same)
+      result = rates_for_uncached(unique_currencies, to: to, date: date, same: same)
+      # Only cache a complete answer; a missing pair may become available
+      # later in the same request (for example after a provider write).
+      memo[key] = result if unique_currencies.all? { |currency| result.key?(currency) }
+      result
     end
 
     def rates_for_uncached(unique_currencies, to:, date:, same:)

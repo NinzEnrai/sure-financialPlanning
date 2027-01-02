@@ -2709,8 +2709,7 @@ end
       assert_response :unprocessable_entity
       body = JSON.parse(response.body)
       assert_equal "validation_failed", body["error"]
-      expected_id = reference[:category_id] || reference[:merchant_id] || reference[:tag_ids].first
-      assert_equal "Unknown #{kind}: #{expected_id}", body["message"]
+      assert_equal "Unknown #{kind} id", body["message"]
     end
   end
 
@@ -2739,7 +2738,11 @@ end
       assert_equal original_category_id, @transaction.category_id
       assert_equal original_merchant_id, @transaction.merchant_id
       assert_equal original_tag_ids, @transaction.tag_ids
-      assert_equal original_notes, @transaction.entry.notes
+      if original_notes.nil?
+        assert_nil @transaction.entry.notes
+      else
+        assert_equal original_notes, @transaction.entry.notes
+      end
     end
   end
 

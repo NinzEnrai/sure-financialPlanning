@@ -14,6 +14,10 @@ class DashboardCashflowDonutTest < ApplicationSystemTestCase
     sign_in @user
     visit root_path
 
+    # The fork lazy-loads dashboard cards; scroll the donut's card into view so
+    # Turbo fetches its frame before asserting on the rendered chart.
+    scroll_to find("#dashboard-section-card-cashflow_donut"), align: :center
+
     within "#cashflow-donut-section" do
       rings = all("g.ring", visible: :all)
       assert_equal 2, rings.size

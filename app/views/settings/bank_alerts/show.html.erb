@@ -152,7 +152,7 @@
                            scope: :import,
                            multipart: true,
                            class: "space-y-3",
-                           data: { turbo_frame: "_top" } do |form| %>
+                           data: { turbo_frame: "_top", controller: "auto-submit-form" } do |form| %>
         <%= form.hidden_field :type, value: "PdfImport" %>
 
         <label class="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-primary p-4 hover:bg-container-inset-hover">
@@ -169,7 +169,7 @@
           <%= form.file_field :import_file,
                               accept: "application/pdf",
                               class: "sr-only",
-                              onchange: "this.form.requestSubmit()" %>
+                              data: { auto_submit_form_target: "auto", autosubmit_trigger_event: "change" } %>
         </label>
 
         <p class="text-xs text-secondary"><%= t(".offline_parse_mapping_note") %></p>

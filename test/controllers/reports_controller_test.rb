@@ -676,10 +676,10 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     enable_preview!
 
     with_memory_cache do
-      get reports_path(**query, trend_granularity: "month")
+      get_trends_section(**query, trend_granularity: "month")
       assert_equal months, trend_chart_data["series"].sole["values"].size
 
-      get reports_path(**query, trend_granularity: "year")
+      get_trends_section(**query, trend_granularity: "year")
       assert_equal 2, trend_chart_data["series"].sole["values"].size
     end
   end
@@ -1195,12 +1195,11 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
   test "monthly breakdown month names link to that month's report with the selected tags" do
     tag = @family.tags.create!(name: "Breakdown tag")
 
-    get reports_path(period_type: :custom, start_date: Date.new(2024, 1, 15), end_date: Date.new(2024, 3, 12), filter_tag_ids: [ tag.id ])
+    get_trends_section(period_type: :custom, start_date: Date.new(2024, 1, 15), end_date: Date.new(2024, 3, 12), filter_tag_ids: [ tag.id ])
 
-    assert_response :ok
     [ Date.new(2024, 1, 1), Date.new(2024, 2, 1), Date.new(2024, 3, 1) ].each do |month|
       href = reports_path(period_type: :monthly, start_date: month, end_date: month.end_of_month, filter_tag_ids: [ tag.id ])
-      assert_select "[data-section-key=trends_insights] a[href=?][data-turbo-frame=_top]", href, text: month.strftime("%b %Y")
+      assert_select "turbo-frame#reports_section_trends_insights a[href=?][data-turbo-frame=_top]", href, text: month.strftime("%b %Y")
     end
   end
 
@@ -1208,8 +1207,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     create_transaction(account: accounts(:depository), date: Date.new(2019, 3, 5), amount: 777.77)
     create_transaction(account: accounts(:depository), date: Date.new(2019, 3, 20), amount: 33.33)
 
-    get reports_path(period_type: :custom, start_date: "2019-03-15", end_date: "2019-04-15")
-    assert_response :ok
+    get_trends_section(period_type: :custom, start_date: "2019-03-15", end_date: "2019-04-15")
 
     row = css_select("tbody tr").find { |tr| tr.text.include?("Mar 2019") }
     assert row, "Mar 2019 row"
@@ -1526,8 +1524,12 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     create_transaction(account: @family.accounts.first, name: "Lunch", amount: 15, category: categories(:food_and_drink))
 
     get reports_path(period_type: :monthly)
+    assert_select "[role=region][tabindex='0'][aria-label=?] table", "Monthly Breakdown"
 
-    %w[Monthly\ Breakdown Assets Liabilities].each do |label|
+    get reports_path(period_type: :monthly, section: "net_worth"),
+        headers: { "Turbo-Frame" => "reports_section_net_worth" }
+    assert_response :ok
+    %w[Assets Liabilities].each do |label|
       assert_select "[role=region][tabindex='0'][aria-label=?] table", label
     end
   end
@@ -2148,17 +2150,16 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     create_transaction(account: account, name: "Dining now", amount: 25, category: dining, date: Date.current)
 
     enable_preview!
-    get reports_path(
+    get_trends_section(
       period_type: :custom,
       start_date: period_start,
       end_date: Date.current.end_of_month,
       trend_category_ids: [ groceries.id, dining.id ]
     )
 
-    assert_response :ok
     data = trend_chart_data
 
-    assert_select "section[data-section-key='trends_insights'] [data-controller='multi-series-chart']"
+    assert_select "[data-controller='multi-series-chart']"
     assert_equal [ "Trend dining", "Trend groceries" ], data["series"].map { |series| series["name"] }.sort
     groceries_series = data["series"].find { |series| series["name"] == "Trend groceries" }
 
@@ -2175,14 +2176,13 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
                        category: child, date: Date.current)
 
     enable_preview!
-    get reports_path(
+    get_trends_section(
       period_type: :custom,
       start_date: 1.month.ago.beginning_of_month.to_date,
       end_date: Date.current.end_of_month,
       trend_category_ids: [ parent.id ]
     )
 
-    assert_response :ok
     series = trend_chart_data["series"].sole
 
     assert_equal "Trend parent", series["name"]
@@ -2204,7 +2204,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
                        category: category, date: second_year_start + 70.days)
 
     enable_preview!
-    get reports_path(
+    get_trends_section(
       period_type: :custom,
       start_date: first_year_start,
       end_date: second_year_start.end_of_year,
@@ -2212,7 +2212,6 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
       trend_granularity: "year"
     )
 
-    assert_response :ok
     series = trend_chart_data["series"].sole
 
     assert_equal 2, series["values"].size
@@ -2262,14 +2261,13 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
                        amount: 12, date: Date.current)
 
     enable_preview!
-    get reports_path(
+    get_trends_section(
       period_type: :custom,
       start_date: 1.month.ago.beginning_of_month.to_date,
       end_date: Date.current.end_of_month,
       trend_category_ids: [ Category::UNCATEGORIZED_FILTER_VALUE ]
     )
 
-    assert_response :ok
     names = trend_chart_data["series"].map { |series| series["name"] }
 
     assert_includes names, Category.uncategorized.name
@@ -2466,8 +2464,14 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :ok
     assert_select "form[data-controller='auto-submit-form'] input[name='trend_granularity'][value='year']", count: 1
-    # The category filter and tag filter forms also carry the explicit choice.
-    assert_select "form input[name='trend_granularity'][value='year']", count: 3
+    # The index carries two forms with the explicit choice; the deferred trend
+    # section carries the third.
+    assert_select "form input[name='trend_granularity'][value='year']", count: 2
+
+    frame = css_select("section[data-section-key='trends_insights'] turbo-frame#reports_section_trends_insights").first
+    get frame["src"], headers: { "Turbo-Frame" => "reports_section_trends_insights" }
+    assert_response :ok
+    assert_select "form input[name='trend_granularity'][value='year']", count: 1
   end
 
   test "the trend chart lists its values in a data table" do
@@ -2476,9 +2480,8 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
                        category: category, date: Date.current)
 
     enable_preview!
-    get reports_path(period_type: :last_6_months, trend_category_ids: [ category.id ])
+    get_trends_section(period_type: :last_6_months, trend_category_ids: [ category.id ])
 
-    assert_response :ok
     assert_select "details table th[scope='col']", text: "Trend table"
     assert_select "details table th[scope='row']", minimum: 6
   end
@@ -2497,10 +2500,9 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
                        category: smaller, date: middle_month + 3.days)
 
     enable_preview!
-    get reports_path(period_type: :custom, start_date: first_month, end_date: Date.current.end_of_month,
-                     trend_category_ids: [ smaller.id, larger.id ])
+    get_trends_section(period_type: :custom, start_date: first_month, end_date: Date.current.end_of_month,
+                       trend_category_ids: [ smaller.id, larger.id ])
 
-    assert_response :ok
     money = ->(amount) { Money.new(amount, @family.currency).format }
     month = ->(date) { I18n.l(date, format: :short_month_year) }
     label = I18n.t("reports.trends.category_trend.data_table_caption")
@@ -2891,6 +2893,19 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
 
     def enable_preview!
       @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true))
+    end
+
+    # The fork defers a multi-month trend section behind a Turbo frame; fetch
+    # that frame after the index so trend assertions see the rendered content.
+    def get_trends_section(**query)
+      get reports_path(**query)
+      assert_response :ok
+
+      frame = css_select("section[data-section-key='trends_insights'] turbo-frame#reports_section_trends_insights").first
+      return unless frame && frame["src"].present?
+
+      get frame["src"], headers: { "Turbo-Frame" => "reports_section_trends_insights" }
+      assert_response :ok
     end
 
     def trend_chart_data

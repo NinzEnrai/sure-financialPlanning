@@ -61,6 +61,10 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#entry-group-#{date} p.uppercase span", text: date.strftime("%Y/%m/%d")
 
     get transactions_url(tab: "upcoming")
+    frame = css_select("turbo-frame#upcoming-transactions").first
+    assert frame, "upcoming tab is a lazy frame"
+    get frame["src"], headers: { "Turbo-Frame" => "upcoming-transactions" }
+    assert_response :success
     upcoming = recurring.next_expected_date
     assert_select "#upcoming-group-#{upcoming} p.uppercase span", text: upcoming.strftime("%Y/%m/%d")
 

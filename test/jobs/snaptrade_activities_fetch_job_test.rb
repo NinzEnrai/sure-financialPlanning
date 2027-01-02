@@ -135,5 +135,4 @@ class SnaptradeActivitiesFetchJobTest < ActiveJob::TestCase
     assert_not snaptrade_account.reload.activities_fetch_pending
     assert_not snaptrade_item.reload.syncing?, "processing error should not leave the item spinner stuck"
   end
-
 end

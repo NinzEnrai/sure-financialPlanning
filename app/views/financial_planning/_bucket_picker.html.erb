@@ -12,7 +12,7 @@
 <%= render DS::Disclosure.new(variant: :card_inset, class: "mt-4") do |disclosure| %>
   <% disclosure.with_summary_content do %>
     <div class="flex items-center gap-2">
-      <%= icon "sliders-horizontal", size: "sm", color: "secondary" %>
+      <%= icon "sliders-horizontal", size: "sm" %>
       <p class="text-sm font-medium text-primary"><%= t(".title") %></p>
       <% if setting.category_buckets.any? %>
         <%= render DS::Pill.new(label: t(".override_count", count: setting.category_buckets.size),

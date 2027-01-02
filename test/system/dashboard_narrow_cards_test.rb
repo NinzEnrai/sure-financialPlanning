@@ -43,7 +43,16 @@ class DashboardNarrowCardsTest < ApplicationSystemTestCase
       sign_in @user
       page.current_window.resize_to(width, 1000)
       visit root_path
-      assert_selector "#cashflow-donut-section"
+      # The fork lazy-loads dashboard cards; scroll each card whose contents a
+      # test inspects into view and wait for its section to arrive.
+      {
+        "cashflow_donut" => "#cashflow-donut-section",
+        "money_flow" => "#money-flow-section",
+        "investment_summary" => "#investment-summary"
+      }.each do |key, selector|
+        scroll_to find("#dashboard-section-card-#{key}"), align: :center
+        assert_selector selector
+      end
     end
 
     def overflow_px(selector, header_only: true)

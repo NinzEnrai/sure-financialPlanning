@@ -126,7 +126,7 @@
   <%= render DS::Disclosure.new(variant: :card_inset, class: "mt-2") do |disclosure| %>
     <% disclosure.with_summary_content do %>
       <div class="flex items-center gap-2">
-        <%= icon "settings", size: "sm", color: "secondary" %>
+        <%= icon "settings", size: "sm" %>
         <p class="text-sm font-medium text-primary"><%= t(".target_title") %></p>
       </div>
     <% end %>

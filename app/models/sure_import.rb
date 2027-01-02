@@ -204,7 +204,11 @@ class SureImport < Import
     validate_sure_preflight!
     require_publisher_access!
 
-    super
+    import!
+
+    family.sync_later
+
+    update! status: :complete
   rescue StandardError => error
     update! status: :failed, error: error.message
   end

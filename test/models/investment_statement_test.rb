@@ -1255,12 +1255,12 @@ class InvestmentStatementTest < ActiveSupport::TestCase
     )
 
     assert_equal Money.new(200, "USD"),
-                 InvestmentStatement.new(@family, user: nil).totals(period: period).contributions
+                 InvestmentStatement.new(@family, user: nil).totals(period: period).buys
 
     rate.update_columns(rate: 3, updated_at: 2.minutes.from_now)
 
     assert_equal Money.new(300, "USD"),
-                 InvestmentStatement.new(@family.reload, user: nil).totals(period: period).contributions
+                 InvestmentStatement.new(@family.reload, user: nil).totals(period: period).buys
   end
 
   test "totals aggregate dividend and interest income from income trades" do

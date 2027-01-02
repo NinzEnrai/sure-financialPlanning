@@ -3,15 +3,22 @@ class Provider::KiteAdapter < Provider::Base
   include Provider::InstitutionMetadata
 
   # Kite has one connection per family (the unique index on kite_items), so
-  # it stays off the /accounts all-connections list and declares shape: :single
-  # for its settings panel. Settings still loads its one item through the
-  # declared lists like every other provider.
+  # its settings panel declares shape: :single. Settings and /accounts load
+  # its one item through the declared lists like every other provider.
   declares_connection(
     key: "kite",
     name: "Zerodha",
     accounts: :kite_accounts,
     panel: { turbo_id: "kite", shape: :single },
-    lists: { accounts_index: nil }
+    metadata: {
+      region: "IN",
+      kinds: %w[Investment],
+      maturity: :beta,
+      logo_text: "KT",
+      logo_color: "#387ed1",
+      domain: "zerodha.com",
+      brand_asset: "institutions/zerodha.png"
+    }
   )
 
   # Register this adapter with the factory. Without this the dashboard raises

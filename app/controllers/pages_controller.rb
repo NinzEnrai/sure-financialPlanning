@@ -33,6 +33,7 @@ class PagesController < ApplicationController
     money_flow
     spending_trend
     outflows_donut
+    cashflow_donut
   ].freeze
 
   # Number of consecutive months (ending at the selected month) shown as
@@ -272,24 +273,29 @@ class PagesController < ApplicationController
             collapsible: true
           }
         end,
-        "cashflow_donut" => -> {
-          accounts = dashboard_income_statement.eligible_accounts
-          {
-            key: "cashflow_donut",
-            title: "pages.dashboard.cashflow_donut.title",
-            partial: "pages/dashboard/cashflow_donut",
-            layout: section_layout("cashflow_donut"),
-            locals: {
+        "cashflow_donut" => ->(defer_data: false) do
+          layout = section_layout("cashflow_donut")
+          locals = {}
+          unless defer_data
+            accounts = dashboard_income_statement.eligible_accounts
+            locals = {
               cashflow_data: build_cashflow_donut_data(dashboard_month_param(:cashflow_month), dashboard_account_ids_param(:cashflow_account_ids, accounts), accounts),
               accounts: accounts,
               accessible_account_ids: Current.user.accessible_accounts.pluck(:id).map(&:to_s),
               view_params: @dashboard_view_params
-            },
+            }
+          end
+          {
+            key: "cashflow_donut",
+            title: "pages.dashboard.cashflow_donut.title",
+            partial: "pages/dashboard/cashflow_donut",
+            layout: layout,
+            locals: locals,
             # Stays visible with no data so the month picker can lead back out.
             visible: @accounts.any?,
             collapsible: true
           }
-        },
+        end,
         "investment_summary" => ->(defer_data: false) do
           {
             key: "investment_summary",
@@ -330,7 +336,7 @@ class PagesController < ApplicationController
     # frame does not pay for another card's statements or filter resolution.
     def load_dashboard_section_context(section_key)
       @accounts = Current.user.accessible_accounts.visible.with_attached_logo unless section_key == "insights_feed"
-      @dashboard_view_params = dashboard_view_params if %w[money_flow spending_trend].include?(section_key)
+      @dashboard_view_params = dashboard_view_params if %w[money_flow spending_trend cashflow_donut].include?(section_key)
 
       case section_key
       when "net_worth_chart", "balance_sheet"

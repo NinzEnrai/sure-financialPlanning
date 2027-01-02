@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "pdf-reader"
 require "stringio"
 
 # Turns a PDF's positioned text runs into simple table rows. Bank statements

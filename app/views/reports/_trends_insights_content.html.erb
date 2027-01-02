@@ -45,7 +45,7 @@
                 },
                 url: reports_path,
                 method: :get,
-                form_data: {},
+                form_data: { turbo_frame: "_top" },
                 list_controllers: "list-filter category-filter",
                 width: "w-80"
               } do %>
@@ -70,16 +70,19 @@
           <% if selected_category_values.any? %>
             <%= link_to t("reports.trends.category_trend.clear"),
                   report_view_path(trend_category_ids: nil),
+                  data: { turbo_frame: "_top" },
                   class: "text-xs font-medium text-secondary hover:text-primary" %>
           <% end %>
 
           <%= render DS::SegmentedControl.new(aria_label: t("reports.trends.category_trend.granularity_aria")) do |sc| %>
             <% sc.with_segment(t("reports.trends.category_trend.month"),
                  active: trend_granularity == "month",
-                 href: report_view_path(trend_granularity: "month")) %>
+                 href: report_view_path(trend_granularity: "month"),
+                 data: { turbo_frame: "_top" }) %>
             <% sc.with_segment(t("reports.trends.category_trend.year"),
                  active: trend_granularity == "year",
-                 href: report_view_path(trend_granularity: "year")) %>
+                 href: report_view_path(trend_granularity: "year"),
+                 data: { turbo_frame: "_top" }) %>
           <% end %>
         </div>
       </div>

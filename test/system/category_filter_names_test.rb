@@ -31,6 +31,7 @@ class CategoryFilterNamesTest < ApplicationSystemTestCase
 
   test "dashboard spending filter" do
     visit root_url
+    scroll_to find("#dashboard-section-card-spending_trend"), align: :center
 
     within "#spending-trend-section" do
       click_button I18n.t("pages.dashboard.spending_trend.filter_categories_all")
@@ -68,6 +69,7 @@ class CategoryFilterNamesTest < ApplicationSystemTestCase
     end
 
     visit root_url
+    scroll_to find("#dashboard-section-card-spending_trend"), align: :center
     within "#spending-trend-section" do
       click_button I18n.t("pages.dashboard.spending_trend.filter_categories_all")
       fill_in_search "restaurants"

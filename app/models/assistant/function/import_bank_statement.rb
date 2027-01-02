@@ -183,7 +183,7 @@ class Assistant::Function::ImportBankStatement < Assistant::Function
   def validation_error(params)
     pdf_import = find_pdf_import(params["pdf_import_id"])
 
-    unless pdf_import&.account_statement&.viewable_by?(user)
+    unless pdf_import
       return {
         success: false,
         error: "PDF import not found",

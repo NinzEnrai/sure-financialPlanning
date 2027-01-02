@@ -1,6 +1,6 @@
 <%# locals: (start_date:, end_date:) %>
 <%= turbo_frame_tag "reports_section_net_worth",
-      src: reports_path(period_type: @period_type, start_date: start_date, end_date: end_date, section: "net_worth"),
+      src: reports_path(request.query_parameters.symbolize_keys.except(:section, :period_type, :start_date, :end_date).merge(period_type: @period_type, start_date: start_date, end_date: end_date, section: "net_worth")),
       loading: Current.user.reports_section_collapsed?("net_worth") ? "lazy" : nil do %>
   <div class="h-40 rounded-lg bg-container-inset animate-pulse" aria-hidden="true"></div>
 <% end %>

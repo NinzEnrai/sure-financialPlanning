@@ -12,6 +12,7 @@ class ChartSidebarResizeTest < ApplicationSystemTestCase
     sign_in users(:family_admin)
     page.driver.browser.manage.window.resize_to(1100, 900)
     visit root_path
+    load_lazy_dashboard_charts
     assert_selector "#{NET_WORTH} svg"
     wait_until_settled
   end
@@ -132,7 +133,7 @@ class ChartSidebarResizeTest < ApplicationSystemTestCase
       "fixed, directly in the body" => "bar.style.position = 'fixed'; bar.style.top = '0'; document.body.append(bar);"
     }.each do |where, place|
       visit root_path
-      assert_selector "#{NET_WORTH} svg"
+      load_lazy_dashboard_chart("net_worth_chart", "#{NET_WORTH} svg")
       wait_until_settled
 
       elapsed = page.evaluate_async_script(<<~JS)
@@ -169,6 +170,7 @@ class ChartSidebarResizeTest < ApplicationSystemTestCase
     page.driver.browser.manage.window.resize_to(1400, 900)
     visit root_path
     bar = "#main [data-controller~='bar-chart']"
+    load_lazy_dashboard_charts
     assert_selector "#{bar} svg"
     page.execute_script(%(document.querySelector("#{bar}").scrollIntoView({ block: "center" })))
     wait_until_settled
@@ -416,6 +418,7 @@ class ChartSidebarResizeTest < ApplicationSystemTestCase
     create_transaction(account: account, category: child, amount: 50, date: Date.current - 2)
     page.driver.browser.manage.window.resize_to(1400, 900)
     visit root_path
+    load_lazy_dashboard_chart("net_worth_chart", "#{NET_WORTH} svg")
     sankey = "#main [data-controller~='sankey-chart']"
     assert_selector "#{sankey} svg"
     page.execute_script(%(document.querySelector("#{sankey}").scrollIntoView({ block: "center" })))
@@ -536,6 +539,19 @@ class ChartSidebarResizeTest < ApplicationSystemTestCase
   end
 
   private
+    # The fork lazy-loads dashboard cards, so bring the three lazy chart cards
+    # into view and wait for their charts before the resize assertions run.
+    def load_lazy_dashboard_charts
+      load_lazy_dashboard_chart("net_worth_chart", "#{NET_WORTH} svg")
+      load_lazy_dashboard_chart("money_flow", "#main [data-controller~='bar-chart'] svg")
+      load_lazy_dashboard_chart("spending_trend", "#main [data-controller~='spending-chart'] svg")
+    end
+
+    def load_lazy_dashboard_chart(key, selector)
+      scroll_to find("#dashboard-section-card-#{key}"), align: :center
+      assert_selector selector
+    end
+
     def toggle_left_sidebar
       # The toggle saves the preference first; the test layout has no csrf meta tag.
       page.execute_script(%(if (!document.querySelector("[name='csrf-token']")) { const m = document.createElement("meta"); m.name = "csrf-token"; m.content = "test"; document.head.append(m) }))

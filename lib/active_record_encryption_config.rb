@@ -77,7 +77,7 @@ module ActiveRecordEncryptionConfig
   # older, narrower version back into "not complete" until they re-run the
   # task - otherwise the legacy-plaintext fallback would get disabled for
   # models the install's last backfill never actually covered.
-  CURRENT_BACKFILL_VERSION = 13
+  CURRENT_BACKFILL_VERSION = 14
 
   # Single source of truth for which models/fields security:backfill_encryption
   # covers, keyed by the same symbol the task's `results` hash uses. Model
@@ -162,6 +162,10 @@ module ActiveRecordEncryptionConfig
     up_accounts: [ "UpAccount", %i[raw_payload raw_transactions_payload] ],
     wise_accounts: [ "WiseAccount", %i[raw_payload raw_transactions_payload] ],
     api_keys: [ "ApiKey", %i[display_key] ],
+    bank_alert_mailboxes: [ "BankAlertMailbox", %i[imap_password] ],
+    kite_accounts: [ "KiteAccount", %i[raw_payload raw_holdings_payload] ],
+    kite_items: [ "KiteItem", %i[access_token] ],
+    imports: [ "PdfImport", %i[pdf_password] ],
     sso_providers: [ "SsoProvider", %i[client_secret] ],
     sso_identity_blocks: [ "SsoIdentityBlock", %i[identity_label uid legacy_digest_key] ],
     security_audit_logs: [ "SecurityAuditLog", %i[user_email ip_address user_agent] ]
