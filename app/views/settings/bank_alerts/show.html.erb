@@ -79,7 +79,7 @@
       <p class="text-xs text-secondary"><%= t(".credential_hint") %></p>
 
       <fieldset class="space-y-4" <%= "disabled" unless @email_enabled %>>
-      <%= styled_form_with model: @mailbox, url: settings_bank_alerts_path, method: :patch, class: "space-y-4" do |form| %>
+      <%= styled_form_with model: @mailbox, url: settings_bank_alerts_path, method: :patch, id: "bank-alert-mailbox-form", class: "space-y-4" do |form| %>
         <div class="grid gap-4 sm:grid-cols-2">
           <%= form.text_field :email_address,
                               label: t(".email_address_label"),
@@ -128,19 +128,24 @@
           </label>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-          <%= render DS::Button.new(text: t(".save"), type: "submit", variant: "primary") %>
-          <% if @email_enabled && @mailbox.persisted? && @mailbox.configured? %>
-            <%= render DS::Button.new(
-                  text: t(".check_now"),
-                  href: check_now_settings_bank_alerts_path,
-                  method: :post,
-                  variant: "outline",
-                  icon: "refresh-cw"
-                ) %>
-          <% end %>
-        </div>
       <% end %>
+
+      <%# The check action is its own POST form. Keeping it inside the mailbox
+          form nests one form in another, and browsers then submit the outer
+          (save) form instead. The save button below belongs to the form via
+          its form attribute. %>
+      <div class="flex flex-wrap items-center gap-2">
+        <%= render DS::Button.new(text: t(".save"), type: "submit", variant: "primary", form: "bank-alert-mailbox-form") %>
+        <% if @email_enabled && @mailbox.persisted? && @mailbox.configured? %>
+          <%= render DS::Button.new(
+                text: t(".check_now"),
+                href: check_now_settings_bank_alerts_path,
+                method: :post,
+                variant: "outline",
+                icon: "refresh-cw"
+              ) %>
+        <% end %>
+      </div>
       </fieldset>
     </div>
   <% end %>
