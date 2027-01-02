@@ -5,20 +5,21 @@ Last updated: 2027-01-02 (Asia/Kolkata)
 ## Where things stand
 
 - Production checkout/repository: `/root/Sure-FinancialPlanning`, branch
-  `main` at `276713e6f`, pushed to `origin/main`. The live CT105 app still
-  runs that commit and Ruby 3.4.9. **Nothing from the upstream merge has been
-  pushed or deployed.**
-- Upstream merge is staged on local branch `sync/upstream-20270102` in the
-  worktree `/root/Sure-FinancialPlanning-upstream-sync`. It merges
+  `main` now includes the upstream merge (fast-forwarded to `0b0128faf`; see
+  `git log` for this handoff follow-up commit). **`origin/main` and the live
+  CT105 app remain at `276713e6f` and Ruby 3.4.9; nothing has been pushed or
+  deployed.**
+- Upstream merge is on local `main` and `sync/upstream-20270102` (checked out
+  at `/root/Sure-FinancialPlanning-upstream-sync`). It merges
   `upstream/main` at `29289e0b7` (2 Jan 2027) into `main`: **1,509
   commits, 5,122 files, 91 new migrations, 103 conflicts resolved**, merge
   commit `fba9cb20d`.
 - Old `main` backup: local branch
   `backup/main-before-upstream-sync-20270102`.
-- Final full Rails suite on the sync branch: **27,446 runs, 293,422
+- Final full Rails suite on the merged code: **27,446 runs, 293,422
   assertions, 0 failures, 0 errors, 34 skips** on a fresh test database at the
   final commit.
-- Browser tests on the sync branch: three targeted batches (143, 46 and 74
+- Browser tests on the merged code: three targeted batches (143, 46 and 74
   runs) with all failures fixed and the affected files rerun green (final
   reruns: 18 runs/191 assertions, 13 runs/137 assertions and 25 runs/241
   assertions; see `PROJECT_DETAILS.md` §54.5).
@@ -31,13 +32,14 @@ Last updated: 2027-01-02 (Asia/Kolkata)
   unit workers plus Chromium produce false failures (timing/DB pressure). Run them one after
   the other.
 
-## Upstream merge staged (2027-01-02)
+## Upstream merge merged into main (2027-01-02)
 
 - Worktree: `/root/Sure-FinancialPlanning-upstream-sync`; branch:
   `sync/upstream-20270102`; merge commit: `fba9cb20d`; integration fixes:
   `c8c5f2d20`.
-- `main` and the live app are untouched. Deploying the sync branch needs
-  explicit owner approval and these prerequisites:
+- Local `main` now contains the merge; `origin/main` and the live app are
+  untouched. Pushing or deploying needs explicit owner approval and these
+  prerequisites:
   - Ruby **3.4.13** on CT105 (currently 3.4.9) and `bundle install` with the
     merged Gemfile. New gems include `ruby_llm`, `web-push`, `ruby-vips`
     (needs libvips on the host), `posthog-rails` and Minitest 6.

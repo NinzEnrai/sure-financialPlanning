@@ -2,9 +2,9 @@
 
 Comprehensive context document. Last updated: 2027-01-02.
 
-**Resuming? Read §54 first.** It records the full upstream merge staged on the
-local `sync/upstream-20270102` branch, the migration rename and the deployment
-prerequisites; `main` and the live app remain at `276713e6f`. §53 records the
+**Resuming? Read §54 first.** It records the full upstream merge now included
+on local `main`, the migration rename and the deployment prerequisites; the
+live app still runs the old deployment at `276713e6f`. §53 records the
 Ignore all action on bank alerts needing attention. §52 covers full bank
 narration as the transaction name;
 §51 records the removal of automatic PDF attachment ingestion from bank emails;
@@ -31,7 +31,7 @@ expensive to rediscover.
 | §51 | 2027-01-02 bank-email PDF ingestion removed; manual offline parse kept | Reference |
 | §52 | 2027-01-02 full bank narration as the alert transaction name | Reference |
 | §53 | 2027-01-02 Ignore all for bank alerts needing attention | **Start here** |
-| §54 | 2027-01-02 upstream main merged on sync branch; verification and deploy prerequisites | **Start here** |
+| §54 | 2027-01-02 upstream main merged and verified; now on local main; deploy prerequisites | **Start here** |
 | H1 | Log: 2026-10-25 — wealth graph fix, INR formatting half-wired | History |
 | H2 | Log: 2026-10-25 later — INR complete, price providers wired | History |
 | H3 | Log: 2026-10-26 — production Zerodha bring-up, six bugs | History |
@@ -2123,7 +2123,7 @@ alert actually sends.
   clean. Current code size: production **287,629**, tests **263,014**, total
   **550,643** lines.
 
-# 54. Upstream main merged on the sync branch (2027-01-02)
+# 54. Upstream main merged and verified (2027-01-02)
 
 ## 54.1 What was done and where it lives
 
@@ -2131,17 +2131,19 @@ alert actually sends.
   into fork `main` (`276713e6f`) on a separate branch
   `sync/upstream-20270102`, checked out at
   `/root/Sure-FinancialPlanning-upstream-sync`.
+- The verified sync branch was fast-forwarded into local `main` on
+  2027-01-02 (local `main` was at `0b0128faf` before this handoff follow-up
+  commit). `origin/main` is still at `276713e6f`.
 - Merge base was `e658686d5`. The merge brings in **1,509 upstream commits**
   and changes **5,122 files** (+412,079 / -57,403), including **91 new
   migrations** (589 migration files total). **103 conflicts** were resolved.
   The merge commit is `fba9cb20d`; integration fixes and test adaptations
   are in the commit after it, `c8c5f2d20`.
-- **Nothing has been deployed or pushed.** The repository at
-  `/root/Sure-FinancialPlanning` is still on `main` at `276713e6f`, and
-  the live CT105 app still runs that commit and Ruby 3.4.9. The sync branch
-  is local only.
+- **Nothing has been deployed or pushed.** `origin/main` is still at
+  `276713e6f`, and the live CT105 app still runs that commit and Ruby 3.4.9.
+  No remote branch was created.
 - A backup of the old `main` is the local branch
-  `backup/main-before-upstream-sync-20270102`; no remote branch was created.
+  `backup/main-before-upstream-sync-20270102`.
 
 ## 54.2 What was preserved and what changed
 
@@ -2249,5 +2251,5 @@ Minitest 6.
 - Back up the production database, then run `db:migrate`, including the
   renamed `20261128120050_add_credit_limit_to_credit_cards` migration.
 - Rebuild Tailwind assets and restart `sure` and `sure-worker`.
-- Do not push, fast-forward `main`, or deploy the sync branch without explicit
-  owner approval.
+- Do not push `main` or deploy the merged code without explicit owner
+  approval; local `main` now contains the merge.
