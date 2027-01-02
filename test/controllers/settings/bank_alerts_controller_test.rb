@@ -183,6 +183,44 @@ class Settings::BankAlertsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "ignored", alert.reload.status
   end
 
+  test "shows an Ignore all button when alerts need attention" do
+    unmatched_alert
+
+    get settings_bank_alerts_url
+
+    assert_response :success
+    assert_select "form[action=?]", ignore_all_alerts_settings_bank_alerts_path
+    assert_includes response.body, "Ignore all"
+  end
+
+  test "ignores every alert that needs attention" do
+    unmatched = unmatched_alert
+    failed = @family.bank_alerts.create!(
+      external_id: "test:failed-#{SecureRandom.hex(4)}",
+      channel: "email",
+      body: "not a transaction alert",
+      status: "failed",
+      received_at: Time.current
+    )
+    pending = @family.bank_alerts.create!(
+      external_id: "test:pending-#{SecureRandom.hex(4)}",
+      channel: "email",
+      body: "pending alert",
+      status: "pending",
+      received_at: Time.current
+    )
+
+    assert_no_difference -> { Entry.count } do
+      patch ignore_all_alerts_settings_bank_alerts_url
+    end
+
+    assert_redirected_to settings_bank_alerts_url
+    assert_equal "ignored", unmatched.reload.status
+    assert_equal "ignored", failed.reload.status
+    assert_equal "pending", pending.reload.status
+    assert_equal "Ignored 2 alerts.", flash[:notice]
+  end
+
   test "removes a mapping" do
     mapping = @family.bank_alert_account_mappings.create!(account: @account, bank_key: "hdfc", account_last4: "1234")
 

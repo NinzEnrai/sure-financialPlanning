@@ -2,12 +2,12 @@
 
 Comprehensive context document. Last updated: 2027-01-02.
 
-**Resuming? Read §52 first.** It records full bank narration as the transaction
-name so rules can match it. §51 records the removal of automatic PDF attachment
-ingestion from bank emails; the manual **Parse a statement offline** box and
-offline parser stay. §50 covers the prior API, import, sync, planning and goal
-fixes, §49 the test-suite trim, and §46 the detailed roadmap, review and
-handoff artifacts.
+**Resuming? Read §53 first.** It records the Ignore all action on bank alerts
+needing attention. §52 covers full bank narration as the transaction name;
+§51 records the removal of automatic PDF attachment ingestion from bank emails;
+the manual **Parse a statement offline** box and offline parser stay. §50
+covers the prior API, import, sync, planning and goal fixes, §49 the test-suite
+trim, and §46 the detailed roadmap, review and handoff artifacts.
 Sections H1 onwards are dated logs, kept because the mistakes in them were
 expensive to rediscover.
 
@@ -26,7 +26,8 @@ expensive to rediscover.
 | §49 | 2026-12-31 follow-up bug fixes and test-suite trim | Reference |
 | §50 | 2026-12-31 extended API, import, sync, planning and goal bug audit | Reference |
 | §51 | 2027-01-02 bank-email PDF ingestion removed; manual offline parse kept | Reference |
-| §52 | 2027-01-02 full bank narration as the alert transaction name | **Start here** |
+| §52 | 2027-01-02 full bank narration as the alert transaction name | Reference |
+| §53 | 2027-01-02 Ignore all for bank alerts needing attention | **Start here** |
 | H1 | Log: 2026-10-25 — wealth graph fix, INR formatting half-wired | History |
 | H2 | Log: 2026-10-25 later — INR complete, price providers wired | History |
 | H3 | Log: 2026-10-26 — production Zerodha bring-up, six bugs | History |
@@ -2089,3 +2090,30 @@ alert actually sends.
 - Full Rails suite: **15,074 runs, 95,429 assertions, 0 failures, 0 errors,
   38 skips**.
 - RuboCop: **3,412 files inspected, no offenses**; Brakeman 0 warnings.
+
+# 53. Bulk ignore for bank alerts (2027-01-02)
+
+## 53.1 What changed
+
+- Settings → Bank emails → **Needs attention** now shows an **Ignore all**
+  button when unmatched or failed alerts exist.
+- It ignores every alert in the current family whose status is unmatched or
+  failed, including those beyond the 20 shown. Pending, imported and already
+  ignored alerts are untouched. No entries are created or deleted.
+- Like the single Ignore action, it asks for confirmation and cannot be undone.
+  The notice reports how many alerts were ignored.
+- Implementation: `PATCH /settings/bank_alerts/alerts/ignore_all` maps to
+  `Settings::BankAlertsController#ignore_all_alerts`, which updates the
+  `needs_review` scope. The view uses `@attention_count` and a DS::Button.
+- The page's **Last error** line is the result of the last mailbox check; using
+  Ignore all does not clear it. A later check with no failures clears it.
+
+## 53.2 Verification
+
+- Targeted bank-alert controller and browser tests: **18 runs, 80 assertions,
+  0 failures**.
+- Full Rails suite: **15,076 runs, 95,440 assertions, 0 failures, 0 errors,
+  38 skips**.
+- RuboCop: **3,412 files inspected, no offenses**; Brakeman 0 warnings; ERB lint
+  clean. Current code size: production **287,629**, tests **263,014**, total
+  **550,643** lines.

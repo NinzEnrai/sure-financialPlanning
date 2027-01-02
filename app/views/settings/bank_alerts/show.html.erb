@@ -230,6 +230,19 @@
 
   <%= settings_section(title: t(".attention_title"), subtitle: t(".attention_subtitle")) do %>
     <div class="space-y-3">
+      <% if @attention_count.positive? %>
+        <div class="flex justify-end">
+          <%= render DS::Button.new(
+                text: t(".ignore_all"),
+                href: ignore_all_alerts_settings_bank_alerts_path,
+                method: :patch,
+                size: :sm,
+                variant: "outline",
+                confirm: t(".ignore_all_confirm")
+              ) %>
+        </div>
+      <% end %>
+
       <% if @unmatched_alerts.empty? && @failed_alerts.empty? %>
         <p class="text-sm text-secondary"><%= t(".attention_empty") %></p>
       <% end %>

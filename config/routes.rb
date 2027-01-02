@@ -455,6 +455,7 @@ Rails.application.routes.draw do
       post :check_now
       post :mappings, action: :create_mapping
       delete "mappings/:mapping_id", action: :destroy_mapping, as: :mapping
+      patch "alerts/ignore_all", action: :ignore_all_alerts, as: :ignore_all_alerts
       patch "alerts/:alert_id/assign", action: :assign_alert, as: :assign_alert
       patch "alerts/:alert_id/ignore", action: :ignore_alert, as: :ignore_alert
       post "alerts/:alert_id/retry", action: :retry_alert, as: :retry_alert

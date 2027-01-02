@@ -96,6 +96,13 @@ module Settings
       redirect_to settings_bank_alerts_path, alert: t(".missing")
     end
 
+    def ignore_all_alerts
+      ignored = Current.family.bank_alerts.needs_review.update_all(
+        status: "ignored", updated_at: Time.current
+      )
+      redirect_to settings_bank_alerts_path, notice: t(".ignored_all", count: ignored)
+    end
+
     def create_mapping
       mapping = Current.family.bank_alert_account_mappings.find_or_initialize_by(
         bank_key: mapping_params[:bank_key].presence || "unknown",
@@ -138,6 +145,7 @@ module Settings
         @alerts = Current.family.bank_alerts.includes(:account, :entry).recent.limit(30)
         @unmatched_alerts = Current.family.bank_alerts.unmatched.includes(:account).recent.limit(20)
         @failed_alerts = Current.family.bank_alerts.failed.recent.limit(20)
+        @attention_count = Current.family.bank_alerts.needs_review.count
         @mappings = Current.family.bank_alert_account_mappings.includes(:account).order(:bank_key, :account_last4)
         @accounts = Current.family.accounts.visible.alphabetically
         @bank_options = BankAlert::Parser.bank_options

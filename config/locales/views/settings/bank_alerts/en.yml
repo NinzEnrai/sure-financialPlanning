@@ -90,6 +90,8 @@ en:
         retry: Retry
         ignore: Ignore
         ignore_confirm: Ignore this alert? It will not create a transaction.
+        ignore_all: Ignore all
+        ignore_all_confirm: Ignore all alerts that need attention? They will not create transactions. This action cannot be undone.
         amount_unknown: Amount unknown
         no_account: Not matched
         raw_alert: Raw alert
@@ -131,6 +133,10 @@ en:
       ignore_alert:
         ignored: Alert ignored.
         missing: That alert no longer exists.
+      ignore_all_alerts:
+        ignored_all:
+          one: "Ignored 1 alert."
+          other: "Ignored %{count} alerts."
       create_mapping:
         mapping_saved: Mapping saved. New alerts for those digits will import automatically.
         missing_account: That account no longer exists.
