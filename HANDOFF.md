@@ -57,10 +57,9 @@ Last updated: 2027-01-02 (Asia/Kolkata)
   `/sessions/new` (200); Tailwind CSS returns 200; Puma/Sidekiq run Ruby
   3.4.13. `bin/deploy`'s built-in smoke curl can race Puma startup on this
   host and print HTTP 000; check manually before treating deploy as failed.
-- Backups retained on CT110 (mode 600):
-  `/root/sure_prod_before_upstream_20270102.dump`,
-  `/root/sure_storage_before_upstream_20270102.tar.gz` and
-  `/root/sure_prod_before_backfill_20270102.dump`.
+- Backups were uploaded by the owner to Google Drive and deleted from CT110 on
+  2027-01-02. Restore from the Drive copies with the matching PostgreSQL 16
+  `pg_restore` on CT105 if ever needed.
 - Preserved fork features: bank alerts (including Ignore all), offline AU
   statement parser and manual PDF import, tax and financial-planning/FIRE
   pages, Kite/Zerodha, API permission fixes, lazy dashboards/reports and mobile

@@ -2263,9 +2263,8 @@ Minitest 6.
   (dry run) and `[100,0]` (write) both exited 0 with `failed_count: 0`;
   9 rows were updated (1 bank_alert_mailboxes, 2 kite_accounts, 3 sessions,
   3 users). `Setting.encryption_backfill_completed_version` is now 14.
-- Backups kept on CT110 (mode 600): `/root/sure_prod_before_upstream_20270102.dump`,
-  `/root/sure_storage_before_upstream_20270102.tar.gz` and
-  `/root/sure_prod_before_backfill_20270102.dump`; restore with the matching
-  PostgreSQL 16 `pg_restore` on CT105.
+- Backups were uploaded by the owner to Google Drive and deleted from CT110 on
+  2027-01-02; use those copies with the matching PostgreSQL 16 `pg_restore`
+  on CT105 if a restore is ever needed.
 - Future redeploys: `bin/deploy`'s 5-second smoke probe can race Puma startup;
   expect a false `HTTP 000` and check the app manually before rolling back.
