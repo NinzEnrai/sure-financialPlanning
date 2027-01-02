@@ -91,6 +91,6 @@ class FinancialPlanning::TaxHarvestingTest < ActiveSupport::TestCase
     end
 
     def sell(security, qty:, price:)
-      create_portfolio_trade(account: @account, security: security, qty: -qty, price: price, date: 1.month.ago.to_date)
+      create_portfolio_trade(account: @account, security: security, qty: -qty, price: price, date: Date.current)
     end
 end

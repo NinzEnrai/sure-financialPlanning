@@ -26,7 +26,7 @@ class FinancialPlanning::CapitalGainsEstimateTest < ActiveSupport::TestCase
     unshared.update!(owner: @member)
     private_security = create_portfolio_security(ticker: "PRIVCG#{SecureRandom.hex(3)}")
     trade(account: unshared, qty: 10, price: 100, date: 2.years.ago.to_date, security: private_security)
-    trade(account: unshared, qty: -10, price: 200, date: 1.month.ago.to_date, security: private_security)
+    trade(account: unshared, qty: -10, price: 200, date: Date.current, security: private_security)
 
     estimate = build_estimate
     leaked = estimate.estimates.any? do |person|
@@ -39,9 +39,9 @@ class FinancialPlanning::CapitalGainsEstimateTest < ActiveSupport::TestCase
   test "exempts long-term gains below the Indian threshold per person" do
     @family.update!(country: "IN")
     trade(account: @admin_account, qty: 10, price: 100, date: 2.years.ago.to_date)
-    trade(account: @admin_account, qty: -10, price: 300, date: 1.month.ago.to_date)
+    trade(account: @admin_account, qty: -10, price: 300, date: Date.current)
     trade(account: @member_account, qty: 10, price: 100, date: 2.years.ago.to_date)
-    trade(account: @member_account, qty: -10, price: 200, date: 1.month.ago.to_date)
+    trade(account: @member_account, qty: -10, price: 200, date: Date.current)
 
     estimate = build_estimate
     admin = estimate.estimates.find { |person| person.owner == @admin }
@@ -58,9 +58,9 @@ class FinancialPlanning::CapitalGainsEstimateTest < ActiveSupport::TestCase
   test "keeps owner tax lots separate even when a family-wide engine is supplied" do
     @family.update!(country: "IN")
     trade(account: @admin_account, qty: 10, price: 100, date: 2.years.ago.to_date)
-    trade(account: @admin_account, qty: -10, price: 200, date: 1.month.ago.to_date)
+    trade(account: @admin_account, qty: -10, price: 200, date: Date.current)
     trade(account: @member_account, qty: 10, price: 100, date: 2.years.ago.to_date)
-    trade(account: @member_account, qty: -10, price: 150, date: 1.month.ago.to_date)
+    trade(account: @member_account, qty: -10, price: 150, date: Date.current)
 
     family_engine = Portfolio::TaxLots.new(
       account_ids: [ @admin_account.id, @member_account.id ], as_of: Date.current
@@ -79,7 +79,7 @@ class FinancialPlanning::CapitalGainsEstimateTest < ActiveSupport::TestCase
   test "caps the exemption and leaves the excess taxable" do
     @family.update!(country: "IN")
     trade(account: @admin_account, qty: 100, price: 1000, date: 2.years.ago.to_date)
-    trade(account: @admin_account, qty: -100, price: 3000, date: 1.month.ago.to_date)
+    trade(account: @admin_account, qty: -100, price: 3000, date: Date.current)
 
     admin = build_estimate.estimates.find { |person| person.owner == @admin }
 
@@ -94,9 +94,9 @@ class FinancialPlanning::CapitalGainsEstimateTest < ActiveSupport::TestCase
     long = create_portfolio_security(ticker: "LT#{SecureRandom.hex(4)}")
 
     trade(account: @admin_account, security: short, qty: 10, price: 100, date: 2.months.ago.to_date)
-    trade(account: @admin_account, security: short, qty: -10, price: 50, date: 1.month.ago.to_date)
+    trade(account: @admin_account, security: short, qty: -10, price: 50, date: Date.current)
     trade(account: @admin_account, security: long, qty: 10, price: 100, date: 2.years.ago.to_date)
-    trade(account: @admin_account, security: long, qty: -10, price: 200, date: 1.month.ago.to_date)
+    trade(account: @admin_account, security: long, qty: -10, price: 200, date: Date.current)
 
     admin = build_estimate.estimates.find { |person| person.owner == @admin }
 
@@ -113,9 +113,9 @@ class FinancialPlanning::CapitalGainsEstimateTest < ActiveSupport::TestCase
     short = create_portfolio_security(ticker: "SS#{SecureRandom.hex(4)}")
 
     trade(account: @admin_account, security: long, qty: 10, price: 100, date: 2.years.ago.to_date)
-    trade(account: @admin_account, security: long, qty: -10, price: 50, date: 1.month.ago.to_date)
+    trade(account: @admin_account, security: long, qty: -10, price: 50, date: Date.current)
     trade(account: @admin_account, security: short, qty: 10, price: 100, date: 2.months.ago.to_date)
-    trade(account: @admin_account, security: short, qty: -10, price: 300, date: 1.month.ago.to_date)
+    trade(account: @admin_account, security: short, qty: -10, price: 300, date: Date.current)
 
     admin = build_estimate.estimates.find { |person| person.owner == @admin }
 
@@ -128,7 +128,7 @@ class FinancialPlanning::CapitalGainsEstimateTest < ActiveSupport::TestCase
     @family.update!(country: "IN")
     fund = Security.create!(ticker: "FUND#{SecureRandom.hex(4)}", name: "Debt fund", is_mutual_fund: true, asset_class: "fixed_income")
     trade(account: @admin_account, security: fund, qty: 10, price: 100, date: 2.years.ago.to_date)
-    trade(account: @admin_account, security: fund, qty: -10, price: 200, date: 1.month.ago.to_date)
+    trade(account: @admin_account, security: fund, qty: -10, price: 200, date: Date.current)
 
     admin = build_estimate.estimates.find { |person| person.owner == @admin }
 
@@ -140,7 +140,7 @@ class FinancialPlanning::CapitalGainsEstimateTest < ActiveSupport::TestCase
 
   test "does not exempt non-Indian households" do
     trade(account: @admin_account, qty: 100, price: 1000, date: 2.years.ago.to_date)
-    trade(account: @admin_account, qty: -100, price: 3000, date: 1.month.ago.to_date)
+    trade(account: @admin_account, qty: -100, price: 3000, date: Date.current)
 
     admin = build_estimate.estimates.find { |person| person.owner == @admin }
 
@@ -161,7 +161,7 @@ class FinancialPlanning::CapitalGainsEstimateTest < ActiveSupport::TestCase
     eur_account = create_portfolio_account(@family, balance: 0, currency: "EUR")
     eur_account.update!(owner: @admin)
     trade(account: eur_account, qty: 10, price: 100, date: 2.years.ago.to_date)
-    trade(account: eur_account, qty: -10, price: 200, date: 1.month.ago.to_date)
+    trade(account: eur_account, qty: -10, price: 200, date: Date.current)
 
     estimate = build_estimate
     admin = estimate.estimates.find { |person| person.owner == @admin }

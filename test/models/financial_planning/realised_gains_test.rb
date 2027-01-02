@@ -13,11 +13,11 @@ class FinancialPlanning::RealisedGainsTest < ActiveSupport::TestCase
 
   test "splits realised gains into short and long term for the year" do
     buy(10, 100, 2.months.ago.to_date)
-    sell(10, 150, 1.month.ago.to_date)
+    sell(10, 150, Date.current)
 
     older = create_portfolio_security(ticker: "OLD#{SecureRandom.hex(4)}")
     buy(10, 100, 2.years.ago.to_date, security: older)
-    sell(10, 120, 1.month.ago.to_date, security: older)
+    sell(10, 120, Date.current, security: older)
 
     gains = build_gains
 
@@ -30,11 +30,11 @@ class FinancialPlanning::RealisedGainsTest < ActiveSupport::TestCase
 
   test "reports listed-equity short-term gains separately from other assets" do
     buy(10, 100, 2.months.ago.to_date)
-    sell(10, 150, 1.month.ago.to_date)
+    sell(10, 150, Date.current)
 
     foreign = Security.create!(ticker: "GB#{SecureRandom.hex(4)}", name: "Foreign short", country_code: "GB")
     buy(10, 100, 2.months.ago.to_date, security: foreign)
-    sell(10, 150, 1.month.ago.to_date, security: foreign)
+    sell(10, 150, Date.current, security: foreign)
 
     gains = build_gains
 
@@ -51,7 +51,7 @@ class FinancialPlanning::RealisedGainsTest < ActiveSupport::TestCase
     )
     security = create_portfolio_security(ticker: "PRIVGAIN#{SecureRandom.hex(3)}")
     create_portfolio_trade(account: unshared, security: security, qty: 10, price: 100, date: 2.months.ago.to_date)
-    create_portfolio_trade(account: unshared, security: security, qty: -10, price: 150, date: 1.month.ago.to_date)
+    create_portfolio_trade(account: unshared, security: security, qty: -10, price: 150, date: Date.current)
 
     gains = FinancialPlanning::RealisedGains.new(family, user: admin)
 
@@ -61,7 +61,7 @@ class FinancialPlanning::RealisedGainsTest < ActiveSupport::TestCase
   test "treats debt funds as slab-taxed whatever the holding period" do
     fund = Security.create!(ticker: "FUND#{SecureRandom.hex(4)}", name: "Debt fund", is_mutual_fund: true, asset_class: "fixed_income")
     buy(10, 100, 2.years.ago.to_date, security: fund)
-    sell(10, 150, 1.month.ago.to_date, security: fund)
+    sell(10, 150, Date.current, security: fund)
 
     gains = build_gains
     row = gains.rows.first
@@ -76,21 +76,21 @@ class FinancialPlanning::RealisedGainsTest < ActiveSupport::TestCase
   test "uses a 730-day threshold for foreign shares" do
     foreign = Security.create!(ticker: "GB#{SecureRandom.hex(4)}", name: "Foreign", country_code: "GB")
     buy(10, 100, 500.days.ago.to_date, security: foreign)
-    sell(10, 150, 1.month.ago.to_date, security: foreign)
+    sell(10, 150, Date.current, security: foreign)
 
     short = build_gains.rows.find { |row| row.security == foreign }
     assert_not short.long_term?
 
     foreign_long = Security.create!(ticker: "GB#{SecureRandom.hex(4)}", name: "Foreign long", country_code: "GB")
     buy(10, 100, 3.years.ago.to_date, security: foreign_long)
-    sell(10, 150, 1.month.ago.to_date, security: foreign_long)
+    sell(10, 150, Date.current, security: foreign_long)
 
     long = build_gains.rows.find { |row| row.security == foreign_long }
     assert long.long_term?
   end
 
   test "excludes a sale with no purchase date and counts it" do
-    sell(5, 100, 1.month.ago.to_date)
+    sell(5, 100, Date.current)
 
     gains = build_gains
 
