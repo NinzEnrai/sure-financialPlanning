@@ -103,10 +103,28 @@ class BankAlert::Parser
     /Info\s*[:\-]\s*([^\n.;]{2,80})/i
   ].freeze
 
+  # The transaction narration (UPI reference, merchant and any bank suffix, or
+  # an NEFT reference and sender) is what rules should see. The payee stays
+  # short for display, while the entry name uses this fuller text.
+  NARRATION_MARKERS = [
+    /\btowards\s+/i,
+    /\bon account of\s+/i,
+    /\bInfo:\s+/i,
+    /\bfor payment to\s+/i
+  ].freeze
+
+  # The narration ends before the balance, a security/footer sentence, a date
+  # clause or the transfer mode. Indian alerts put those after the narration.
+  NARRATION_END = /(?:\.\s*(?=Available|Avl|Bal(?:ance)?\b|The available|Dont|Don't|Please|Check|This|Your|Warm|Regards|UPI Reference|UMRN)|\.\s*$|\s+on\s+\d{1,2}\b|\s+via\s+|\s+by\s+Sender\b)/i
+
   VPA = /([A-Za-z0-9._%+\-]{2,}@[A-Za-z][A-Za-z0-9.\-]+)/
 
   def self.parse(text, sender: nil, received_at: nil)
     new(text, sender: sender, received_at: received_at).parse
+  end
+
+  def self.transaction_narration(text)
+    new(text).transaction_narration
   end
 
   def self.bank_name(key)
@@ -149,6 +167,15 @@ class BankAlert::Parser
       balance_after: detect_balance,
       currency: detect_currency
     )
+  end
+
+  # The full bank narration for the ledger entry name, or nil when the alert
+  # has no recognizable narration marker (the importer then falls back to the
+  # short payee).
+  def transaction_narration
+    return @transaction_narration if defined?(@transaction_narration)
+
+    @transaction_narration = extract_transaction_narration
   end
 
   private
@@ -354,6 +381,21 @@ class BankAlert::Parser
       return nil if payee.match?(/\A(?:your|the|a|an|account|acc|a\/c|rs\.?|inr|pay|unsubscribe|click|privacy|view)\b/i)
 
       payee[0, 80].strip
+    end
+
+    def extract_transaction_narration
+      NARRATION_MARKERS.each do |marker|
+        marker_match = text.match(marker)
+        next unless marker_match
+
+        remainder = marker_match.post_match
+        end_match = remainder.match(NARRATION_END)
+        value = end_match ? remainder[0...end_match.begin(0)] : remainder
+        value = value.to_s.gsub(/[[:space:]]+/, " ").strip.sub(/[,.;:]+\z/, "").strip
+        return value if value.length >= 2
+      end
+
+      nil
     end
 
     # HDFC-style emails put the merchant last in "Info: UPI/9876543210/Swiggy".

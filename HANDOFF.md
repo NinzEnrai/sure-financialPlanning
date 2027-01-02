@@ -6,8 +6,9 @@ Last updated: 2027-01-02 (Asia/Kolkata)
 
 - Repository: `/root/Sure-FinancialPlanning`
 - Branch: `main`, pushed to `origin/main`; latest commits include the
-  2027-01-02 bank-email PDF ingestion removal. Check `git log -1` for the tip.
-- Last full Rails suite: **15,067 runs, 95,421 assertions, 0 failures, 0 errors,
+  2027-01-02 bank-email PDF ingestion removal and full-narration transaction
+  names. Check `git log -1` for the tip.
+- Last full Rails suite: **15,074 runs, 95,429 assertions, 0 failures, 0 errors,
   38 skips**. The previous year-end German date-test failure is fixed.
 - Refactored test scopes at final tip: provider controller **667 runs, 3,200
   assertions**; data-driven **292 runs, 997 assertions**; model tables **192
@@ -46,6 +47,9 @@ Last updated: 2027-01-02 (Asia/Kolkata)
 - AU-specific email parser: `app/models/bank_alert/parser.rb`.
 - Mailbox sync skips any message with a PDF attachment; use an alerts-only
   Gmail label. Automatic monthly statement ingestion is gone.
+- The imported transaction name is now the full bank narration (for example
+  `UPI/DR/.../Blinkit/HDFC/50200` or `NEFT CR-... -ZERODHA`), so contains
+  rules can match it. The short payee is unchanged in the alert list.
 
 ### AU statement PDF import and duplicates
 
@@ -128,8 +132,8 @@ Last updated: 2027-01-02 (Asia/Kolkata)
     import/balance/dedup, SimpleFIN balance mapping, CoinStats matching (-1,047).
   - Including 8 new regression tests from the bug fixes, the suite is **1,236
     lines smaller** than before this round.
-- **Current size:** production source **287,563** lines, tests **262,927**
-  lines, total **550,490** lines (see `docs/codebase-review.md`).
+- **Current size:** production source **287,607** lines, tests **262,976**
+  lines, total **550,583** lines (see `docs/codebase-review.md`).
 
 ### Extended bug audit (2026-12-31)
 

@@ -197,6 +197,42 @@ class BankAlert::ParserTest < ActiveSupport::TestCase
     assert_equal "Bank", BankAlert::Parser.bank_name("unknown")
   end
 
+  test "keeps the full AU UPI debit narration for transaction names" do
+    text = "Dear Customer, Your AU A/C X2996 has been debited by INR 527.00 on 01-JAN-2027 towards UPI/DR/700157061957/Blinkit/HDFC/50200. Available Balance: INR 49,956.43"
+
+    assert_equal "UPI/DR/700157061957/Blinkit/HDFC/50200", BankAlert::Parser.transaction_narration(text)
+  end
+
+  test "reads an AU NEFT credit narration instead of the footer word realization" do
+    text = "Dear Customer, Namaskar! Your AU Bank A/C X2996 is credited with INR 2,824.41 on 02-JAN-2027, on account of NEFT CR-UTIBN62027010253742626 -ZERODHA. The available balance in your A/C is INR 52,780.84. Please note, the cheque deposit is subject to realization."
+
+    assert_equal "NEFT CR-UTIBN62027010253742626 -ZERODHA", BankAlert::Parser.transaction_narration(text)
+  end
+
+  test "reads an AU UPI credit narration" do
+    text = "Dear Customer, Namaskar! Your AU Bank A/C X2996 is credited with INR 1.00 on 01-JAN-2027, on account of UPI/CR/747932400342/Refund of 74793240. The available balance in your A/C is INR 50,483.43."
+
+    assert_equal "UPI/CR/747932400342/Refund of 74793240", BankAlert::Parser.transaction_narration(text)
+  end
+
+  test "reads an Info narration before the balance footer" do
+    text = "Rs.1,25,000.00 deposited to a/c **4321 on 01-11-26. Info: SALARY-ACME TECHNOLOGIES PVT LTD. Avl Bal Rs.1,49,500.75. HDFC Bank"
+
+    assert_equal "SALARY-ACME TECHNOLOGIES PVT LTD", BankAlert::Parser.transaction_narration(text)
+  end
+
+  test "reads a card narration after for payment to" do
+    text = "We write to confirm that your Credit card no ending with 7777, has been used for INR 2,258.36 for payment to DISTRICT MOVIES on 07 Jun 2026 at 23:21."
+
+    assert_equal "DISTRICT MOVIES", BankAlert::Parser.transaction_narration(text)
+  end
+
+  test "has no transaction narration when the alert has no narration label" do
+    text = "Rs. 1,250.00 has been debited from your A/c XX1234 on 28-11-26 to swiggy@ybl. Avl Bal: Rs. 100.00"
+
+    assert_nil BankAlert::Parser.transaction_narration(text)
+  end
+
   private
     def parse(text, sender: nil)
       BankAlert::Parser.new(text, sender: sender, received_at: RECEIVED_AT).parse

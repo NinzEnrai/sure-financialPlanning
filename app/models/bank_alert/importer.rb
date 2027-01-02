@@ -50,8 +50,10 @@ class BankAlert::Importer
     end
 
     def entry_name
-      name = alert.payee.presence || alert.display_name
-      name.to_s[0, 120]
+      name = BankAlert::Parser.transaction_narration(alert.body).presence ||
+             alert.payee.presence ||
+             alert.display_name
+      name.to_s[0, 255]
     end
 
     def extra_payload

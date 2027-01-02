@@ -2,7 +2,8 @@
 
 Comprehensive context document. Last updated: 2027-01-02.
 
-**Resuming? Read §51 first.** It records the removal of automatic PDF attachment
+**Resuming? Read §52 first.** It records full bank narration as the transaction
+name so rules can match it. §51 records the removal of automatic PDF attachment
 ingestion from bank emails; the manual **Parse a statement offline** box and
 offline parser stay. §50 covers the prior API, import, sync, planning and goal
 fixes, §49 the test-suite trim, and §46 the detailed roadmap, review and
@@ -24,7 +25,8 @@ expensive to rediscover.
 | §48 | 2026-12-30 second parallel optimization pass: reports, bills, sidebar, transactions | Reference |
 | §49 | 2026-12-31 follow-up bug fixes and test-suite trim | Reference |
 | §50 | 2026-12-31 extended API, import, sync, planning and goal bug audit | Reference |
-| §51 | 2027-01-02 bank-email PDF ingestion removed; manual offline parse kept | **Start here** |
+| §51 | 2027-01-02 bank-email PDF ingestion removed; manual offline parse kept | Reference |
+| §52 | 2027-01-02 full bank narration as the alert transaction name | **Start here** |
 | H1 | Log: 2026-10-25 — wealth graph fix, INR formatting half-wired | History |
 | H2 | Log: 2026-10-25 later — INR complete, price providers wired | History |
 | H3 | Log: 2026-10-26 — production Zerodha bring-up, six bugs | History |
@@ -2042,3 +2044,48 @@ AU offline parser. Only the mailbox's automatic PDF-email path was removed.
 - Full RuboCop: **3,412 files inspected, no offenses**; Brakeman 0 warnings;
   ERB lint clean. Current code size: production **287,563**, tests **262,927**,
   total **550,490** lines.
+
+# 52. Full bank narration as the alert transaction name (2027-01-02)
+
+## 52.1 Why
+
+Rules match on `Entry#name`, not on the alert's short payee. The importer used
+the payee as the name, so AU UPI alerts became `Blinkit`, `Anomaly`,
+`Indian Clearing Co` or `Refund of 74793240`, and an AU NEFT credit became
+`realization` from the email footer. The owner asked for the whole transaction
+narration from the email so rules such as `ZERODHA` or `BLINKIT` can match it.
+
+## 52.2 What changed
+
+- `BankAlert::Parser.transaction_narration` (and the instance method) extracts
+  the full narration after `towards`, `on account of`, `Info:` or
+  `for payment to`. It stops before the balance, footer/security sentence, date
+  clause or transfer mode.
+- Examples now used as the imported entry name:
+  - `UPI/DR/700157061957/Blinkit/HDFC/50200`
+  - `UPI/DR/672997956675/MR KISHAN SINGH/N`
+  - `UPI/CR/747932400342/Refund of 74793240`
+  - `NEFT CR-UTIBN62027010253742626 -ZERODHA`
+  - `SALARY-ACME TECHNOLOGIES PVT LTD` (Info narration)
+- `BankAlert::Importer#entry_name` uses the narration when present, then falls
+  back to the short payee and `display_name`. The cap was raised from 120 to
+  255 characters. The bank alert's `payee` column is unchanged for the alert
+  list.
+- Existing imported entries are not renamed. The change applies to new imports
+  and retries; renaming the existing rows would be a separate backfill.
+
+## 52.3 Rule note
+
+Contains matching is case-insensitive (`ILIKE`), so `ZERODHA` now matches
+`NEFT CR-... -ZERODHA` and `BLINKIT` matches the full UPI suffix. The AU
+alert narration says `Indian Clearing Co`, while the existing clearing rule
+checks for `Indian Clearing Corporation Ltd`; that rule needs the wording the
+alert actually sends.
+
+## 52.4 Verification
+
+- Targeted bank-alert, parser and ingestor tests: **80 runs, 286 assertions,
+  0 failures**.
+- Full Rails suite: **15,074 runs, 95,429 assertions, 0 failures, 0 errors,
+  38 skips**.
+- RuboCop: **3,412 files inspected, no offenses**; Brakeman 0 warnings.

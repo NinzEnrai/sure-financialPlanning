@@ -7,15 +7,15 @@ not an external audit.
 
 | Area | Lines |
 | --- | ---: |
-| Application Ruby | 207,808 |
+| Application Ruby | 207,852 |
 | ERB templates | 51,744 |
 | Application JavaScript | 20,395 |
 | Application CSS | 1,648 |
 | `lib/` Ruby | 2,030 |
 | `config/` Ruby | 3,938 |
-| **Production source total** | **287,563** |
-| Test Ruby | 262,927 |
-| **Repository total (source + tests)** | **550,490** |
+| **Production source total** | **287,607** |
+| Test Ruby | 262,976 |
+| **Repository total (source + tests)** | **550,583** |
 
 File counts: **2,772 Ruby files** across app, lib, config and test, **870 ERB
 templates**, **157 JavaScript files**, **498 migrations** and **1,207 test
@@ -47,7 +47,7 @@ Tests add another layer: the largest single test is
 - RuboCop: **3,412 files inspected, no offenses**.
 - Brakeman: **0 security warnings**, 0 errors, 9 ignored warnings.
 - ERB lint on touched templates and Biome on new JavaScript: clean.
-- Full Rails suite: **15,067 runs, 95,421 assertions, 0 failures**.
+- Full Rails suite: **15,074 runs, 95,429 assertions, 0 failures**.
 
 ## Performance baseline
 

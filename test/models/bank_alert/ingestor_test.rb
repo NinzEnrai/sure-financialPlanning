@@ -40,6 +40,19 @@ class BankAlert::IngestorTest < ActiveSupport::TestCase
     assert_equal "ACME PAYROLL", alert.payee
   end
 
+  test "uses the full bank narration as the imported transaction name" do
+    @family.bank_alert_account_mappings.create!(account: @account, bank_key: "au", account_last4: "2996")
+
+    alert = ingest(
+      "Dear Customer, Namaskar! Your AU Bank A/C X2996 is credited with INR 2,824.41 on 02-JAN-2027, on account of NEFT CR-UTIBN62027010253742626 -ZERODHA. The available balance in your A/C is INR 52,780.84. Please note, the cheque deposit is subject to realization.",
+      external_id: "email:au-full-name",
+      sender: "cbsalerts@au.bank.in"
+    )
+
+    assert_equal "imported", alert.status
+    assert_equal "NEFT CR-UTIBN62027010253742626 -ZERODHA", alert.entry.name
+  end
+
   test "leaves an alert unmatched when no account mapping exists" do
     alert = ingest(
       "Rs. 99.00 debited from A/c XX9999 on 28-11-26 to chaipoint@ybl",
