@@ -2131,8 +2131,9 @@ alert actually sends.
   `sync/upstream-20270102`, checked out at
   `/root/Sure-FinancialPlanning-upstream-sync`.
 - The verified sync branch was fast-forwarded into local `main` and pushed to
-  `origin/main` on 2027-01-02 (main and origin at `72ffa40c5`; this handoff
-  follow-up is the only later commit). CT105 was deployed from that commit.
+  `origin/main` on 2027-01-02 (the deployed code commit is `72ffa40c5`;
+  subsequent repository commits are documentation only). CT105 was deployed
+  from that commit.
 - Merge base was `e658686d5`. The merge brings in **1,509 upstream commits**
   and changes **5,122 files** (+412,079 / -57,403), including **91 new
   migrations** (589 migration files total). **103 conflicts** were resolved.
@@ -2246,7 +2247,7 @@ Minitest 6.
 ## 54.6 Deployment record and remaining notes (2027-01-02)
 
 - Deployed CT105 from main at `72ffa40c5`; `origin/main` was pushed to the
-  same commit (this handoff commit is the only later one).
+  same commit (subsequent commits are documentation only).
 - Ruby **3.4.13** was installed under `/root/.rbenv/versions/3.4.13` by
   copying the prebuilt `/opt/ruby-3.4.13` from CT110; `/opt/ruby-3.4.13`
   symlinks to that version. `bundle install` installed the merged gems;

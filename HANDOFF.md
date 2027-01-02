@@ -6,8 +6,8 @@ Last updated: 2027-01-02 (Asia/Kolkata)
 
 - Production checkout/repository: `/root/Sure-FinancialPlanning`, branch
   `main` includes the upstream merge, is pushed to `origin/main`, and was
-  deployed to CT105 on 2027-01-02 from `72ffa40c5` (see `git log` for this
-  handoff follow-up commit). Live app: Ruby **3.4.13**, Puma **7.2.5**,
+  deployed to CT105 on 2027-01-02 from `72ffa40c5` (see `git log` for later
+  handoff-only commits). Live app: Ruby **3.4.13**, Puma **7.2.5**,
   Sidekiq **8.0.5**, **589 migrations**, **190 tables**, services active,
   sign-in page 200, encryption backfill completed (version 14).
 - Upstream merge is on local `main`, `origin/main` and
@@ -40,7 +40,7 @@ Last updated: 2027-01-02 (Asia/Kolkata)
   `sync/upstream-20270102`; merge commit: `fba9cb20d`; integration fixes:
   `c8c5f2d20`.
 - Deployed to CT105 on 2027-01-02 from `72ffa40c5`; `origin/main` contains the
-  merged code (this handoff commit is the only later one). Deployment steps:
+  merged code (later commits are handoff-only). Deployment steps:
   - Installed Ruby **3.4.13** under `/root/.rbenv/versions/3.4.13` (copied the
     prebuilt `/opt/ruby-3.4.13`) and installed the merged gems; libvips was
     already present.
