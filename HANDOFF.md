@@ -5,12 +5,14 @@ Last updated: 2027-01-02 (Asia/Kolkata)
 ## Where things stand
 
 - Production checkout/repository: `/root/Sure-FinancialPlanning`, branch
-  `main` now includes the upstream merge (fast-forwarded to `0b0128faf`; see
-  `git log` for this handoff follow-up commit). **`origin/main` and the live
-  CT105 app remain at `276713e6f` and Ruby 3.4.9; nothing has been pushed or
-  deployed.**
-- Upstream merge is on local `main` and `sync/upstream-20270102` (checked out
-  at `/root/Sure-FinancialPlanning-upstream-sync`). It merges
+  `main` includes the upstream merge, is pushed to `origin/main`, and was
+  deployed to CT105 on 2027-01-02 from `72ffa40c5` (see `git log` for this
+  handoff follow-up commit). Live app: Ruby **3.4.13**, Puma **7.2.5**,
+  Sidekiq **8.0.5**, **589 migrations**, **190 tables**, services active,
+  sign-in page 200, encryption backfill completed (version 14).
+- Upstream merge is on local `main`, `origin/main` and
+  `sync/upstream-20270102` (checked out at
+  `/root/Sure-FinancialPlanning-upstream-sync`). It merges
   `upstream/main` at `29289e0b7` (2 Jan 2027) into `main`: **1,509
   commits, 5,122 files, 91 new migrations, 103 conflicts resolved**, merge
   commit `fba9cb20d`.
@@ -32,26 +34,33 @@ Last updated: 2027-01-02 (Asia/Kolkata)
   unit workers plus Chromium produce false failures (timing/DB pressure). Run them one after
   the other.
 
-## Upstream merge merged into main (2027-01-02)
+## Upstream merge deployed (2027-01-02)
 
 - Worktree: `/root/Sure-FinancialPlanning-upstream-sync`; branch:
   `sync/upstream-20270102`; merge commit: `fba9cb20d`; integration fixes:
   `c8c5f2d20`.
-- Local `main` now contains the merge; `origin/main` and the live app are
-  untouched. Pushing or deploying needs explicit owner approval and these
-  prerequisites:
-  - Ruby **3.4.13** on CT105 (currently 3.4.9) and `bundle install` with the
-    merged Gemfile. New gems include `ruby_llm`, `web-push`, `ruby-vips`
-    (needs libvips on the host), `posthog-rails` and Minitest 6.
-  - A database backup, then `db:migrate`. Production already has
-    `20261128120000_create_bank_alert_ingestion.rb`; the new credit-limit
-    migration was renamed to
-    `20261128120050_add_credit_limit_to_credit_cards.rb` so no version is
-    reused.
-  - Rebuild Tailwind assets and restart `sure` and `sure-worker`.
-- Migration validation: a fresh database and a restored copy of the local
+- Deployed to CT105 on 2027-01-02 from `72ffa40c5`; `origin/main` contains the
+  merged code (this handoff commit is the only later one). Deployment steps:
+  - Installed Ruby **3.4.13** under `/root/.rbenv/versions/3.4.13` (copied the
+    prebuilt `/opt/ruby-3.4.13`) and installed the merged gems; libvips was
+    already present.
+  - Backed up the production database and storage, rebuilt Tailwind/assets,
+    ran `db:migrate` (**589 migrations**, **190 tables**), and restarted
+    `sure` and `sure-worker`.
+  - Ran the documented encryption backfill: dry run and write both clean
+    (`failed_count: 0`, 9 rows updated; completion flag version 14).
+- Validation at merge time: a fresh database and a restored copy of the local
   production dump both ran all **589 migrations** and ended with **190 tables**.
-  The real production database was not touched.
+  The real production database was migrated during the deployment on
+  2027-01-02.
+- Verified after restart: both services active; `/` redirects to
+  `/sessions/new` (200); Tailwind CSS returns 200; Puma/Sidekiq run Ruby
+  3.4.13. `bin/deploy`'s built-in smoke curl can race Puma startup on this
+  host and print HTTP 000; check manually before treating deploy as failed.
+- Backups retained on CT110 (mode 600):
+  `/root/sure_prod_before_upstream_20270102.dump`,
+  `/root/sure_storage_before_upstream_20270102.tar.gz` and
+  `/root/sure_prod_before_backfill_20270102.dump`.
 - Preserved fork features: bank alerts (including Ignore all), offline AU
   statement parser and manual PDF import, tax and financial-planning/FIRE
   pages, Kite/Zerodha, API permission fixes, lazy dashboards/reports and mobile

@@ -2,9 +2,9 @@
 
 Comprehensive context document. Last updated: 2027-01-02.
 
-**Resuming? Read §54 first.** It records the full upstream merge now included
-on local `main`, the migration rename and the deployment prerequisites; the
-live app still runs the old deployment at `276713e6f`. §53 records the
+**Resuming? Read §54 first.** It records the upstream merge and deployment now
+live on CT105, the migration rename, encryption backfill and deployment
+record; the app was deployed on 2027-01-02 from main at `72ffa40c5`. §53 records the
 Ignore all action on bank alerts needing attention. §52 covers full bank
 narration as the transaction name;
 §51 records the removal of automatic PDF attachment ingestion from bank emails;
@@ -31,7 +31,7 @@ expensive to rediscover.
 | §51 | 2027-01-02 bank-email PDF ingestion removed; manual offline parse kept | Reference |
 | §52 | 2027-01-02 full bank narration as the alert transaction name | Reference |
 | §53 | 2027-01-02 Ignore all for bank alerts needing attention | **Start here** |
-| §54 | 2027-01-02 upstream main merged and verified; now on local main; deploy prerequisites | **Start here** |
+| §54 | 2027-01-02 upstream main merged, verified and deployed on CT105; migration/backfill notes | **Start here** |
 | H1 | Log: 2026-10-25 — wealth graph fix, INR formatting half-wired | History |
 | H2 | Log: 2026-10-25 later — INR complete, price providers wired | History |
 | H3 | Log: 2026-10-26 — production Zerodha bring-up, six bugs | History |
@@ -47,8 +47,7 @@ nothing pushed", "do not enable Yahoo Finance", and the old `jarvis.` callback U
 - Repo: https://github.com/NinzEnrai/sure-financialPlanning
 - Upstream: https://github.com/we-promise/sure (community fork of Maybe Finance)
 - License: AGPLv3
-- Framework: Ruby on Rails 8.1 (merged sync branch requires Ruby 3.4.13; the
-  live main app still runs Ruby 3.4.9 until deployed)
+- Framework: Ruby on Rails 8.1 (CT105 runs Ruby 3.4.13 since the 2027-01-02 deployment)
 - Stack: PostgreSQL 16, Redis 7, Sidekiq, Propshaft + Importmap (no JS bundler), Tailwind CSS v4, Stimulus, Turbo
 - Auth: session cookies, Current.user / Current.family (never current_user)
 - Multi-tenant: family_id scoping everywhere; Current.family
@@ -146,8 +145,8 @@ nothing pushed", "do not enable Yahoo Finance", and the old `jarvis.` callback U
 - Env file: /etc/sure/.env
 - DB: postgres on 127.0.0.1, sure_production, user sure_user
 - Redis: 127.0.0.1:6379
-- Ruby: rbenv 3.4.9 at /root/.rbenv
-- Web: puma 7.2.1 on 0.0.0.0:3000 (systemd `sure.service`, Restart=always)
+- Ruby: rbenv 3.4.13 at /root/.rbenv (deployed 2027-01-02)
+- Web: puma 7.2.5 on 0.0.0.0:3000 (systemd `sure.service`, Restart=always)
 - Worker: sidekiq 8.0.5 (systemd `sure-worker.service`)
 - Gems: vendor/bundle (544MB, BUNDLE_DEPLOYMENT=1, BUNDLE_WITHOUT=development)
 - Memory: ~385MB RSS for puma
@@ -2131,17 +2130,18 @@ alert actually sends.
   into fork `main` (`276713e6f`) on a separate branch
   `sync/upstream-20270102`, checked out at
   `/root/Sure-FinancialPlanning-upstream-sync`.
-- The verified sync branch was fast-forwarded into local `main` on
-  2027-01-02 (local `main` was at `0b0128faf` before this handoff follow-up
-  commit). `origin/main` is still at `276713e6f`.
+- The verified sync branch was fast-forwarded into local `main` and pushed to
+  `origin/main` on 2027-01-02 (main and origin at `72ffa40c5`; this handoff
+  follow-up is the only later commit). CT105 was deployed from that commit.
 - Merge base was `e658686d5`. The merge brings in **1,509 upstream commits**
   and changes **5,122 files** (+412,079 / -57,403), including **91 new
   migrations** (589 migration files total). **103 conflicts** were resolved.
   The merge commit is `fba9cb20d`; integration fixes and test adaptations
   are in the commit after it, `c8c5f2d20`.
-- **Nothing has been deployed or pushed.** `origin/main` is still at
-  `276713e6f`, and the live CT105 app still runs that commit and Ruby 3.4.9.
-  No remote branch was created.
+- **Deployment:** CT105 now runs the merged code from `72ffa40c5` on Ruby
+  3.4.13 (Puma 7.2.5, Sidekiq 8.0.5). Migrations are at 589 versions
+  (latest `20261229183000`) and 190 tables; encryption backfill completed
+  (version 14). See §54.6 for the deployment record and backups.
 - A backup of the old `main` is the local branch
   `backup/main-before-upstream-sync-20270102`.
 
@@ -2181,8 +2181,9 @@ Minitest 6.
   `2026_12_29_183000`; `db/schema.rb` was regenerated.
 - Production dump copy: restored the local copy of the live dump into a
   scratch database and ran `db:migrate`; it finished with all **589
-  migrations** and **190 tables**. The real production database was never
-  touched.
+  migrations** and **190 tables**. The real production database was not
+  touched during merge validation; it was migrated during the 2027-01-02
+  deployment (§54.6).
 
 ## 54.4 Integration fixes made after the merge
 
@@ -2242,14 +2243,28 @@ Minitest 6.
   tests **456,965**; repository total **814,182** lines. These supersede the
   pre-merge counts in §53.2.
 
-## 54.6 Deployment prerequisites (not done; needs owner approval)
+## 54.6 Deployment record and remaining notes (2027-01-02)
 
-- Install Ruby **3.4.13** on CT105 (the live app currently runs 3.4.9; the
-  merged Gemfile requires 3.4.13) and run `bundle install` with the merged
-  Gemfile. The new `ruby-vips` gem needs libvips on the host if it is not
-  already present.
-- Back up the production database, then run `db:migrate`, including the
-  renamed `20261128120050_add_credit_limit_to_credit_cards` migration.
-- Rebuild Tailwind assets and restart `sure` and `sure-worker`.
-- Do not push `main` or deploy the merged code without explicit owner
-  approval; local `main` now contains the merge.
+- Deployed CT105 from main at `72ffa40c5`; `origin/main` was pushed to the
+  same commit (this handoff commit is the only later one).
+- Ruby **3.4.13** was installed under `/root/.rbenv/versions/3.4.13` by
+  copying the prebuilt `/opt/ruby-3.4.13` from CT110; `/opt/ruby-3.4.13`
+  symlinks to that version. `bundle install` installed the merged gems;
+  libvips was already present.
+- The database and storage were backed up before the deploy and again before
+  the backfill. `bin/deploy` rebuilt Tailwind/assets, ran `db:migrate`
+  (589 migrations, 190 tables), and restarted both services.
+- Its built-in 5-second smoke curl returned HTTP 000 because Puma needed about
+  six seconds to bind on this small host. Manual checks after boot: `/`
+  redirects to `/sessions/new` (200), the sign-in page returns 200, and
+  `/assets/tailwind-5bd6150f.css` returns 200. Both services are active.
+- Encryption conversion: `bin/rails "security:backfill_encryption[100,1]"`
+  (dry run) and `[100,0]` (write) both exited 0 with `failed_count: 0`;
+  9 rows were updated (1 bank_alert_mailboxes, 2 kite_accounts, 3 sessions,
+  3 users). `Setting.encryption_backfill_completed_version` is now 14.
+- Backups kept on CT110 (mode 600): `/root/sure_prod_before_upstream_20270102.dump`,
+  `/root/sure_storage_before_upstream_20270102.tar.gz` and
+  `/root/sure_prod_before_backfill_20270102.dump`; restore with the matching
+  PostgreSQL 16 `pg_restore` on CT105.
+- Future redeploys: `bin/deploy`'s 5-second smoke probe can race Puma startup;
+  expect a false `HTTP 000` and check the app manually before rolling back.
