@@ -1,23 +1,23 @@
 # Codebase review and performance baseline
 
-Measured in the current checkout on 2026-12-31. These are working-tree numbers,
+Measured in the current checkout on 2027-01-02. These are working-tree numbers,
 not an external audit.
 
 ## Lines of code
 
 | Area | Lines |
 | --- | ---: |
-| Application Ruby | 207,984 |
-| ERB templates | 51,745 |
+| Application Ruby | 207,808 |
+| ERB templates | 51,744 |
 | Application JavaScript | 20,395 |
 | Application CSS | 1,648 |
 | `lib/` Ruby | 2,030 |
 | `config/` Ruby | 3,938 |
-| **Production source total** | **287,740** |
-| Test Ruby | 263,134 |
-| **Repository total (source + tests)** | **550,874** |
+| **Production source total** | **287,563** |
+| Test Ruby | 262,927 |
+| **Repository total (source + tests)** | **550,490** |
 
-File counts: **2,773 Ruby files** across app, lib, config and test, **870 ERB
+File counts: **2,772 Ruby files** across app, lib, config and test, **870 ERB
 templates**, **157 JavaScript files**, **498 migrations** and **1,207 test
 files** plus test support helpers.
 
@@ -44,10 +44,10 @@ Tests add another layer: the largest single test is
 
 ## Static review
 
-- RuboCop: **3,413 files inspected, no offenses**.
+- RuboCop: **3,412 files inspected, no offenses**.
 - Brakeman: **0 security warnings**, 0 errors, 9 ignored warnings.
 - ERB lint on touched templates and Biome on new JavaScript: clean.
-- Full Rails suite: **15,078 runs, 95,467 assertions, 0 failures**.
+- Full Rails suite: **15,067 runs, 95,421 assertions, 0 failures**.
 
 ## Performance baseline
 

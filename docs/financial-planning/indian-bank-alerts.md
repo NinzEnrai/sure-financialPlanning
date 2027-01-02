@@ -6,6 +6,11 @@
 parser must survive, the fixture set that pins the behaviour, and practical ways to
 get the alerts into a self-hosted Rails app without a bank API.
 
+> **Update 2027-01-02:** automatic ingestion of PDF statement attachments from
+> the mailbox has been removed (`PROJECT_DETAILS.md` §51). Emails with a PDF
+> attachment are skipped. The manual **Parse a statement offline** path and the
+> offline AU parser remain for manual statement uploads.
+
 This is a technical document, not financial or legal advice. Sender IDs, email
 addresses, charges and alert rules change without notice; everything here should be
 re-checked against the household's own phone and inbox before it is trusted. The

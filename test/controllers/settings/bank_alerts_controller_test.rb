@@ -16,8 +16,8 @@ class Settings::BankAlertsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.body, "Automatic Indian bank transactions"
     assert_includes response.body, "AU Bank email alerts"
-    assert_includes response.body, "Monthly e-statements work too"
-    assert_includes response.body, "PDF statement password"
+    assert_not_includes response.body, "Monthly e-statements work too"
+    assert_not_includes response.body, "PDF statement password"
     assert_includes response.body, "Parse a statement offline"
     assert_select "form[action=?] input[type=file][accept='application/pdf']", imports_path, minimum: 1
     assert_not_includes response.body, "SMS upload"
@@ -83,18 +83,6 @@ class Settings::BankAlertsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to settings_bank_alerts_url
     assert_equal "imap.example.org", mailbox.reload.imap_host
     assert_equal original, mailbox.imap_password
-  end
-
-  test "keeps the saved statement password when the field is left blank" do
-    mailbox = bank_alert_mailboxes(:demo)
-    mailbox.update!(statement_password: "statement-secret")
-
-    patch settings_bank_alerts_url, params: {
-      bank_alert_mailbox: { imap_host: "imap.example.org", statement_password: "" }
-    }
-
-    assert_redirected_to settings_bank_alerts_url
-    assert_equal "statement-secret", mailbox.reload.statement_password
   end
 
   test "enqueues a mailbox check" do

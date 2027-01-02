@@ -45,7 +45,7 @@ class BankAlert::ImapClientTest < ActiveSupport::TestCase
     assert_equal (1..120).to_a, fake.fetched_uids
   end
 
-  test "reads a statement PDF attached as application/octet-stream" do
+  test "flags a PDF attachment so the mailbox sync can skip it" do
     mail = Mail.new
     mail.from "statements@bank.example"
     mail.to "owner@example.com"
@@ -61,7 +61,6 @@ class BankAlert::ImapClientTest < ActiveSupport::TestCase
     messages = client.fetch_recent(limit: 50, since: 10.days.ago)
 
     assert_equal 1, messages.size
-    assert_equal [ "statement.pdf" ], messages.first.attachments.map(&:filename)
-    assert_equal "application/pdf", messages.first.attachments.first.content_type
+    assert messages.first.pdf_attachment
   end
 end

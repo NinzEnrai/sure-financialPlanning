@@ -1,12 +1,12 @@
 # frozen_string_literal: true
 
-# Polls one family's IMAP mailbox for recent alerts and statements. The IMAP
+# Polls one family's IMAP mailbox for recent transaction alerts. The IMAP
 # client is injected so tests (and a future "check now" preview) can supply a
 # fake list of messages without a mail server.
 class BankAlert::MailboxSync
   DEFAULT_LIMIT = 50
 
-  Result = Struct.new(:fetched, :imported, :unmatched, :failed, :statements, keyword_init: true)
+  Result = Struct.new(:fetched, :imported, :unmatched, :failed, keyword_init: true)
 
   def initialize(mailbox, client: nil, limit: DEFAULT_LIMIT)
     @mailbox = mailbox
@@ -16,7 +16,7 @@ class BankAlert::MailboxSync
 
   def call
     messages = fetch_messages
-    result = Result.new(fetched: messages.size, imported: 0, unmatched: 0, failed: 0, statements: 0)
+    result = Result.new(fetched: messages.size, imported: 0, unmatched: 0, failed: 0)
 
     messages.each do |message|
       process_message(message, result)
@@ -40,11 +40,11 @@ class BankAlert::MailboxSync
     attr_reader :mailbox, :client, :limit
 
     # Older/provider clients only expose fetch_unseen; the real IMAP client uses
-    # the recent search so a statement read before the check is not missed.
+    # the recent search so an alert read before the check is not missed.
     def fetch_messages
       if client.respond_to?(:fetch_recent)
         # A two-day overlap catches a message delivered around the previous
-        # check; the first run looks back far enough for a monthly statement.
+        # check; the first run looks back far enough to catch older alerts.
         since = mailbox.last_checked_at ? (mailbox.last_checked_at - 2.days) : 90.days.ago
         client.fetch_recent(limit: limit, since: since)
       else
@@ -57,12 +57,10 @@ class BankAlert::MailboxSync
     # does not advance the cursor (see record_failure!), that would freeze the
     # window and silently stop every later alert from importing.
     def process_message(message, result)
-      if statement_message?(message)
-        statements = import_statements(message)
-        result.statements += statements.created
-        result.failed += statements.failed
-        return
-      end
+      # Statement PDFs are never parsed as alerts. Leaving them out avoids
+      # importing cover text or reporting a supported-but-unused statement path
+      # as a failed alert.
+      return if message.pdf_attachment
 
       # A promo or image-only mail in the shared inbox has no alert text; there
       # is nothing to import, and it is not a failure.
@@ -92,14 +90,6 @@ class BankAlert::MailboxSync
       )
     rescue => nested
       Rails.logger.error("Bank alert message failure could not be recorded: #{nested.class}: #{nested.message}")
-    end
-
-    def statement_message?(message)
-      Array(message.attachments).any? { |attachment| attachment.content_type == "application/pdf" }
-    end
-
-    def import_statements(message)
-      BankStatement::EmailImporter.new(mailbox: mailbox, message: message).call
     end
 
     def build_ingestor(message)

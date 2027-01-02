@@ -1,20 +1,20 @@
 # Handoff — Sure Financial Planning
 
-Last updated: 2026-12-31 (Asia/Kolkata)
+Last updated: 2027-01-02 (Asia/Kolkata)
 
 ## Where things stand
 
 - Repository: `/root/Sure-FinancialPlanning`
 - Branch: `main`, pushed to `origin/main`; latest commits include the
-  2026-12-31 bug fixes and test-suite cleanup. Check `git log -1` for the tip.
-- Last full Rails suite: **15,078 runs, 95,467 assertions, 0 failures, 0 errors,
+  2027-01-02 bank-email PDF ingestion removal. Check `git log -1` for the tip.
+- Last full Rails suite: **15,067 runs, 95,421 assertions, 0 failures, 0 errors,
   38 skips**. The previous year-end German date-test failure is fixed.
 - Refactored test scopes at final tip: provider controller **667 runs, 3,200
   assertions**; data-driven **292 runs, 997 assertions**; model tables **192
   runs, 532 assertions**; all green.
-- Latest affected browser tests: **8 runs, 35 assertions, 0 failures** (goal and
-  import flows).
-- Brakeman: **0 security warnings**. RuboCop: **3,413 files inspected, no
+- Latest affected browser test: **2 runs, 6 assertions, 0 failures** (bank-alert
+  settings).
+- Brakeman: **0 security warnings**. RuboCop: **3,412 files inspected, no
   offenses**. ERB lint on touched templates and Biome on new JavaScript: clean.
 - **Do not run the unit suite and the system suite concurrently** in this environment: six
   unit workers plus Chromium produce false failures (timing/DB pressure). Run them one after
@@ -44,9 +44,14 @@ Last updated: 2026-12-31 (Asia/Kolkata)
 - `BankAlert::Parser` now recognizes the sender and parses UPI/DR references and
   merchants (including trailing bank/suffix segments). Fixtures 31–33.
 - AU-specific email parser: `app/models/bank_alert/parser.rb`.
+- Mailbox sync skips any message with a PDF attachment; use an alerts-only
+  Gmail label. Automatic monthly statement ingestion is gone.
 
 ### AU statement PDF import and duplicates
 
+- **Manual only since 2027-01-02.** Automatic PDF attachment ingestion from the
+  mailbox was removed; the **Parse a statement offline** box and this parser
+  remain for manual uploads. See `PROJECT_DETAILS.md` §51.
 - The AU statement format lives in `app/models/bank_statement/formats.rb`
   (`AuSmallFinance`); the generic PDF/table pipeline is
   `BankStatement::OfflineParser`, `BankStatement::TableParser`,
@@ -123,8 +128,8 @@ Last updated: 2026-12-31 (Asia/Kolkata)
     import/balance/dedup, SimpleFIN balance mapping, CoinStats matching (-1,047).
   - Including 8 new regression tests from the bug fixes, the suite is **1,236
     lines smaller** than before this round.
-- **Current size:** production source **287,740** lines, tests **263,134**
-  lines, total **550,874** lines (see `docs/codebase-review.md`).
+- **Current size:** production source **287,563** lines, tests **262,927**
+  lines, total **550,490** lines (see `docs/codebase-review.md`).
 
 ### Extended bug audit (2026-12-31)
 

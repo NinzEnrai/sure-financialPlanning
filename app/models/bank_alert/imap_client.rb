@@ -8,19 +8,15 @@ require "nokogiri"
 # from BankAlert::MailboxSync so the parsing/importing logic is testable without a
 # mail server.
 class BankAlert::ImapClient
-  Message = Struct.new(:message_id, :sender, :subject, :body, :received_at, :attachments, keyword_init: true)
-  Attachment = Struct.new(:filename, :content_type, :body, keyword_init: true)
-
-  MAX_PDF_BYTES = 25.megabytes
+  Message = Struct.new(:message_id, :sender, :subject, :body, :received_at, :pdf_attachment, keyword_init: true)
 
   def initialize(mailbox)
     @mailbox = mailbox
   end
 
-  # Statements can be read in the mailbox before the daily job runs, so a
-  # "recent" search is used for both alerts and statements rather than UNSEEN.
-  # A 90-day window covers a monthly statement even if the worker was down for a
-  # while; imports are idempotent by message id / attachment checksum.
+  # Alerts can be read in the mailbox before the daily job runs, so a "recent"
+  # search is used rather than UNSEEN. A 90-day window covers a long outage;
+  # imports are idempotent by message id.
   #
   # Every message in the window is read, in batches of the limit argument.
   # Stopping at the newest limit (as this used to) silently dropped the older
@@ -66,7 +62,7 @@ class BankAlert::ImapClient
         subject: mail.subject,
         body: extract_body(mail),
         received_at: mail.date&.to_time || Time.current,
-        attachments: extract_attachments(mail)
+        pdf_attachment: pdf_attachment?(mail)
       )
       imap.uid_store(uid, "+FLAGS", [ :Seen ])
       message
@@ -84,31 +80,16 @@ class BankAlert::ImapClient
       nil
     end
 
-    # Only PDFs are useful here: they are the monthly statements. Images in the
-    # email signature are ignored rather than saved as documents.
-    def extract_attachments(mail)
-      mail.attachments.filter_map do |attachment|
-        next unless pdf_attachment?(attachment)
-
-        body = attachment.body.decoded.to_s
-        next if body.blank? || body.bytesize > MAX_PDF_BYTES
-
-        Attachment.new(
-          filename: attachment.filename.presence || "statement.pdf",
-          content_type: "application/pdf",
-          body: body
-        )
+    # Bank transaction alerts are text; statement PDFs are no longer imported.
+    # MailboxSync skips any message with a PDF attachment so a statement is
+    # never parsed as an alert. Some banks label PDFs application/octet-stream,
+    # so the filename is the fallback signal.
+    def pdf_attachment?(mail)
+      mail.attachments.any? do |candidate|
+        candidate.mime_type == "application/pdf" ||
+          (candidate.mime_type == "application/octet-stream" &&
+            candidate.filename.to_s.match?(/\.pdf\z/i))
       end
-    end
-
-    # Most banks send the e-statement as application/pdf, but some label it
-    # application/octet-stream; the filename is then the only signal. Other
-    # types (signature images, receipts) are ignored rather than saved.
-    def pdf_attachment?(attachment)
-      return true if attachment.mime_type == "application/pdf"
-
-      attachment.mime_type == "application/octet-stream" &&
-        attachment.filename.to_s.match?(/\.pdf\z/i)
     end
 
     def extract_body(mail)

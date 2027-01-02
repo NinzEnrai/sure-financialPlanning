@@ -317,8 +317,9 @@ Effort ladder:
 - **(c2) Medium:** <code>InvestmentStatementImport</code> for PDF holdings / MF CAS,
   reusing the existing LLM PDF extraction pattern (schema + prompt) and adding password
   support.
-- **(c3) Larger:** IMAP attachment ingestion on top of the bank-alert mailbox base, so a
-  monthly statement email is picked up automatically.
+- **(c3) Removed 2027-01-02:** IMAP attachment ingestion on top of the bank-alert
+  mailbox base was removed by owner decision; automatic monthly statement emails
+  are no longer ingested (`PROJECT_DETAILS.md` §51). Manual statement uploads remain.
 
 **Verdict:** the right **fallback**, not the primary path. It is broker-agnostic and covers
 months when the login is skipped, but it is manual by default, CAS is not guaranteed
@@ -541,9 +542,9 @@ would fight the provider snapshot/reverse-calculator model (section 2.3).
    — CAS PDFs are commonly locked with the PAN).
 4. Add an equity ISIN-to-symbol index (NSE/BSE security master, or the broker's own
    symbol+ISIN columns). MF ISIN to AMFI scheme code already exists; equities do not.
-5. Optional later: extend [BankAlert::ImapClient](../../app/models/bank_alert/imap_client.rb)
-   to fetch PDF attachments and route monthly statement emails into the new import. Today it
-   reads text bodies only and should not be widened casually.
+5. Do not extend [BankAlert::ImapClient](../../app/models/bank_alert/imap_client.rb) to fetch
+   PDF attachments: automatic statement ingestion was removed on 2027-01-02
+   (`PROJECT_DETAILS.md` §51). Use manual statement uploads if needed.
 
 ### Phase 4 — optional Upstox provider (true zero-touch; only if the owner chooses it)
 

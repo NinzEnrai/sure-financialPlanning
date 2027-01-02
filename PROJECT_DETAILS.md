@@ -1,10 +1,12 @@
 # PROJECT DETAILS — Sure Finance (NinzEnrai/sure-financialPlanning)
 
-Comprehensive context document. Last updated: 2026-12-31.
+Comprehensive context document. Last updated: 2027-01-02.
 
-**Resuming? Read §50 first.** It describes the latest API, import, sync,
-planning and goal fixes. §49 covers the prior test-suite trim; §46 points to
-the detailed roadmap, review and handoff artifacts.
+**Resuming? Read §51 first.** It records the removal of automatic PDF attachment
+ingestion from bank emails; the manual **Parse a statement offline** box and
+offline parser stay. §50 covers the prior API, import, sync, planning and goal
+fixes, §49 the test-suite trim, and §46 the detailed roadmap, review and
+handoff artifacts.
 Sections H1 onwards are dated logs, kept because the mistakes in them were
 expensive to rediscover.
 
@@ -21,7 +23,8 @@ expensive to rediscover.
 | §47 | 2026-12-30 optimization and bug-fix pass | Reference |
 | §48 | 2026-12-30 second parallel optimization pass: reports, bills, sidebar, transactions | Reference |
 | §49 | 2026-12-31 follow-up bug fixes and test-suite trim | Reference |
-| §50 | 2026-12-31 extended API, import, sync, planning and goal bug audit | **Start here** |
+| §50 | 2026-12-31 extended API, import, sync, planning and goal bug audit | Reference |
+| §51 | 2027-01-02 bank-email PDF ingestion removed; manual offline parse kept | **Start here** |
 | H1 | Log: 2026-10-25 — wealth graph fix, INR formatting half-wired | History |
 | H2 | Log: 2026-10-25 later — INR complete, price providers wired | History |
 | H3 | Log: 2026-10-26 — production Zerodha bring-up, six bugs | History |
@@ -1467,6 +1470,10 @@ field takes the Gmail label name the filter moves alerts into.
 
 # 32. Monthly e-statements replace the SMS relay (2026-11-28)
 
+> **Superseded in part (2027-01-02):** Automatic PDF statement ingestion from
+> the mailbox was removed in §51, along with the PDF statement password field.
+> The manual **Parse a statement offline** box and offline parser remain.
+
 The owner's bank (AU Small Finance) does not send per-transaction alerts; it
 emails a **password-protected PDF statement once a month**. The phone/SMS relay
 was therefore removed (token column dropped, endpoint and settings section
@@ -1975,3 +1982,63 @@ suite at the integrated tip: **14,984 runs, 94,940 assertions, 0 failures,
 - Full RuboCop: **3,413 files inspected, no offenses**; Brakeman 0 warnings;
   ERB lint clean. Current code size: production **287,740**, tests **263,134**,
   total **550,874** lines.
+
+# 51. Bank-email PDF ingestion removed (2027-01-02)
+
+## 51.1 Decision
+
+AU transaction alerts now arrive by email, so automatic statement-PDF ingestion
+from the bank mailbox is no longer wanted. The owner explicitly asked to keep
+the manual **Parse a statement offline** box on Settings -> Bank emails and its
+AU offline parser. Only the mailbox's automatic PDF-email path was removed.
+
+## 51.2 What changed
+
+- `BankAlert::ImapClient` no longer extracts PDF bodies or exposes an
+  `Attachment` struct. It only flags whether a message has a PDF attachment so
+  the sync can skip it. It still detects `application/octet-stream`
+  attachments whose filename ends in `.pdf`.
+- `BankAlert::MailboxSync` skips every message with a PDF attachment instead of
+  routing it to the statement importer. `Result` no longer has a `statements`
+  counter, and the statement branch, `BankStatement::EmailImporter` and its
+  tests are gone.
+- Settings -> Bank emails no longer shows the monthly e-statement banner, the
+  PDF statement password field, or a statement counter. The PDF password was
+  removed from the mailbox form, permitted params and model encryption. The old
+  `statement_password` database column remains but is unused; no migration was
+  added.
+- Mailbox copy now asks for an alerts-only Gmail label (no marketing mail or
+  statements). The alert setup step no longer mentions monthly e-statements.
+
+## 51.3 What stayed
+
+- The **Parse a statement offline** box remains on Settings -> Bank emails.
+- `BankStatement::OfflineParser`, `BankStatement::Formats`,
+  `BankStatement::TableParser`, `Pdf::TextTable`, `PdfImport#process_offline`
+  and the manual Imports-page PDF flow remain unchanged. Manual PDF uploads can
+  still auto-assign and publish a mapped AU statement.
+- Existing imported transactions, bank alerts, statements and PDF imports are
+  untouched. The owner's existing 20 imported AU transactions and the earlier
+  statement imports were not deleted.
+
+## 51.4 Operations
+
+- Use a dedicated Gmail label containing only bank transaction alerts. The
+  2027-01-02 first scan of the broad `finance.lan` label found 238 emails
+  (20 AU alerts, 154 non-alert marketing/other failures, 64 unmatched, and 9
+  statement imports), which is why the first check took about three minutes and
+  why the picture was noisy. PDF emails are now skipped; marketing emails still
+  produce failed alerts unless the label is narrowed.
+- Check Now queues one scan per click. With an alerts-only label and a current
+  mailbox cursor, it should finish in seconds rather than minutes.
+
+## 51.5 Verification
+
+- Targeted bank-alert, parser, PDF-import and import-controller tests after the
+  removal and restore: **188 runs, 695 assertions, 0 failures, 0 errors**.
+- Full Rails suite: **15,067 runs, 95,421 assertions, 0 failures, 0 errors,
+  38 skips**.
+- Bank-alert browser test: **2 runs, 6 assertions, 0 failures**.
+- Full RuboCop: **3,412 files inspected, no offenses**; Brakeman 0 warnings;
+  ERB lint clean. Current code size: production **287,563**, tests **262,927**,
+  total **550,490** lines.

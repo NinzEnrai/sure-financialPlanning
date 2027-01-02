@@ -6,8 +6,6 @@ en:
         preview: Preview
         intro_title: Automatic Indian bank transactions
         intro_message: Indian banks email transaction alerts for many debits and credits. The app reads them from a mailbox and turns them into transactions without an account-aggregator licence.
-        statements_title: Monthly e-statements work too
-        statements_message: If your bank sends a monthly PDF statement instead of per-transaction alerts, save that mailbox here as well. Emails with a PDF attachment are saved as statements and sent to the Imports page for AI extraction and your review. Add the PDF password below if the statement is password-protected.
         sms_title: SMS upload
         sms_subtitle: iPhone cannot give a shortcut access to SMS. Use Back Tap with the clipboard or a screenshot.
         sms_shortcut_note: "Copy the bank SMS, then double-tap the back of the iPhone. The shortcut sends the clipboard to this URL. For a screenshot version, open the bank thread, double-tap, and let the shortcut OCR the screen."
@@ -31,19 +29,15 @@ en:
         au_email_subtitle: Check these before relying on SMS; email is the only automatic path this app can read.
         au_email_step_one: In the AU Bank app, open Profile or Settings, then Alerts or Notifications, and enable email alerts for debit and credit transactions.
         au_email_step_two: In AU NetBanking, open Manage Alerts or Notification preferences and confirm the registered email address.
-        au_email_step_three: If the toggle is missing, ask AU customer care to enable transaction alerts on email and subscribe to monthly e-statements.
+        au_email_step_three: If the toggle is missing, ask AU customer care to enable transaction alerts on email.
         au_email_note: Keep SMS alerts enabled too. After one test email arrives, add the mailbox below and use Check now.
         mailbox_title: Email sync
-        mailbox_subtitle: The app checks this inbox once a day. That is enough for monthly statements and makes no difference to transaction alerts.
+        mailbox_subtitle: The app checks this inbox once a day for new transaction alerts.
         mailbox_not_configured: Add the IMAP host, username and app password to start email sync.
         mailbox_ready: Email sync is on. New mail is checked once a day.
         mailbox_paused: The mailbox is saved but email sync is paused. Turn it on below.
-        gmail_hint: "Gmail: turn on 2-Step Verification, create an App Password, and use imap.gmail.com with port 993 and the app password (not your Google password). Create a filter that moves bank alerts to a label and put that label name in Folder."
+        gmail_hint: "Gmail: turn on 2-Step Verification, create an App Password, and use imap.gmail.com with port 993 and the app password (not your Google password). Create a filter that moves only bank transaction alerts to a label, and put that label name in Folder. Do not include marketing mail or statements."
         credential_hint: Credentials are encrypted at rest when the server has Active Record encryption configured.
-        statement_password_label: PDF statement password
-        statement_password_placeholder: Enter the password used to open the statement PDF
-        statement_password_saved: A password is saved. Leave blank to keep it.
-        statement_password_hint: Only needed for password-protected statements. Ask your bank for the format; for AU Small Finance it is usually the 8-digit customer ID + first 4 letters of your name + date and month of birth (for example ABHI0612).
         email_address_label: Email address
         email_address_placeholder: alerts@example.com
         imap_host_label: IMAP host

@@ -48,8 +48,9 @@ for the ADHD-friendly product direction and delivery phases.
 
 - The app already has a mailbox importer and a daily sync job. It is enabled by default again.
 - If AU Bank sends transaction alerts to email, add the mailbox in Settings -> Bank emails; no new code is required.
-- Keep the PDF statement password configured if AU sends monthly e-statements.
-- Verify with one real alert and one statement before relying on it.
+- Mailbox sync ignores emails with PDF attachments; use a label containing only transaction alerts.
+- Monthly statements can still be parsed manually with **Parse a statement offline** if ever needed.
+- Verify with one real alert before relying on it.
 
 ### Option B - Account Aggregator (proper bank API)
 

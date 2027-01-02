@@ -16,7 +16,7 @@ class BankAlert::MailboxSyncTest < ActiveSupport::TestCase
     end
 
     def fetch_unseen(limit: 50)
-      raise "a seen statement must still be checked"
+      raise "a seen alert must still be checked"
     end
   end
 
@@ -91,7 +91,7 @@ class BankAlert::MailboxSyncTest < ActiveSupport::TestCase
     assert DebugLogEntry.where(family: @family, category: "bank_alerts").exists?
   end
 
-  test "a blank non-statement message is skipped without failing the check" do
+  test "a blank message is skipped without failing the check" do
     blank = sample_message
     blank.message_id = "message-blank"
     blank.body = ""
@@ -118,40 +118,21 @@ class BankAlert::MailboxSyncTest < ActiveSupport::TestCase
     assert_match(/connection refused/, @mailbox.last_error)
   end
 
-  test "routes a PDF attachment to the statement importer instead of the alert parser" do
-    content = file_fixture("imports/sample_bank_statement.pdf").binread
-    statement_message = sample_message
-    statement_message.attachments = [
-      BankAlert::ImapClient::Attachment.new(filename: "statement.pdf", content_type: "application/pdf", body: content)
-    ]
-
-    assert_difference -> { AccountStatement.count }, 1 do
-      result = BankAlert::MailboxSync.new(@mailbox, client: FakeClient.new([ statement_message ])).call
-      assert_equal 1, result.statements
-      assert_equal 0, result.imported
-    end
-
-    assert_equal 0, @family.bank_alerts.where(external_id: "message-1").count
-  end
-
-  test "counts a failed statement attachment and records the check error" do
-    broken = sample_message
-    broken.message_id = "message-broken-pdf"
-    broken.attachments = [
-      BankAlert::ImapClient::Attachment.new(filename: "statement.pdf", content_type: "application/pdf", body: "not a pdf")
-    ]
+  test "skips a PDF attachment instead of treating it as an alert" do
+    pdf_message = sample_message
+    pdf_message.pdf_attachment = true
 
     assert_no_difference -> { AccountStatement.count } do
-      result = BankAlert::MailboxSync.new(@mailbox, client: FakeClient.new([ broken ])).call
+      assert_no_difference -> { @family.bank_alerts.count } do
+        result = BankAlert::MailboxSync.new(@mailbox, client: FakeClient.new([ pdf_message ])).call
 
-      assert_equal 1, result.fetched
-      assert_equal 0, result.statements
-      assert_equal 1, result.failed
+        assert_equal 1, result.fetched
+        assert_equal 0, result.failed
+      end
     end
 
-    assert_includes @mailbox.reload.last_error.to_s, "could not be imported"
+    assert_nil @mailbox.reload.last_error
     assert @mailbox.last_checked_at.present?
-    assert_equal 0, @family.bank_alerts.where(external_id: "message-broken-pdf").count
   end
 
   private
@@ -162,7 +143,7 @@ class BankAlert::MailboxSyncTest < ActiveSupport::TestCase
         subject: "Transaction alert",
         body: "Rs. 1,250.00 has been debited from your A/c XX1234 on 28-11-26 to swiggy@ybl (UPI Ref 123456789012). Avl Bal: Rs. 2,48,750.00",
         received_at: Time.zone.parse("2026-11-28 12:00:00"),
-        attachments: []
+        pdf_attachment: false
       )
     end
 end
